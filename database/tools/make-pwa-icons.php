@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Membuat semua ikon aplikasi dari satu gambar sumber (database/tools/logo-source.png 1200x720: papan merek
- * Dana Gemilang, ubin biru "DG" + uang + panah simpan-pinjam di sisi kiri) dengan GD. Jalankan sekali bila logo berubah:
+ * Membuat semua ikon aplikasi dari satu gambar sumber (database/tools/logo-source.jpg 1254x1254: logo "Simpan Pinjam
+ * ADEM AYEM", ubin ungu "AA" + dompet + tangan) dengan GD. Jalankan sekali bila logo berubah:
  *   C:\xampp\php\php.exe database\tools\make-pwa-icons.php
  *
  *   logo.png (256) / logo-64.png / favicon-32.png   tanda merek (sidebar, tab peramban): logo utuh, sudut membulat
@@ -20,15 +20,15 @@ if (!extension_loaded('gd')) {
     exit(1);
 }
 
-const TILE_X = 102;     // ubin biru pada gambar sumber (x 96..515, y 150..569); garis tepi terang 3 px dibuang
-const TILE_Y = 156;
-const TILE_W = 408;
-const BG     = [9, 38, 57];   // warna latar biru laut tua gambar sumber (untuk ikon maskable)
+const TILE_X = 52;      // ubin ungu pada gambar sumber (x 58..1194, y 40..1203); diambil bujur sangkar 1150 px berpusat di ubin
+const TILE_Y = 46;
+const TILE_W = 1150;
+const BG     = [17, 1, 64];   // warna latar biru malam gambar sumber (untuk ikon maskable)
 
 $dir = dirname(__DIR__, 2) . '/public/assets/img/';
-$src = imagecreatefrompng(__DIR__ . '/logo-source.png');
+$src = imagecreatefromjpeg(__DIR__ . '/logo-source.jpg');
 if ($src === false) {
-    fwrite(STDERR, "logo-source.png tidak terbaca.\n");
+    fwrite(STDERR, "logo-source.jpg tidak terbaca.\n");
     exit(1);
 }
 
@@ -79,7 +79,7 @@ foreach ([["logo.png", 256], ["logo-64.png", 64], ["favicon-32.png", 32], ["appl
     save(crop($src, TILE_X, TILE_Y, TILE_W, $size, $round), $dir . $name);
 }
 
-// Ikon maskable: ubin membulat dikecilkan ke 76% di atas latar biru laut tua (zona aman lingkaran ±40% dari tengah).
+// Ikon maskable: ubin membulat dikecilkan ke 76% di atas latar biru malam (zona aman lingkaran ±40% dari tengah).
 $size  = 512;
 $im    = imagecreatetruecolor($size, $size);
 imagefill($im, 0, 0, imagecolorallocate($im, BG[0], BG[1], BG[2]));
