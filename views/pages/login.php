@@ -46,6 +46,12 @@
                 </form>
 
                 <p class="auth__note"><?= icon('lock', 15) ?> Akun dibuat oleh Superadmin. Lupa kata sandi? Hubungi Superadmin untuk dibuatkan yang baru.</p>
+
+                <?php /* Muncul hanya bila peramban bisa memasang aplikasi (diatur pwa.js); tersembunyi di mode aplikasi terpasang. */ ?>
+                <div class="auth__install" data-pwa-box hidden>
+                    <button type="button" class="btn-pill btn-pill--ghost" data-pwa-install hidden>Pasang aplikasi di perangkat ini</button>
+                    <p class="auth__install-hint" data-pwa-ios hidden>Untuk memasang di iPhone atau iPad: ketuk tombol Bagikan, lalu <strong>Tambah ke Layar Utama</strong>.</p>
+                </div>
             </div>
         </section>
 

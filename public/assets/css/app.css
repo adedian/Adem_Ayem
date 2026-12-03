@@ -400,6 +400,11 @@ textarea.input { resize: vertical; min-height: 84px; }
 .btn-pill:active { transform: none; }
 .auth__note { display: flex; gap: 8px; justify-content: center; align-items: flex-start; text-align: center; font-size: 13px; color: var(--ink-3); }
 .auth__note .icon { margin-top: 2px; }
+.auth__install { display: grid; justify-items: center; gap: 10px; }
+.auth__install[hidden], .auth__install [hidden] { display: none; }
+.auth__install-hint { margin: 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.btn-pill--ghost { min-width: 0; min-height: 44px; padding: 0 26px; letter-spacing: .04em; text-transform: none; color: var(--brand-700); background: var(--surface); border: 1.5px solid var(--brand-200); box-shadow: none; }
+.btn-pill--ghost:hover { background: var(--brand-50); border-color: var(--brand-500); box-shadow: none; }
 
 .auth__aside { position: relative; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 16px; padding: 48px 48px 48px 24px; text-align: center; }
 /* Logo dan nama aplikasi jadi pusat perhatian sisi kanan; sambutan di bawahnya lebih kecil. */
