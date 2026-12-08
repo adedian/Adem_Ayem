@@ -11,7 +11,7 @@ use App\Core\Gate;
  *
  * Setiap "konteks" punya aturan hak akses dan himpunan anggota sendiri, ditegakkan di SQL (bukan di tampilan):
  *
- *   catat  : anggota AKTIF di regu pencatat. Hanya pemilik izin transaction.create yang punya regu (Ketua Regu).
+ *   catat  : anggota AKTIF di regu pencatat (Ketua Regu), atau anggota aktif regu mana pun (Superadmin).
  *   lihat  : anggota dalam cakupan data pengguna (Superadmin = semua, Ketua Regu = regunya, Anggota = dirinya). Untuk saringan.
  *   ketua  : calon ketua regu (Superadmin, izin team_leader.manage).
  *   akun   : anggota aktif yang boleh ditautkan ke akun pengguna (Superadmin, izin user.manage).
@@ -34,7 +34,7 @@ final class MemberLookup
             return false;
         }
         return match ($context) {
-            'catat' => Gate::allows($user, 'transaction.create') && ($user['team_id'] ?? null) !== null,
+            'catat' => TransactionFlow::canRecord($user),
             // Anggota biasa (cakupan diri sendiri) tidak punya apa-apa untuk dicari: kotak pilih tidak ditampilkan dan API menolak.
             'lihat' => in_array(Scope::level($user, 'member'), [Scope::ALL, Scope::TEAM], true),
             'ketua' => Gate::allows($user, 'team_leader.manage'),
@@ -137,8 +137,12 @@ final class MemberLookup
         switch ($context) {
             case 'catat':
                 $where[]  = "m.status = 'AKTIF'";
-                $where[]  = 'a.team_id = ?';
-                $params[] = (int) $user['team_id'];
+                if (TransactionFlow::recordsForAllTeams($user)) {
+                    $where[] = 'a.team_id IS NOT NULL';   // Superadmin: anggota regu mana pun (yang sudah punya regu)
+                } else {
+                    $where[]  = 'a.team_id = ?';
+                    $params[] = (int) $user['team_id'];
+                }
                 break;
             case 'lihat':
                 [$scope, $scopeParams] = Scope::memberCondition($user, 'm.id');

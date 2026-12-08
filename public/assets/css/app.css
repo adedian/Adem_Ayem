@@ -329,6 +329,7 @@ textarea.input { resize: vertical; min-height: 84px; }
 .field--check { gap: 2px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; font-weight: 500; }
 .check input { width: 20px; height: 20px; accent-color: var(--brand-700); flex: none; }
+.check[hidden] { display: none; }
 .field--check .field__hint { padding-left: 30px; }
 
 .settings { display: grid; gap: 20px; }

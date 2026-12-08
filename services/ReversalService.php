@@ -89,11 +89,11 @@ final class ReversalService
         $out = ['attempts' => $attempts, 'live' => $live, 'can' => false, 'blocked' => null];
 
         if ($user === null || $trx['reverses_id'] !== null || $trx['status'] !== 'DISETUJUI' || $live !== null
-            || !Gate::allows($user, 'transaction.create') || ($user['team_id'] ?? null) === null) {
+            || !TransactionFlow::canRecord($user)) {
             return $out;
         }
         $pdo = Database::pdo();
-        if (!self::inTeam($pdo, (int) $user['team_id'], $trx)) {
+        if (!TransactionFlow::recordsForAllTeams($user) && !self::inTeam($pdo, (int) $user['team_id'], $trx)) {
             return $out;
         }
         try {
@@ -127,8 +127,9 @@ final class ReversalService
             if (!Gate::allows($actor, 'transaction.create')) {
                 throw RuleViolation::field('_form', 'Akun Anda tidak berhak mengajukan koreksi.');
             }
-            $teamId = $actor['team_id'] ?? null;
-            if ($teamId === null) {
+            $allTeams = TransactionFlow::recordsForAllTeams($actor);
+            $teamId   = $actor['team_id'] ?? null;
+            if ($teamId === null && !$allTeams) {
                 throw RuleViolation::field('_form', 'Akun Anda belum menjadi ketua regu aktif, jadi belum bisa mengajukan koreksi.');
             }
 
@@ -136,9 +137,14 @@ final class ReversalService
             $stmt = $pdo->prepare('SELECT * FROM transactions WHERE id = ? AND deleted_at IS NULL FOR UPDATE');
             $stmt->execute([$originalId]);
             $orig = $stmt->fetch();
-            if ($orig === false || !self::inTeam($pdo, (int) $teamId, $orig)) {
+            if ($orig === false || (!$allTeams && !self::inTeam($pdo, (int) $teamId, $orig))) {
                 // Pesan sama untuk "tidak ada" dan "bukan regu Anda": tidak membocorkan transaksi regu lain.
                 throw RuleViolation::field('_form', 'Transaksi tidak ditemukan di regu Anda.');
+            }
+            if ($allTeams) {
+                // Superadmin: pembalik dicatat atas regu transaksi asal (atau regu anggotanya sekarang).
+                $teamId = $orig['team_id'] !== null ? (int) $orig['team_id']
+                    : ($orig['member_id'] !== null ? MemberService::currentTeamId($pdo, (int) $orig['member_id']) : null);
             }
             if ($orig['reverses_id'] !== null) {
                 throw RuleViolation::field('_form', 'Transaksi pembalik tidak bisa dibalik lagi. Catat transaksi baru bila perlu.');

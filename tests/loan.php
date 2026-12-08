@@ -192,7 +192,7 @@ check('buat: draft belum punya riwayat validasi', (int) one('SELECT COUNT(*) FRO
 $try = fn (array $over, ?array $actor = null) => violation(fn () => make($actor ?? $alfa, $over));
 check('aturan: anggota regu lain ditolak, tanpa menyebut nama', isset($try(['member_id' => 4])['member_id']) && !str_contains($try(['member_id' => 4])['member_id'], 'Beta'));
 check('aturan: anggota nonaktif ditolak', isset($try(['member_id' => 6])['member_id']));
-check('aturan: dua Superadmin dan Anggota tidak boleh mencatat', isset($try([], $pemeriksa)['_form']) && isset($try([], $head)['_form']) && isset($try([], $anggota2)['_form']));
+check('aturan: Anggota tidak boleh mencatat; Superadmin lolos pemeriksaan wewenang (ditolak hanya karena anggotanya nonaktif)', isset($try([], $anggota2)['_form']) && !isset($try(['member_id' => 6], $head)['_form']) && !isset($try(['member_id' => 6], $pemeriksa)['_form']) && isset($try(['member_id' => 6], $head)['member_id']));
 check('aturan: akun tanpa regu aktif ditolak', isset($try([], ['id' => $alfa['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => null])['_form']));
 check('aturan: plafon (15.000.000) ditegakkan, tepat di plafon diterima', isset($try(['principal' => '15.000.001'])['principal']) && violation(fn () => make($alfa, ['principal' => '15.000.000', 'tenor' => '1'])) === null);
 check('aturan: tenor di atas maksimum (5) ditolak, di batas diterima', isset($try(['tenor' => '6'])['tenor']) && violation(fn () => make($alfa, ['principal' => '1.000.000', 'tenor' => '2', 'member_id' => 5])) === null);

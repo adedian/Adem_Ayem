@@ -99,7 +99,8 @@ $pdo->exec("UPDATE transactions SET status='DISETUJUI' WHERE id={$tid}");
 
 // ---------------- UserService ----------------
 $head = UserService::create('purwati', 'Purwati', ['HEAD', 'KETUA_REGU'], 'AGT-001');
-check('user: kata sandi sementara memenuhi kebijakan', PasswordPolicy::check($head['password'], 'purwati') === []);
+check('user: kata sandi awal = nama pengguna + 123 (purwati -> purwati123), dibuat otomatis', $head['password'] === 'purwati123');
+check('user: kata sandi yang diketik sendiri tetap kena kebijakan (tidak boleh memuat nama pengguna)', throws(fn () => UserService::create('uji.kebijakan', 'Uji', ['ANGGOTA'], null, 'uji.kebijakan1')));
 $row = $pdo->query("SELECT * FROM users WHERE username='purwati'")->fetch();
 check('user: akun baru TIDAK dipaksa ganti kata sandi', (int) $row['must_change_password'] === 0);
 check('user: hash bcrypt, bukan plaintext', $row['password_hash'] !== $head['password'] && password_verify($head['password'], $row['password_hash']) && str_starts_with($row['password_hash'], '$2y$12$'));
@@ -260,6 +261,10 @@ check('sandi: SESI LAIN yang lebih lama otomatis tidak sah', Auth::user() === nu
 freshSession();
 check('sandi: kata sandi lama tidak lagi bisa dipakai', Auth::attempt(req('10.0.6.2'), 'purwati', $head['password'])['ok'] === false);
 check('sandi: kata sandi baru bisa dipakai', Auth::attempt(req('10.0.6.3'), 'purwati', 'Kopi-Susu-2026')['ok'] === true);
+// Jam server database bisa lebih cepat dari jam PHP (hosting bersama): sesi yang baru dibuka tidak boleh langsung dianggap usang.
+$pdo->exec("UPDATE users SET credentials_changed_at = NOW() + INTERVAL 30 SECOND WHERE username = 'purwati'");
+freshSession();
+check('sandi/selisih jam: login tetap berhasil dan sesinya sah walau jam database 30 detik lebih cepat dari PHP', Auth::attempt(req('10.0.6.4'), 'purwati', 'Kopi-Susu-2026')['ok'] === true && Auth::user() !== null);
 
 // ---------------- logout ----------------
 Auth::logout(req());

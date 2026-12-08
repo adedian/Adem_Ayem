@@ -69,7 +69,7 @@ $self   = ['id' => 4, 'roles' => ['ANGGOTA'], 'member_id' => 4, 'team_id' => nul
 $noTeam = ['id' => 5, 'roles' => ['KETUA_REGU'], 'member_id' => 1, 'team_id' => null];
 
 // ======================= hak akses per konteks =======================
-check('akses: catat hanya untuk Ketua Regu yang punya regu', MemberLookup::allowed($alfa, 'catat') && !MemberLookup::allowed($head, 'catat') && !MemberLookup::allowed($self, 'catat') && !MemberLookup::allowed($noTeam, 'catat') && !MemberLookup::allowed(null, 'catat'));
+check('akses: catat untuk Ketua Regu yang punya regu dan Superadmin (semua regu); Anggota dan akun tanpa regu tidak', MemberLookup::allowed($alfa, 'catat') && MemberLookup::allowed($head, 'catat') && !MemberLookup::allowed($self, 'catat') && !MemberLookup::allowed($noTeam, 'catat') && !MemberLookup::allowed(null, 'catat'));
 check('akses: lihat untuk Superadmin dan Ketua Regu, bukan Anggota', MemberLookup::allowed($head, 'lihat') && MemberLookup::allowed($alfa, 'lihat') && !MemberLookup::allowed($self, 'lihat'));
 check('akses: ketua dan akun hanya Superadmin', MemberLookup::allowed($head, 'ketua') && MemberLookup::allowed($head, 'akun') && !MemberLookup::allowed($alfa, 'ketua') && !MemberLookup::allowed($alfa, 'akun') && !MemberLookup::allowed($self, 'akun'));
 check('akses: konteks tak dikenal ditolak', !MemberLookup::allowed($head, 'semua') && MemberLookup::search($head, 'semua')['items'] === []);
@@ -84,6 +84,7 @@ check('catat: mencari nama anggota regu lain -> kosong (tidak bocor)', nos($alfa
 check('catat: parameter regu/termasuk dari klien tidak memperluas hasil', nos($alfa, 'catat', '', ['team' => 2, 'include' => 5]) === ['AGT-001', 'AGT-002']);
 check('catat: find id anggota regu lain = null', MemberLookup::find($alfa, 'catat', 5) === null && MemberLookup::find($alfa, 'catat', 2) !== null);
 check('catat: find id nonaktif / nol / negatif = null', MemberLookup::find($alfa, 'catat', 6) === null && MemberLookup::find($alfa, 'catat', 0) === null && MemberLookup::find($alfa, 'catat', -1) === null && MemberLookup::find($alfa, 'catat', '') === null);
+check('catat: Superadmin melihat anggota AKTIF semua regu (yang sudah punya regu), tanpa yang nonaktif', $sorted(nos($head, 'catat')) === ['AGT-001', 'AGT-002', 'AGT-003', 'AGT-004', 'AGT-005'] && MemberLookup::find($head, 'catat', 5) !== null && MemberLookup::find($head, 'catat', 6) === null);
 
 // ======================= pencarian =======================
 check('cari: nama sebagian, tak peka huruf besar', nos($head, 'lihat', 'bUDi') === ['AGT-005']);

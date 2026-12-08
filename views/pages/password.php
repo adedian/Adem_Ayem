@@ -22,6 +22,10 @@
         <?php if (!empty($errors['password_confirmation'])): ?><small class="field__error"><?= e($errors['password_confirmation']) ?></small><?php endif; ?>
     </div>
 
+    <label class="check" data-show-passwords hidden>
+        <input type="checkbox" data-show-passwords-toggle> Tampilkan kata sandi yang diketik (untuk memeriksa salah ketik)
+    </label>
+
     <button type="submit" class="btn btn--primary">Simpan kata sandi</button>
 </form>
 

@@ -187,7 +187,8 @@ check('aturan: bulan tidak ada ditolak', isset($try(['period_month_id' => 9999])
 check('aturan: tanggal di masa depan ditolak', isset($try(['trx_date' => date('Y-m-d', strtotime('+1 day'))])['trx_date']));
 check('aturan: tanggal sebelum awal bulan siklus ditolak', isset($try(['trx_date' => date('Y-m-d', strtotime('-1 day', strtotime($m0)))])['trx_date']));
 check('aturan: bulan lalu dengan tanggal bulan lalu diterima', violation(fn () => make($alfa, ['period_month_id' => $mo1, 'trx_date' => $m1, 'amount' => '60000'])) === null);
-check('aturan: dua Superadmin dan Anggota tidak boleh mencatat', isset($try([], $pemeriksa)['_form']) && isset($try([], $head)['_form']) && isset($try([], $anggota2)['_form']));
+check('aturan: Anggota tidak boleh mencatat', isset($try([], $anggota2)['_form']));
+check('aturan: Superadmin tetap kena aturan anggota (nonaktif dan tidak ada ditolak)', isset($try(['member_id' => 6], $head)['member_id']) && isset($try(['member_id' => 999], $head)['member_id']));
 check('aturan: akun tanpa regu aktif ditolak', isset($try([], ['id' => $alfa['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => null])['_form']));
 check('aturan: ketua regu Beta tidak bisa mencatat untuk anggota Alfa', isset($try(['member_id' => 2], $beta)['member_id']));
 check('aturan: pelanggaran tidak menghabiskan nomor urut (nomor terakhir = jumlah transaksi, tanpa celah)', (int) one("SELECT last_value FROM number_sequences WHERE seq_key = ?", ['SMP-' . date('Y')]) === (int) one("SELECT COUNT(*) FROM transactions WHERE type = 'SIMPANAN'") && (int) one("SELECT last_value FROM number_sequences WHERE seq_key = ?", ['SMP-' . date('Y')]) > $seqBefore);
@@ -337,6 +338,11 @@ for ($i = 0; $i < 35; $i++) {
     FormToken::issue();
 }
 check('token: jumlah tersimpan dibatasi (token paling lama gugur)', count($_SESSION['_form_tokens']) <= 30 && FormToken::consume($first) === false);
+
+// ======================= Superadmin mencatat (di akhir agar tidak mengubah hitungan tes lain) =======================
+$hs1 = make($head, ['member_id' => 4, 'amount' => '7.777']);        // Superadmin tanpa regu mencatat untuk anggota regu Beta
+$hs2 = make($pemeriksa, ['member_id' => 2, 'amount' => '8.888']);   // dan untuk anggota regu Alfa
+check('aturan: Superadmin boleh mencatat untuk anggota regu mana pun; regu transaksi mengikuti regu anggota, pembuat = Superadmin', (int) trx($hs1)['team_id'] === 2 && (int) trx($hs1)['created_by'] === $head['id'] && (int) trx($hs2)['team_id'] === 1 && trx($hs1)['status'] === 'DRAFT');
 
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";
 exit($failed === [] ? 0 : 1);

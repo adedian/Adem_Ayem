@@ -17,7 +17,26 @@ use App\Core\Request;
 final class TransactionFlow
 {
     /**
-     * Anggota harus aktif dan berada di regu pencatat; bulan harus di periode aktif dan sudah berjalan;
+     * Boleh mencatat transaksi: Admin (ketua regu aktif) untuk regunya, atau Superadmin untuk regu mana pun.
+     * @param array<string,mixed>|null $user
+     */
+    public static function canRecord(?array $user): bool
+    {
+        return $user !== null && Gate::allows($user, 'transaction.create')
+            && (self::recordsForAllTeams($user) || ($user['team_id'] ?? null) !== null);
+    }
+
+    /**
+     * Pencatat yang cakupan transaksinya seluruh koperasi (Superadmin) tidak dibatasi satu regu.
+     * @param array<string,mixed> $user
+     */
+    public static function recordsForAllTeams(array $user): bool
+    {
+        return Gate::allows($user, 'transaction.view.all');
+    }
+
+    /**
+     * Anggota harus aktif dan berada di regu pencatat (Superadmin: regu mana pun); bulan harus di periode aktif dan sudah berjalan;
      * tanggal tidak di masa depan dan tidak sebelum awal bulan siklus.
      *
      * @param array<string,mixed> $data member_id, period_month_id, trx_date
@@ -29,8 +48,9 @@ final class TransactionFlow
         if (!Gate::allows($actor, 'transaction.create')) {
             throw RuleViolation::field('_form', 'Akun Anda tidak berhak mencatat transaksi.');
         }
-        $teamId = $actor['team_id'] ?? null;
-        if ($teamId === null) {
+        $allTeams = self::recordsForAllTeams($actor);
+        $teamId   = $actor['team_id'] ?? null;
+        if ($teamId === null && !$allTeams) {
             throw RuleViolation::field('_form', 'Akun Anda belum menjadi ketua regu aktif, jadi belum bisa mencatat transaksi.');
         }
 
@@ -42,7 +62,14 @@ final class TransactionFlow
         if ($member === false) {
             throw RuleViolation::field('member_id', 'Anggota tidak ditemukan.');
         }
-        if (MemberService::currentTeamId($pdo, (int) $member['id']) !== (int) $teamId) {
+        $memberTeam = MemberService::currentTeamId($pdo, (int) $member['id']);
+        if ($allTeams) {
+            // Superadmin: regu transaksi mengikuti regu anggota saat ini; anggota tanpa regu belum bisa dicatat.
+            if ($memberTeam === null) {
+                throw RuleViolation::field('member_id', 'Anggota ini belum punya regu. Atur regunya di Data Anggota dulu.');
+            }
+            $teamId = $memberTeam;
+        } elseif ($memberTeam !== (int) $teamId) {
             // Pesan sama untuk "anggota regu lain" dan "tidak ada": tidak membocorkan anggota regu lain.
             throw RuleViolation::field('member_id', 'Anggota ini bukan anggota regu Anda.');
         }

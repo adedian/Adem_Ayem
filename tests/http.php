@@ -282,10 +282,10 @@ check('validasi: kolom kosong menampilkan galat per field', str_contains($b->get
 $b = new Browser();
 $b->get('/anggota/' . $mid(2));                    // tamu: tujuan diingat
 $b->get('/login');
-$before = $b->cookie('adem_ayem_sid');
+$before = $b->cookie('simpan_pinjam_adem_ayem_sid');
 $ok = $b->post('/login', ['username' => 'alfa', 'password' => PASS, 'next' => '//evil.example']);
 check('sukses: dialihkan ke tujuan semula, bukan parameter "next" luar', $ok['status'] === 302 && $loc($ok) === '/anggota/' . $mid(2) && !str_contains((string) $ok['location'], 'evil'));
-check('sukses: ID sesi diganti (anti session fixation)', $b->cookie('adem_ayem_sid') !== null && $b->cookie('adem_ayem_sid') !== $before);
+check('sukses: ID sesi diganti (anti session fixation)', $b->cookie('simpan_pinjam_adem_ayem_sid') !== null && $b->cookie('simpan_pinjam_adem_ayem_sid') !== $before);
 $page = $b->get('/anggota/' . $mid(2));
 check('sukses: halaman tujuan tampil', $page['status'] === 200 && str_contains($page['body'], 'Anggota Alfa Dua'));
 check('sukses: data keuangan tidak boleh di-cache', str_contains($page['headers']['cache-control'] ?? '', 'no-store'));
@@ -551,7 +551,7 @@ $cr = $hd->post('/master/pengguna', ['username' => 'bu.edit', 'name' => 'Bu Edit
 check('master/pengguna: buat akun berhasil -> kembali ke daftar', $cr['status'] === 302 && $loc($cr) === '/master/pengguna');
 $ul = $hd->get('/master/pengguna');
 $temp = $secretOf($hd);
-check('master/pengguna: kata sandi sementara ditampilkan SEKALI', $temp !== null && strlen($temp) === 14 && $has($ul, 'satu-satunya kali'));
+check('master/pengguna: kata sandi awal = nama pengguna + 123, ditampilkan SEKALI', $temp === 'bu.edit123' && $has($ul, 'nama pengguna + 123'));
 $ul2 = $hd->get('/master/pengguna');
 check('master/pengguna: muat ulang -> kata sandi tidak tampil lagi', $secretOf($hd) === null && !$has($ul2, (string) $temp));
 check('master/pengguna: kata sandi sementara tidak ada di audit/database mana pun', $count("SELECT COUNT(*) FROM audit_logs WHERE COALESCE(after_data,'') LIKE ?", ['%' . $temp . '%']) === 0);
@@ -571,7 +571,7 @@ sleep(1);   // sesi dibatalkan bila kredensial berubah SETELAH sesi terbit (reso
 $rs = $hd->post('/master/pengguna/' . $resetTarget . '/reset-password', ['_version' => $verTarget]);
 $hd->get('/master/pengguna');
 $temp2 = $secretOf($hd);
-check('master/pengguna: reset menghasilkan kata sandi sementara baru (sekali tampil)', $rs['status'] === 302 && $temp2 !== null && $temp2 !== $temp);
+check('master/pengguna: reset mengembalikan ke kata sandi awal (nama pengguna + 123, sekali tampil)', $rs['status'] === 302 && $temp2 === 'anggota4123');
 check('master/pengguna: sesi anggota4 yang sedang aktif langsung dikeluarkan', $ang2->get('/profil')['status'] === 302);
 $chk = new Browser();
 $chk->login('anggota4', PASS);
@@ -676,12 +676,12 @@ $put = fn (Browser $br, array $over = []): array => $br->post('/transaksi/simpan
 
 // akses menurut peran
 check('simpanan/akses: tamu dialihkan ke login', (new Browser())->get('/transaksi/simpanan')['status'] === 302);
-check('simpanan/akses: Head melihat daftar, tanpa tombol Catat', $sh->get('/transaksi/simpanan')['status'] === 200 && !$has($sh->last, 'Catat simpanan'));
-check('simpanan/akses: Head TIDAK boleh membuka formulir catat (403)', $sh->get('/transaksi/simpanan/baru')['status'] === 403);
+check('simpanan/akses: Head (Superadmin) melihat daftar dengan tombol Catat', $sh->get('/transaksi/simpanan')['status'] === 200 && $has($sh->last, 'Catat simpanan'));
+check('simpanan/akses: Head boleh membuka formulir catat (200)', $sh->get('/transaksi/simpanan/baru')['status'] === 200 && $has($sh->last, 'name="_form_id"'));
 check('simpanan/akses: Anggota melihat daftar tapi formulir catat 403', $sm->get('/transaksi/simpanan')['status'] === 200 && $sm->get('/transaksi/simpanan/baru')['status'] === 403 && !$has($sm->get('/transaksi/simpanan'), 'Catat simpanan'));
 check('simpanan/akses: Ketua Regu melihat tombol Catat', $has($sa->get('/transaksi/simpanan'), 'Catat simpanan'));
 $headPost = $post($sh, '/transaksi/simpanan', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => '1', 'kind' => 'WAJIB', 'amount' => '50.000', 'trx_date' => $today]);
-check('simpanan/akses: Head POST catat = 403 dan tidak ada transaksi', $headPost['status'] === 403 && $trxCount() === 0);
+check('simpanan/akses: Head POST dengan token formulir tak sah tidak membuat transaksi (bukan 403 lagi)', $headPost['status'] === 302 && $trxCount() === 0);
 check('simpanan/csrf: POST catat tanpa token = 419', $sa->post('/transaksi/simpanan', ['member_id' => (string) $mid(2)], false)['status'] === 419 && $trxCount() === 0);
 
 check('simpanan/csrf: POST catat tanpa token = 419', $sa->post('/transaksi/simpanan', ['member_id' => (string) $mid(2)], false)['status'] === 419 && $trxCount() === 0);
@@ -823,10 +823,10 @@ Database::pdo()->exec("UPDATE transactions SET status = 'DISETUJUI' WHERE id = {
 
 // akses menurut peran
 check('pinjaman/akses: tamu dialihkan ke login (daftar, simulasi, formulir)', (new Browser())->get('/transaksi/pinjaman')['status'] === 302 && (new Browser())->get('/transaksi/pinjaman/simulasi')['status'] === 302 && (new Browser())->get('/transaksi/pinjaman/baru')['status'] === 302);
-check('pinjaman/akses: Head melihat daftar tanpa tombol Catat; formulir 403', $sh->get('/transaksi/pinjaman')['status'] === 200 && !$has($sh->last, 'Catat pinjaman') && $sh->get('/transaksi/pinjaman/baru')['status'] === 403);
+check('pinjaman/akses: Head melihat daftar dengan tombol Catat; formulir 200', $sh->get('/transaksi/pinjaman')['status'] === 200 && $has($sh->last, 'Catat pinjaman') && $sh->get('/transaksi/pinjaman/baru')['status'] === 200);
 check('pinjaman/akses: Anggota melihat daftar dan simulasi; formulir 403', $sm->get('/transaksi/pinjaman')['status'] === 200 && $sm->get('/transaksi/pinjaman/simulasi')['status'] === 200 && $sm->get('/transaksi/pinjaman/baru')['status'] === 403);
 check('pinjaman/akses: Ketua Regu melihat tombol Catat dan Simulasi', $has($sa->get('/transaksi/pinjaman'), 'Catat pinjaman') && $has($sa->last, 'Simulasi'));
-check('pinjaman/akses: Head POST catat = 403, tanpa transaksi', $post($sh, '/transaksi/pinjaman', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => '1', 'principal' => '1.000.000', 'tenor' => '2', 'trx_date' => $today])['status'] === 403 && $loanCount() === 0);
+check('pinjaman/akses: Head POST dengan token formulir tak sah tidak membuat transaksi', $post($sh, '/transaksi/pinjaman', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => '1', 'principal' => '1.000.000', 'tenor' => '2', 'trx_date' => $today])['status'] === 302 && $loanCount() === 0);
 check('pinjaman/csrf: POST catat tanpa token = 419', $sa->post('/transaksi/pinjaman', ['member_id' => (string) $mid(2)], false)['status'] === 419 && $loanCount() === 0);
 
 // simulasi (tanpa efek samping)
@@ -951,10 +951,10 @@ $loanDoc = $str('SELECT doc_no FROM transactions WHERE id = ?', [$lid]);
 
 // akses menurut peran
 check('angsuran/akses: tamu dialihkan ke login (daftar, tagihan, formulir)', (new Browser())->get('/transaksi/angsuran')['status'] === 302 && (new Browser())->get('/transaksi/angsuran/tagihan')['status'] === 302 && (new Browser())->get('/transaksi/angsuran/baru')['status'] === 302);
-check('angsuran/akses: Head melihat daftar tanpa tombol Catat; formulir 403', $sh->get('/transaksi/angsuran')['status'] === 200 && !$has($sh->last, 'Catat angsuran') && $sh->get('/transaksi/angsuran/baru')['status'] === 403);
+check('angsuran/akses: Head melihat daftar dengan tombol Catat; formulir 200', $sh->get('/transaksi/angsuran')['status'] === 200 && $has($sh->last, 'Catat angsuran') && $sh->get('/transaksi/angsuran/baru')['status'] === 200);
 check('angsuran/akses: Anggota melihat daftar dan tagihan; formulir 403', $sm->get('/transaksi/angsuran')['status'] === 200 && $sm->get('/transaksi/angsuran/tagihan')['status'] === 200 && $sm->get('/transaksi/angsuran/baru')['status'] === 403);
 check('angsuran/akses: Ketua Regu melihat tombol Catat dan Tagihan', $has($sa->get('/transaksi/angsuran'), 'Catat angsuran') && $has($sa->last, 'Tagihan'));
-check('angsuran/akses: Head POST catat = 403, tanpa transaksi; tanpa token 419', $post($sh, '/transaksi/angsuran', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => (string) $payMonth, 'amount' => '1.000.000', 'trx_date' => $today])['status'] === 403 && $payCount() === 0
+check('angsuran/akses: Head POST dengan token formulir tak sah tidak membuat transaksi; tanpa token 419', $post($sh, '/transaksi/angsuran', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => (string) $payMonth, 'amount' => '1.000.000', 'trx_date' => $today])['status'] === 302 && $payCount() === 0
     && $sa->post('/transaksi/angsuran', ['member_id' => (string) $mid(2)], false)['status'] === 419);
 
 // tagihan
@@ -1185,14 +1185,14 @@ $revOf = fn (int $id): int => $count("SELECT COALESCE(MAX(id), 0) FROM transacti
 
 // akses
 check('koreksi/akses: tamu dialihkan ke login; tanpa token CSRF = 419', (new Browser())->post('/transaksi/' . $v1 . '/koreksi', ['note' => 'x'], false)['status'] === 419 && $revCount() === 0);
-check('koreksi/akses: Head 403 (tidak punya izin mencatat), Anggota 403', $post($sh, '/transaksi/' . $v1 . '/koreksi', ['note' => 'x'])['status'] === 403 && $post($sm, '/transaksi/' . $v1 . '/koreksi', ['note' => 'x'])['status'] === 403 && $post($sp, '/transaksi/' . $v1 . '/koreksi', ['note' => 'x'])['status'] === 403 && $revCount() === 0);
+check('koreksi/akses: Anggota 403; Superadmin boleh (transaksi yang tidak ada = 404), tidak ada pembalik', $post($sm, '/transaksi/' . $v1 . '/koreksi', ['note' => 'x'])['status'] === 403 && $post($sh, '/transaksi/999999/koreksi', ['note' => 'x'])['status'] === 404 && $revCount() === 0);
 check('koreksi/akses: Ketua Regu lain 404 (di luar cakupan, sama dengan tidak ada), tidak ada pembalik', $post($sb, '/transaksi/' . $v1 . '/koreksi', ['note' => 'iseng'])['status'] === 404 && $post($sa, '/transaksi/999999/koreksi', ['note' => 'x'])['status'] === 404 && $revCount() === 0);
 check('koreksi/akses: GET ke alamat koreksi tidak ada (hanya POST)', in_array($sa->get('/transaksi/' . $v1 . '/koreksi')['status'], [404, 405], true));
 
 // tampilan di transaksi yang sudah disetujui
 $d1 = $sa->get('/transaksi/' . $v1);
 check('koreksi/tampil: Ketua Regu pemilik melihat kartu Koreksi dengan formulir alasan', $has($d1, 'id="koreksi"') && $has($d1, '/transaksi/' . $v1 . '/koreksi') && $has($d1, 'Alasan koreksi') && $has($d1, 'transaksi pembalik'));
-check('koreksi/tampil: Superadmin (dua akun) dan Anggota tidak melihat formulir koreksi', !$has($sh->get('/transaksi/' . $v1), '/koreksi') && !$has($sp->get('/transaksi/' . $v1), '/koreksi') && !$has($sm->get('/transaksi/' . $v1), '/koreksi'));
+check('koreksi/tampil: Superadmin (dua akun) melihat formulir koreksi untuk regu mana pun; Anggota tidak', $has($sh->get('/transaksi/' . $v1), '/koreksi') && $has($sp->get('/transaksi/' . $v1), '/koreksi') && !$has($sm->get('/transaksi/' . $v1), '/koreksi'));
 check('koreksi/tampil: transaksi yang belum disetujui (draft/menunggu/ditolak) tidak menawarkan koreksi', !$has($sb->get('/transaksi/' . $v2), '/koreksi'));
 
 // ajukan: alasan wajib
@@ -1273,9 +1273,9 @@ $g = Database::pdo()->query('SELECT * FROM v_global_summary')->fetch();
 check('dashboard/head: ringkasan koperasi dengan angka dari view saldo (kas, tabungan, piutang)', $dHead['status'] === 200 && $has($dHead, 'Ringkasan koperasi') && $has($dHead, $rp((int) $g['kas_tersedia'])) && $has($dHead, $rp((int) $g['saldo_tabungan'])) && $has($dHead, $rp((int) $g['piutang_beredar'])) && $has($dHead, 'Selisih Rp 0'));
 check('dashboard/head: grafik (canvas bertabel), skrip Chart.js lokal, tanpa CDN', substr_count($dHead['body'], 'data-chart="') >= 3 && $has($dHead, 'Lihat angka') && $has($dHead, '/assets/vendor/chart.umd.min.js') && $has($dHead, '/assets/js/charts.js') && !preg_match('#https?://(?!localhost|127\.0\.0\.1)#', preg_replace('#<a [^>]*>#', '', $dHead['body'])));
 check('dashboard/head: antrean validasi diberitahukan dengan tautan; ringkasan per regu; transaksi terbaru', $has($dHead, 'menunggu validasi') && $has($dHead, 'href="/validasi"') && $has($dHead, 'Regu Alfa') && $has($dHead, 'Regu Beta') && $has($dHead, 'Transaksi terbaru') && $has($dHead, $str('SELECT doc_no FROM transactions WHERE id = ?', [$dashPending])));
-check('dashboard/head: tidak ada bagian Regu saya, tombol catat, atau cakupan lain', !$has($dHead, 'id="regu-saya"') && !$has($dHead, 'Catat simpanan') && !$has($dHead, 'Tabungan dan pinjaman saya'));
+check('dashboard/head: tidak ada bagian Regu saya atau cakupan lain, tapi ada pintasan catat transaksi', !$has($dHead, 'id="regu-saya"') && $has($dHead, 'Catat simpanan') && !$has($dHead, 'Tabungan dan pinjaman saya'));
 $dPer = $sp->get('/');
-check('dashboard/pemeriksa: ringkasan global yang sama, tanpa tombol catat', $dPer['status'] === 200 && $has($dPer, 'Ringkasan koperasi') && !$has($dPer, 'Catat simpanan') && !$has($dPer, 'id="regu-saya"'));
+check('dashboard/pemeriksa: ringkasan global yang sama, dengan pintasan catat', $dPer['status'] === 200 && $has($dPer, 'Ringkasan koperasi') && $has($dPer, 'Catat simpanan') && !$has($dPer, 'id="regu-saya"'));
 $dAlfa = $sa->get('/');
 check('dashboard/ketua regu: hanya regunya (anggota Alfa), tombol catat, pekerjaan sendiri; tanpa ringkasan koperasi', $dAlfa['status'] === 200 && $has($dAlfa, 'id="regu-saya"') && $has($dAlfa, 'Anggota Alfa Dua') && $has($dAlfa, 'Catat simpanan') && $has($dAlfa, 'menunggu validasi') && !$has($dAlfa, 'Ringkasan koperasi') && !$has($dAlfa, 'Kas tersedia'));
 check('dashboard/ketua regu: anggota dan transaksi regu lain TIDAK tampil (Alfa tak melihat Beta)', !$has($dAlfa, 'Anggota Beta Dua') && !$has($dAlfa, 'Ketua Regu Beta') && !$has($dAlfa, 'Regu Beta'));
@@ -1805,10 +1805,10 @@ $sidAfter = preg_match('/adem_ayem_sid\s+(\S+)/', (string) file_get_contents($a1
 check('keamanan/sesi: ID sesi berganti saat login (anti session fixation)', $sidBefore !== '' && $sidAfter !== '' && $sidBefore !== $sidAfter);
 $replay = new Browser();
 $stolen = $sidAfter;
-$ok1 = $replay->request('GET', '/', [], ['Cookie: adem_ayem_sid=' . $stolen]);
+$ok1 = $replay->request('GET', '/', [], ['Cookie: simpan_pinjam_adem_ayem_sid=' . $stolen]);
 $a1->get('/');
 $a1->post('/logout');
-$ok2 = (new Browser())->request('GET', '/', [], ['Cookie: adem_ayem_sid=' . $stolen]);
+$ok2 = (new Browser())->request('GET', '/', [], ['Cookie: simpan_pinjam_adem_ayem_sid=' . $stolen]);
 check('keamanan/sesi: ID sesi lama TIDAK bisa dipakai ulang setelah keluar (sesi dihancurkan di server)', $ok1['status'] === 200 && $ok2['status'] === 302 && str_ends_with((string) $ok2['location'], '/login'));
 $cookieHdr = $fix->last['headers']['set-cookie'] ?? '';
 check('keamanan/sesi: cookie sesi HttpOnly + SameSite=Lax + path terbatas', str_contains(strtolower($cookieHdr), 'httponly') && str_contains(strtolower($cookieHdr), 'samesite=lax'));
@@ -2012,7 +2012,10 @@ check('anggota/api: mencari nama anggota regu lain -> kosong (tidak bocor)', $lo
 check('anggota/api: parameter regu/termasuk buatan klien tidak memperluas hasil', !in_array('AGT-004', $lookup($sa, 'konteks=catat&regu=2&termasuk=' . $mid(4))[1], true));
 check('anggota/api: pencarian nama dan nomor', $lookup($sa, 'konteks=catat&q=' . rawurlencode('regu alfa'))[1] === ['AGT-001'] && $lookup($sa, 'konteks=catat&q=AGT-002')[1] === ['AGT-002']);
 check('anggota/api: Ketua Alfa tidak boleh konteks ketua/akun', $lookup($sa, 'konteks=ketua')[0] === 403 && $lookup($sa, 'konteks=akun')[0] === 403);
-check('anggota/api: Superadmin tanpa regu tidak boleh konteks catat (hanya Ketua Regu mencatat)', $lookup($sh, 'konteks=catat')[0] === 403);
+check('anggota/api: Superadmin boleh konteks catat dan melihat anggota semua regu', (function () use ($sh, $lookup): bool {
+    [$st, $nos] = $lookup($sh, 'konteks=catat&q=AGT');
+    return $st === 200 && in_array('AGT-002', $nos, true) && in_array('AGT-004', $nos, true);
+})());
 check('anggota/api: Superadmin (lihat) melihat anggota semua regu', (function () use ($sh, $lookup): bool {
     [$st, $nos] = $lookup($sh, 'konteks=lihat&q=AGT');
     return $st === 200 && in_array('AGT-001', $nos, true) && in_array('AGT-004', $nos, true);
@@ -2113,9 +2116,9 @@ $matrix = [
     ['/transaksi/angsuran',                     'ok', 'ok', 'ok', 'r'],
     ['/transaksi/angsuran/tagihan',             'ok', 'ok', 'ok', 'r'],
     ['/transaksi/riwayat',                      'ok', 'ok', 'ok', 'r'],
-    ['/transaksi/simpanan/baru',                'x',  'ok', 'x',  'r'],
-    ['/transaksi/pinjaman/baru',                'x',  'ok', 'x',  'r'],
-    ['/transaksi/angsuran/baru',                'x',  'ok', 'x',  'r'],
+    ['/transaksi/simpanan/baru',                'ok', 'ok', 'x',  'r'],
+    ['/transaksi/pinjaman/baru',                'ok', 'ok', 'x',  'r'],
+    ['/transaksi/angsuran/baru',                'ok', 'ok', 'x',  'r'],
     ['/laporan/simpanan',                       'ok', 'ok', 'ok', 'r'],
     ['/laporan/pinjaman',                       'ok', 'ok', 'ok', 'r'],
     ['/laporan/angsuran',                       'ok', 'ok', 'ok', 'r'],
@@ -2165,7 +2168,7 @@ foreach ($matrix as $row) {
         }
     }
 }
-check("matriks peran: {$cells} sel (" . count($matrix) . ' halaman x 4 peran) sesuai keputusan pemilik: Superadmin, Admin, Anggota hanya-lihat' . ($matrixBad ? ' [' . implode('; ', array_slice($matrixBad, 0, 6)) . ']' : ''), $matrixBad === []);
+check("matriks peran: {$cells} sel (" . count($matrix) . ' halaman x 4 peran) sesuai keputusan pemilik: Superadmin dan Admin mencatat, Anggota hanya-lihat' . ($matrixBad ? ' [' . implode('; ', array_slice($matrixBad, 0, 6)) . ']' : ''), $matrixBad === []);
 
 check('styleguide: hanya hidup di lingkungan lokal (200 di APP_ENV=local uji ini; produksi dijaga controller dan preflight)', $sh->get('/styleguide')['status'] === 200 && $sh->get('/styleguide?peran=KETUA_REGU')['status'] === 200 && $sh->get('/styleguide?peran=<script>')['status'] === 200);
 
@@ -2450,6 +2453,28 @@ check('shu/cakupan: Admin dan Anggota 403 (angka seluruh koperasi), tanpa menu; 
 $shuDl = $sh->get('/laporan/shu/unduh');
 check('shu/unduh: Excel sah dan tercatat di audit; Admin 403', $shuDl['status'] === 200 && str_contains($shuDl['headers']['content-type'] ?? '', 'spreadsheetml') && str_starts_with($shuDl['body'], 'PK') && $sa->get('/laporan/shu/unduh')['status'] === 403);
 check('shu/saringan: periode ngawur aman (tanpa galat)', $sh->get('/laporan/shu?periode=zz')['status'] === 200 && $sh->get('/laporan/shu?periode[]=1')['status'] === 200);
+
+// -- Superadmin mencatat transaksi (revisi: Superadmin tidak lagi hanya-lihat; regu transaksi mengikuti regu anggota)
+$kepalaId = $count("SELECT id FROM users WHERE username = 'kepala'");
+$sh->get('/transaksi/simpanan/baru');
+$hs = $sh->post('/transaksi/simpanan', ['_form_id' => $tokenOf($sh->last), 'member_id' => (string) $mid(4), 'period_month_id' => (string) $payMonth, 'kind' => 'SUKARELA', 'amount' => '6.543', 'trx_date' => $today, 'description' => '', 'action' => 'submit']);
+$hsId = $count("SELECT MAX(id) FROM transactions WHERE type = 'SIMPANAN'");
+check('superadmin/simpanan: Head mencatat untuk anggota regu Beta dan mengajukannya; dicatat atas regu anggota, pembuatnya Head', $hs['status'] === 302 && str_ends_with((string) $hs['location'], '/transaksi/' . $hsId)
+    && $str('SELECT status FROM transactions WHERE id = ?', [$hsId]) === 'MENUNGGU_VALIDASI' && $count('SELECT team_id FROM transactions WHERE id = ?', [$hsId]) === 2 && $count('SELECT created_by FROM transactions WHERE id = ?', [$hsId]) === $kepalaId);
+check('superadmin/simpanan: Head membuka detail transaksinya dan bisa membatalkannya sendiri (pembuat)', $sh->get('/transaksi/' . $hsId)['status'] === 200 && $has($sh->last, 'Batalkan'));
+$sh->get('/transaksi/pinjaman/baru');
+$hl = $sh->post('/transaksi/pinjaman', ['_form_id' => $tokenOf($sh->last), 'member_id' => (string) $mid(4), 'period_month_id' => (string) $payMonth, 'principal' => '500.000', 'tenor' => '2', 'trx_date' => $today, 'description' => '', 'action' => 'draft']);
+$hlId = $count("SELECT MAX(id) FROM transactions WHERE type = 'PENCAIRAN_PINJAMAN'");
+check('superadmin/pinjaman: Head mencatat pinjaman (draft) untuk anggota regu Beta', $hl['status'] === 302 && str_ends_with((string) $hl['location'], '/transaksi/' . $hlId) && $str('SELECT status FROM transactions WHERE id = ?', [$hlId]) === 'DRAFT' && $count('SELECT team_id FROM transactions WHERE id = ?', [$hlId]) === 2);
+$sh->get('/transaksi/angsuran/baru');
+check('superadmin/angsuran: formulir catat angsuran terbuka dan kotak pilih anggota memakai konteks catat', $sh->last['status'] === 200 && $has($sh->last, 'name="_form_id"') && $has($sh->last, 'catat'));
+check('superadmin/anggota-tanpa-regu: anggota yang belum punya regu ditolak dengan pesan jelas', (function () use ($sh, $tokenOf, $payMonth, $today, $post, $count): bool {
+    Database::pdo()->exec("INSERT INTO members (member_no, name, active_from) VALUES ('AGT-777', 'Tanpa Regu Uji', '2026-03-01')");
+    $id = $count("SELECT id FROM members WHERE member_no = 'AGT-777'");
+    $sh->get('/transaksi/simpanan/baru');
+    $r = $sh->post('/transaksi/simpanan', ['_form_id' => $tokenOf($sh->last), 'member_id' => (string) $id, 'period_month_id' => (string) $payMonth, 'kind' => 'WAJIB', 'amount' => '1.234', 'trx_date' => $today, 'description' => '', 'action' => 'draft']);
+    return $r['status'] === 302 && str_contains($sh->get('/transaksi/simpanan/baru')['body'], 'belum punya regu');
+})());
 
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();

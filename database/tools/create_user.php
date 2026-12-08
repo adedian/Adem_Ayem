@@ -21,6 +21,7 @@ require dirname(__DIR__, 2) . '/core/bootstrap.php';
 
 use App\Core\Config;
 use App\Core\Database;
+use App\Services\PasswordPolicy;
 use App\Services\UserService;
 
 $o = [];
@@ -46,7 +47,7 @@ Database::configure([
 try {
     $result = UserService::create(
         $o['username'], $o['name'], array_map('trim', explode(',', $o['roles'])),
-        $o['member'] ?? null, null, null, ['id' => null, 'username' => 'cli', 'roles' => ['CLI']],
+        $o['member'] ?? null, PasswordPolicy::generate(), null, ['id' => null, 'username' => 'cli', 'roles' => ['CLI']],
     );
     if (!empty($o['out'])) {
         $file = str_starts_with($o['out'], '/') || preg_match('/^[A-Za-z]:/', $o['out']) ? $o['out'] : BASE_PATH . '/' . $o['out'];

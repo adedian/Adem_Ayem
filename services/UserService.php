@@ -16,8 +16,8 @@ final class UserService
     private const USERNAME_PATTERN = '/^[a-z0-9][a-z0-9._-]{2,29}$/';
 
     /**
-     * Buat pengguna. Kata sandi sementara dibuat acak bila tidak diberikan; pengguna boleh langsung
-     * memakainya dan menggantinya kapan saja lewat Profil (tidak dipaksa).
+     * Buat pengguna. Bila kata sandi tidak diberikan, kata sandi awalnya nama pengguna + "123" (ade -> ade123);
+     * pengguna boleh langsung memakainya dan menggantinya kapan saja lewat Profil (tidak dipaksa).
      *
      * @param array<int,string> $roleCodes
      * @param array{id:?int,username:string,roles:array<int,string>}|null $actor
@@ -42,10 +42,13 @@ final class UserService
             throw new \InvalidArgumentException('Nama wajib diisi (maksimal 100 karakter).');
         }
 
-        $password ??= PasswordPolicy::generate();
-        $problems = PasswordPolicy::check($password, $username);
-        if ($problems !== []) {
-            throw new \InvalidArgumentException('Kata sandi ditolak: ' . implode(' ', $problems));
+        if ($password === null) {
+            $password = PasswordPolicy::defaultFor($username);   // kata sandi awal: nama pengguna + 123
+        } else {
+            $problems = PasswordPolicy::check($password, $username);
+            if ($problems !== []) {
+                throw new \InvalidArgumentException('Kata sandi ditolak: ' . implode(' ', $problems));
+            }
         }
 
         return Database::transaction(static function (\PDO $pdo) use ($username, $name, $roleCodes, $memberNo, $password, $request, $actor): array {
@@ -164,23 +167,23 @@ final class UserService
     }
 
     /**
-     * Setel ulang kata sandi: kata sandi sementara baru (tidak dipaksa diganti) dan SEMUA sesi akun itu mati.
+     * Setel ulang kata sandi ke kata sandi awal (nama pengguna + "123", tidak dipaksa diganti) dan SEMUA sesi akun itu mati.
      * @param array{id:int,username:string,roles:array<int,string>} $actor
-     * @return string kata sandi sementara (tampilkan sekali saja)
+     * @return string kata sandi awal yang baru dipasang (tampilkan sekali saja)
      */
     public static function resetPassword(Request $request, array $actor, int $id, string $version): string
     {
         if ($id === $actor['id']) {
             throw new \InvalidArgumentException('Untuk akun Anda sendiri, gunakan Ganti Kata Sandi di Profil.');
         }
-        $password = PasswordPolicy::generate();
-        Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $version, $password): void {
-            $row = self::lock($pdo, $id, $version);
+        return (string) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $version): string {
+            $row      = self::lock($pdo, $id, $version);
+            $password = PasswordPolicy::defaultFor((string) $row['username']);
             $pdo->prepare('UPDATE users SET password_hash = ?, must_change_password = 0, credentials_changed_at = NOW(), failed_logins = 0, locked_until = NULL WHERE id = ?')
                 ->execute([PasswordPolicy::hash($password), $id]);
             AuditLog::record($request, $actor, 'USER_PASSWORD_RESET', 'user', $id, (string) $row['username'], null, null, $pdo);
+            return $password;
         });
-        return $password;
     }
 
     /** @param array{id:int,username:string,roles:array<int,string>} $actor */

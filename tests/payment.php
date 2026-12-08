@@ -229,7 +229,7 @@ check('buat: draft tidak mengubah sisa pinjaman, kas, maupun status cicilan', ou
 $try = fn (array $over, ?array $actor = null) => violation(fn () => pay($actor ?? $alfa, $over));
 check('aturan: anggota regu lain ditolak tanpa menyebut nama', isset($try(['member_id' => 4])['member_id']) && !str_contains($try(['member_id' => 4])['member_id'], 'Beta'));
 check('aturan: anggota nonaktif ditolak', isset($try(['member_id' => 6])['member_id']));
-check('aturan: dua Superadmin dan Anggota tidak boleh mencatat', isset($try([], $pemeriksa)['_form']) && isset($try([], $head)['_form']) && isset($try([], $anggota2)['_form']));
+check('aturan: Anggota tidak boleh mencatat; Superadmin lolos pemeriksaan wewenang (ditolak hanya karena anggotanya nonaktif)', isset($try([], $anggota2)['_form']) && !isset($try(['member_id' => 6], $head)['_form']) && !isset($try(['member_id' => 6], $pemeriksa)['_form']) && isset($try(['member_id' => 6], $head)['member_id']));
 check('aturan: akun tanpa regu aktif ditolak', isset($try([], ['id' => $alfa['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => null])['_form']));
 check('aturan: bulan di masa depan dan tanggal di masa depan ditolak', isset($try(['period_month_id' => $mid[$mm[-1]]])['period_month_id']) && isset($try(['trx_date' => date('Y-m-d', strtotime('+1 day'))])['trx_date']));
 check('aturan: tanggal sebelum awal bulan siklus ditolak', isset($try(['trx_date' => date('Y-m-d', strtotime('-1 day', strtotime($mm[0])))])['trx_date']));

@@ -54,6 +54,16 @@ final class PasswordPolicy
         return password_needs_rehash($hash, PASSWORD_BCRYPT, ['cost' => 12]);
     }
 
+    /**
+     * Kata sandi awal akun baru / hasil setel ulang: nama pengguna + "123" (mis. ade -> ade123).
+     * Sengaja tidak melalui check(): kebijakan melarang nama pengguna di dalam kata sandi, dan kata sandi
+     * ini bisa kurang dari 8 karakter. Kebijakan tetap berlaku penuh saat pengguna memilih kata sandinya sendiri.
+     */
+    public static function defaultFor(string $username): string
+    {
+        return strtolower(trim($username)) . '123';
+    }
+
     /** Kata sandi acak yang mudah dibaca (tanpa 0/O/1/l/I), pasti memuat huruf dan angka. */
     public static function generate(int $length = 14): string
     {

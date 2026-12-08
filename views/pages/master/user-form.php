@@ -35,7 +35,7 @@ $checked = (array) ($values['roles'] ?? []);
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'member_no', 'label' => 'Tautkan ke anggota', 'type' => 'member', 'context' => 'akun', 'include' => (int) ($account['member_id'] ?? 0), 'placeholder' => 'Tidak ditautkan (ketik untuk mencari anggota)', 'value' => $values['member_no'] ?? '', 'error' => $errors['member_no'] ?? null,
             'hint' => 'Hanya anggota aktif yang belum punya akun.']]) ?>
 
-        <?php if (!$isEdit): ?><p class="muted">Kata sandi sementara dibuat otomatis dan ditampilkan satu kali setelah akun dibuat.</p><?php endif; ?>
+        <?php if (!$isEdit): ?><p class="muted">Kata sandi awal otomatis: nama pengguna + 123 (contoh: nama pengguna <strong>ade</strong> berarti kata sandi <strong>ade123</strong>). Pengguna bisa menggantinya di menu Profil.</p><?php endif; ?>
 
         <div class="actions">
             <button type="submit" class="btn btn--primary"><?= $isEdit ? 'Simpan' : 'Buat akun' ?></button>

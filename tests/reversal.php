@@ -242,10 +242,11 @@ check('setelah dibalik: tidak bisa dibalik lagi; pembalik tidak bisa dibalik', s
 // ======================= siapa yang boleh / transaksi mana yang bisa =======================
 $s2 = approved($head, saving($beta, 4, '2.000.000'));
 $cnt = trxCount();
-check('kewenangan: Ketua Regu lain (Purwati) tidak bisa membalik transaksi regu Beta', isset(violation(fn () => ReversalService::request(req(), $purwati, $s2, 'Coba'))['_form']) && str_contains((string) violation(fn () => ReversalService::request(req(), $purwati, $s2, 'Coba'))['_form'], 'regu Anda'));
-check('kewenangan: Anggota dan Head (bukan ketua regu) tidak bisa mengajukan', isset(violation(fn () => ReversalService::request(req(), $anggota4, $s2, 'Coba'))['_form']) && isset(violation(fn () => ReversalService::request(req(), $head, $s2, 'Coba'))['_form'])
-    && isset(violation(fn () => ReversalService::request(req(), $periksa, $s2, 'Coba'))['_form']));
-check('kewenangan: transaksi tidak ada = pesan yang sama dengan regu lain (tidak membocorkan)', violation(fn () => ReversalService::request(req(), $beta, 999999, 'x'))['_form'] === violation(fn () => ReversalService::request(req(), $purwati, $s2, 'x'))['_form']);
+$ketuaAlfa = ['id' => $beta['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => 1];   // Admin murni regu Alfa (tanpa peran Superadmin)
+check('kewenangan: Ketua Regu lain (regu Alfa) tidak bisa membalik transaksi regu Beta', isset(violation(fn () => ReversalService::request(req(), $ketuaAlfa, $s2, 'Coba'))['_form']) && str_contains((string) violation(fn () => ReversalService::request(req(), $ketuaAlfa, $s2, 'Coba'))['_form'], 'regu Anda'));
+check('kewenangan: Anggota dan akun Admin tanpa regu aktif tidak bisa mengajukan', isset(violation(fn () => ReversalService::request(req(), $anggota4, $s2, 'Coba'))['_form'])
+    && isset(violation(fn () => ReversalService::request(req(), ['id' => $beta['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => null], $s2, 'Coba'))['_form']));
+check('kewenangan: transaksi tidak ada = pesan yang sama dengan regu lain (tidak membocorkan)', violation(fn () => ReversalService::request(req(), $beta, 999999, 'x'))['_form'] === violation(fn () => ReversalService::request(req(), $ketuaAlfa, $s2, 'x'))['_form']);
 $pend = saving($beta, 4, '3.000');
 $draft = saving($beta, 4, '4.000', false);
 $rej = saving($beta, 4, '5.000');
@@ -441,9 +442,13 @@ check('atomik: setelah gangguan hilang pengajuan berhasil', trx(ReversalService:
 // ======================= tawaran ke tampilan =======================
 $fresh = approved($head, saving($beta, 4, '12.000'));
 $offerOk = ReversalService::offer($beta, Transaction::findScoped($beta, $fresh));
-check('tawaran: Ketua Regu pemilik melihat formulir; Head/Anggota/regu lain tidak', $offerOk['can'] === true && $offerOk['blocked'] === null && $offerOk['live'] === null
-    && ReversalService::offer($head, Transaction::findScoped($head, $fresh))['can'] === false && ReversalService::offer($purwati, Transaction::findScoped($head, $fresh))['can'] === false
-    && ReversalService::offer($anggota4, Transaction::findScoped($anggota4, $fresh))['can'] === false);
+check('tawaran: Ketua Regu pemilik dan Superadmin (regu mana pun) melihat formulir; Anggota dan Admin regu lain tidak', $offerOk['can'] === true && $offerOk['blocked'] === null && $offerOk['live'] === null
+    && ReversalService::offer($head, Transaction::findScoped($head, $fresh))['can'] === true && ReversalService::offer($purwati, Transaction::findScoped($head, $fresh))['can'] === true
+    && ReversalService::offer($anggota4, Transaction::findScoped($anggota4, $fresh))['can'] === false
+    && ReversalService::offer($ketuaAlfa, Transaction::findScoped($head, $fresh))['can'] === false);
+$hx = approved($head, saving($beta, 4, '13.000'));
+$hr = ReversalService::request(req(), $head, $hx, 'Dikoreksi Superadmin');
+check('Superadmin: bisa mengajukan koreksi untuk regu mana pun; pembalik dicatat atas regu transaksi asal (Beta)', trx($hr)['status'] === 'MENUNGGU_VALIDASI' && (int) trx($hr)['team_id'] === 2 && (int) trx($hr)['created_by'] === $head['id'] && (int) trx($hr)['reverses_id'] === $hx);
 check('tawaran: transaksi yang belum disetujui dan pembalik itu sendiri tidak menawarkan koreksi', ReversalService::offer($beta, Transaction::findScoped($beta, $pend))['can'] === false && ReversalService::offer($beta, Transaction::findScoped($beta, $r1))['can'] === false);
 check('dampak: kas dan tabungan per jenis', ReversalService::impact('SIMPANAN', 100) === ['cash_delta' => -100, 'savings_delta' => -100] && ReversalService::impact('ANGSURAN', 100) === ['cash_delta' => -100, 'savings_delta' => 0]
     && ReversalService::impact('PENCAIRAN_PINJAMAN', 100) === ['cash_delta' => 100, 'savings_delta' => 0] && ReversalService::impact('PENARIKAN', 100) === ['cash_delta' => 100, 'savings_delta' => 100] && ReversalService::impact('BIAYA', 100) === ['cash_delta' => 100, 'savings_delta' => 0]);

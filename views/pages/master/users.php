@@ -1,8 +1,8 @@
 <?php if (!empty($secret)): ?>
 <section class="card card--secret" aria-live="polite">
-    <h2 class="card__title">Kata sandi sementara untuk <strong><?= e($secret['username']) ?></strong> (<?= e($secret['action']) ?>)</h2>
+    <h2 class="card__title">Kata sandi awal untuk <strong><?= e($secret['username']) ?></strong> (<?= e($secret['action']) ?>)</h2>
     <p class="secret" id="secret-value"><?= e($secret['password']) ?></p>
-    <p class="muted">Ini <strong>satu-satunya kali</strong> kata sandi ini ditampilkan. Sampaikan langsung kepada yang bersangkutan (jangan lewat grup). Orang itu wajib menggantinya saat masuk pertama.</p>
+    <p class="muted">Kata sandi awal selalu <strong>nama pengguna + 123</strong>. Sampaikan langsung kepada yang bersangkutan (jangan lewat grup) dan sarankan menggantinya lewat menu Profil setelah masuk.</p>
 </section>
 <?php endif; ?>
 
@@ -35,7 +35,7 @@
                                 <div class="menu__list">
                                     <form method="post" action="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/reset-password')) ?>">
                                         <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($u['updated_at']) ?>">
-                                        <button type="submit" class="menu__item" data-confirm="Buat kata sandi sementara baru untuk <?= e($u['username']) ?>? Semua sesinya akan dikeluarkan.">Reset kata sandi</button>
+                                        <button type="submit" class="menu__item" data-confirm="Kembalikan kata sandi <?= e($u['username']) ?> ke kata sandi awal (nama pengguna + 123)? Semua sesinya akan dikeluarkan.">Reset kata sandi</button>
                                     </form>
                                     <?php if ($u['is_locked']): ?>
                                         <form method="post" action="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/buka-kunci')) ?>"><?= csrf_field() ?><button type="submit" class="menu__item">Buka kunci</button></form>

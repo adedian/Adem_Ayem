@@ -19,6 +19,7 @@ use App\Services\ReversalService;
 use App\Services\RuleViolation;
 use App\Services\SavingService;
 use App\Services\SettingsService;
+use App\Services\TransactionFlow;
 use App\Services\ValidationService;
 
 final class TransactionController extends BaseController
@@ -658,7 +659,7 @@ final class TransactionController extends BaseController
     /** @param array<string,mixed>|null $user */
     private function canCreate(?array $user): bool
     {
-        return $user !== null && Gate::allows($user, 'transaction.create') && ($user['team_id'] ?? null) !== null;
+        return TransactionFlow::canRecord($user);
     }
 
     /** @param array<string,mixed>|null $user */

@@ -50,6 +50,13 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     </div>
     <p class="muted">Pembukuan seimbang: kas + piutang = tabungan + bunga − biaya.
         <?php if ($summary['selisih'] === 0): ?><span class="badge badge--disetujui">Selisih Rp 0</span><?php else: ?><span class="badge badge--ditolak">Selisih <?= e(money($summary['selisih'])) ?></span><?php endif; ?></p>
+    <?php if (\App\Services\TransactionFlow::canRecord($user)): ?>
+    <div class="actions">
+        <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat simpanan</a>
+        <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran/baru')) ?>">Catat angsuran</a>
+        <a class="btn btn--secondary" href="<?= e(url('/transaksi/pinjaman/baru')) ?>">Catat pinjaman</a>
+    </div>
+    <?php endif; ?>
 </section>
 
 <section class="charts">

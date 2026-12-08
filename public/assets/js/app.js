@@ -97,6 +97,19 @@
         });
     });
 
+    // ---- Formulir ganti kata sandi: kotak centang untuk melihat isian (mencegah salah ketik kata sandi baru) ----
+    document.querySelectorAll('[data-show-passwords]').forEach(function (box) {
+        var form = box.closest('form');
+        var toggle = box.querySelector('[data-show-passwords-toggle]');
+        if (!form || !toggle) { return; }
+        box.hidden = false;
+        toggle.addEventListener('change', function () {
+            form.querySelectorAll('input[name="current_password"], input[name="password"], input[name="password_confirmation"]').forEach(function (input) {
+                input.type = toggle.checked ? 'text' : 'password';
+            });
+        });
+    });
+
     // ---- Helper fetch: otomatis menyertakan token CSRF dan menangani sesi berakhir ----
     // Dipakai oleh fitur realtime/AJAX (Phase 14) dan aksi validasi (Phase 9).
     var meta = document.querySelector('meta[name="csrf-token"]');

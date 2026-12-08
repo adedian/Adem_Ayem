@@ -104,7 +104,7 @@ final class UserController extends BaseController
             return $this->redirect('/master/pengguna');
         }
         Session::set('_secret', ['username' => $u['username'], 'password' => $password, 'action' => 'diatur ulang']);
-        Session::flash('success', 'Kata sandi sementara baru dibuat. Semua sesi akun itu dikeluarkan.');
+        Session::flash('success', 'Kata sandi dikembalikan ke kata sandi awal. Semua sesi akun itu dikeluarkan.');
         return $this->redirect('/master/pengguna');
     }
 

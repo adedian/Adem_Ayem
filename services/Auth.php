@@ -86,6 +86,18 @@ final class Auth
         self::$overridden = self::$resolved = false;
     }
 
+    /**
+     * Waktu penerbitan sesi yang baru dibuka. Tidak pernah lebih awal dari penggantian kata sandi terakhir:
+     * jam server database bisa berbeda beberapa detik dari jam PHP (umum di hosting bersama), dan tanpa ini
+     * sesi yang baru dibuka (atau yang baru mengganti sandinya) langsung dianggap usang lalu dikeluarkan,
+     * seolah kata sandi barunya tidak bisa dipakai.
+     */
+    private static function issuedAt(int $userId): int
+    {
+        $user = User::findActive($userId);
+        return max(time(), (int) ($user['credentials_ts'] ?? 0));
+    }
+
     private static function forget(): void
     {
         Session::forget('auth_id');
@@ -129,7 +141,7 @@ final class Auth
         Session::regenerate();                  // cegah session fixation
         Session::forget('_csrf');               // token CSRF baru untuk sesi baru
         Session::set('auth_id', (int) $row['id']);
-        Session::set('auth_issued', time());
+        Session::set('auth_issued', self::issuedAt((int) $row['id']));
         self::reset();
 
         $user = self::user();
@@ -216,7 +228,7 @@ final class Auth
         User::updatePassword($user['id'], PasswordPolicy::hash($new));
         Session::regenerate();
         Session::forget('_csrf');
-        Session::set('auth_issued', time());       // sesi ini tetap sah; sesi lain (diterbitkan lebih awal) mati
+        Session::set('auth_issued', self::issuedAt($user['id']));   // sesi ini tetap sah; sesi lain (diterbitkan lebih awal) mati
         self::reset();
         AuditLog::record($request, self::user(), 'PASSWORD_CHANGED', 'user', $user['id']);
         return [];
