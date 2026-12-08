@@ -9,8 +9,9 @@
         <?= csrf_field() ?>
         <?php if ($isEdit): ?><input type="hidden" name="_version" value="<?= e($version) ?>"><?php else: ?><input type="hidden" name="_form_id" value="<?= e($formId) ?>"><?php endif; ?>
 
-        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'category', 'label' => 'Keperluan biaya', 'value' => $v('category'), 'error' => $errors['category'] ?? null, 'required' => true, 'maxlength' => 60, 'placeholder' => 'mis. Cetak laporan Sep-Okt 26',
-            'hint' => 'Singkat dan jelas; tampil di Kas SHU dan laporan.']]) ?>
+        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'category', 'label' => 'Keperluan biaya', 'type' => 'select', 'options' => ['' => 'Pilih keperluan'] + $categoryOptions, 'value' => $v('category'), 'error' => $errors['category'] ?? null, 'required' => true,
+            'quick' => ['url' => url('/api/pilihan'), 'kind' => 'BIAYA', 'label' => 'keperluan biaya', 'max' => 60],
+            'hint' => 'Tidak ada yang cocok? Ketik namanya di kotak pencarian lalu pilih "Tambah". Tampil di Kas SHU dan laporan. Daftarnya bisa dikelola di Master Data > Pilihan Master.']]) ?>
 
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'period_month_id', 'label' => 'Bulan', 'type' => 'select', 'options' => $monthOptions, 'value' => $v('period_month_id'), 'error' => $errors['period_month_id'] ?? null, 'required' => true]]) ?>

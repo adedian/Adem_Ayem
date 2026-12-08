@@ -11,6 +11,7 @@ use App\Models\Member;
 use App\Models\Team;
 use App\Services\AuditLog;
 use App\Services\Auth;
+use App\Services\MasterOptionService;
 use App\Services\MemberService;
 use App\Services\RuleViolation;
 use App\Services\Scope;
@@ -167,6 +168,7 @@ final class MemberController extends BaseController
             'member'  => $member,
             'values'  => $values,
             'teams'   => Team::activeOptions(),
+            'blockOptions' => MasterOptionService::choices('BLOK', (string) ($values['address_block'] ?? '')),
             'action'  => $member === null ? url('/master/anggota') : url('/master/anggota/' . (int) $member['id']),
             'version' => $member['updated_at'] ?? '',
         ]);

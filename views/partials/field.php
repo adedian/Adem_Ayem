@@ -2,7 +2,8 @@
 /**
  * Satu field formulir. Parameter ($f):
  *   name, label, type (text|select|member|textarea|month|date|checkbox|number), value, context/team/include (khusus member: lihat partials/member-picker), min/max (khusus date), options (select: nilai => label),
- *   error, hint, placeholder, maxlength, required, disabled, autocomplete, inputmode, suffix
+ *   error, hint, placeholder, maxlength, required, disabled, autocomplete, inputmode, suffix,
+ *   quick (khusus select, tambah cepat: ['url' => endpoint JSON, 'label' => 'kategori biaya', 'kind' => (opsional) jenis, 'max' => (opsional) panjang nama])
  */
 $type  = $f['type'] ?? 'text';
 $name  = (string) $f['name'];
@@ -16,7 +17,11 @@ $attrs = ''
     . (!empty($f['placeholder']) ? ' placeholder="' . e($f['placeholder']) . '"' : '')
     . (!empty($f['autocomplete']) ? ' autocomplete="' . e($f['autocomplete']) . '"' : ' autocomplete="off"')
     . (!empty($f['inputmode']) ? ' inputmode="' . e($f['inputmode']) . '"' : '')
-    . ($error ? ' aria-invalid="true" aria-describedby="' . e($id) . '_err"' : '');
+    . ($error ? ' aria-invalid="true" aria-describedby="' . e($id) . '_err"' : '')
+    // tambah cepat (select saja): lihat enhanceSelect() di app.js
+    . (!empty($f['quick']['url']) ? ' data-quick-add="' . e($f['quick']['url']) . '" data-quick-label="' . e($f['quick']['label'] ?? 'pilihan') . '"'
+        . (!empty($f['quick']['kind']) ? ' data-quick-kind="' . e($f['quick']['kind']) . '"' : '')
+        . (!empty($f['quick']['max']) ? ' data-quick-max="' . (int) $f['quick']['max'] . '"' : '') : '');
 ?>
 <?php if ($type === 'checkbox'): ?>
     <div class="field field--check<?= $error ? ' field--error' : '' ?>">

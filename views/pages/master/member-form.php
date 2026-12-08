@@ -9,10 +9,13 @@
         <?php if ($isEdit): ?><input type="hidden" name="_version" value="<?= e($version) ?>"><?php endif; ?>
 
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'name', 'label' => 'Nama lengkap', 'value' => $values['name'] ?? '', 'error' => $errors['name'] ?? null, 'required' => true, 'maxlength' => 100, 'hint' => 'Tulis seperti di daftar, mis. "Bu Sari".']]) ?>
-        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'address_block', 'label' => 'Blok / alamat', 'value' => $values['address_block'] ?? '', 'error' => $errors['address_block'] ?? null, 'maxlength' => 40, 'hint' => 'Mis. E - 08A. Kosongkan bila tidak ada.']]) ?>
+        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'address_block', 'label' => 'Blok / alamat', 'type' => 'select', 'options' => ['' => 'Tanpa blok'] + $blockOptions, 'value' => $values['address_block'] ?? '', 'error' => $errors['address_block'] ?? null,
+            'quick' => ['url' => url('/api/pilihan'), 'kind' => 'BLOK', 'label' => 'blok', 'max' => 40],
+            'hint' => 'Mis. E - 08A. Blok baru? Ketik di kotak pencarian lalu pilih "Tambah".']]) ?>
 
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'team_id', 'label' => 'Regu', 'type' => 'select', 'options' => $teamOptions, 'value' => $values['team_id'] ?? '', 'error' => $errors['team_id'] ?? null,
+                'quick' => \App\Core\Gate::allows($user, 'team_leader.manage') ? ['url' => url('/api/regu'), 'label' => 'regu', 'max' => 100] : null,
                 'hint' => $hasTeam ? 'Pindah regu dicatat dengan tanggal hari ini; riwayatnya tersimpan.' : 'Boleh dikosongkan dulu; regu bisa dipilih belakangan lewat Ubah anggota.']]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'active_from', 'label' => 'Aktif sejak', 'type' => 'month', 'value' => $values['active_from'] ?? '', 'error' => $errors['active_from'] ?? null, 'required' => true]]) ?>
         </div>

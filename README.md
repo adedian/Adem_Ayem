@@ -34,6 +34,17 @@ milik koperasi dan tidak ikut repositori.
 
 Tidak ada peran Pemeriksa: Superadmin menyetujui semua transaksi, termasuk yang ia catat sendiri sebagai Admin. Matriks izin: `config/permissions.php`.
 
+## Master data dan tambah cepat
+Menu **Master Data** memuat Data Ketua Regu, Data Anggota, Data Pengguna, dan **Pilihan Master** (Superadmin): daftar
+*Kategori Biaya* dan *Blok / Alamat*. Nilainya tetap disimpan sebagai teks di data asalnya, jadi laporan dan data lama tidak berubah;
+pilihan yang sudah dipakai tidak bisa diganti nama atau dihapus (cukup dinonaktifkan).
+
+Di formulir, dropdown Keperluan biaya, Blok / alamat, dan Regu punya **tambah cepat**: ketik nama yang belum ada di kotak
+pencarian lalu pilih "+ Tambah ..." (atau Enter bila tidak ada yang cocok). Pilihan baru langsung tersimpan dan terpilih tanpa meninggalkan
+formulir. Izinnya mengikuti jenisnya (biaya: `expense.manage`, blok: `member.manage`, regu: `team_leader.manage`) dan setiap penambahan tercatat di audit.
+Setelah memperbarui kode, jalankan `php database/tools/migrate.php`; bila akun database aplikasi berhak terbatas, jalankan ulang
+`php database/tools/create_app_user.php --apply` agar tabel `master_options` ikut diberi hak.
+
 ## Formulir cetak
 Dari **Laporan Per Anggota** (kartu anggota, atau tombol "Cetak semua formulir" untuk satu regu/semua anggota):
 **Rekap Pinjaman** dan **Tabungan Hari Raya**, A4 tegak, mengikuti formulir Excel koperasi. Bagi hasil di formulir

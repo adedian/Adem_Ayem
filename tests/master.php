@@ -19,6 +19,7 @@ use App\Models\Member;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Auth;
+use App\Services\MasterOptionService;
 use App\Services\MemberService;
 use App\Services\Migrator;
 use App\Services\PasswordPolicy;
@@ -380,6 +381,37 @@ check('anggota/hapus: audit MEMBER_DELETED mencatat nomor dan data', audits('MEM
 check('anggota/hapus: tidak bisa dihapus dua kali', isset(violation(fn () => MemberService::delete(req(), $actor, $gone, '2026-01-01 00:00:00'))['_form']));
 check('anggota/hapus: nama dan blok yang sama boleh dipakai lagi', MemberService::create(req(), $actor, data(['name' => 'Salah Input', 'address_block' => 'Q - 9'])) > 0);
 check('anggota/hapus: nomor anggota tidak dipakai ulang', (string) one('SELECT member_no FROM members WHERE name = ? AND deleted_at IS NULL', ['Salah Input']) !== $goneNo);
+
+// ---------------- pilihan master (kategori biaya, blok) ----------------
+$head = ['id' => 1, 'username' => 'su', 'roles' => ['HEAD']];
+$admin2 = ['id' => 2, 'username' => 'adm', 'roles' => ['KETUA_REGU']];
+$a = MasterOptionService::add(req(), $head, 'BIAYA', '  Cetak   laporan ');
+check('pilihan/tambah: nama dirapikan dan tersimpan', $a['created'] === true && $a['name'] === 'Cetak laporan' && audits('OPTION_CREATED') === 1);
+$b = MasterOptionService::add(req(), $head, 'BIAYA', 'CETAK LAPORAN');
+check('pilihan/tambah: nama kembar (huruf besar/kecil diabaikan) memakai yang lama, tidak membuat baris baru', $b['created'] === false && $b['id'] === $a['id'] && (int) one("SELECT COUNT(*) FROM master_options WHERE kind='BIAYA'") === 1);
+check('pilihan/tambah: nama kosong ditolak', isset(violation(fn () => MasterOptionService::add(req(), $head, 'BIAYA', '   '))['name']));
+check('pilihan/tambah: nama kepanjangan ditolak (blok maksimal 40)', isset(violation(fn () => MasterOptionService::add(req(), $head, 'BLOK', str_repeat('x', 41)))['name']));
+check('pilihan/tambah: jenis tidak dikenal ditolak', isset(violation(fn () => MasterOptionService::add(req(), $head, 'LAIN', 'x'))['name']));
+check('pilihan/tambah cepat: Admin tanpa izin ditolak dan tidak menulis apa pun', str_contains(violation(fn () => MasterOptionService::add(req(), $admin2, 'BIAYA', 'Liar', true))['name'] ?? '', 'tidak berhak') && (int) one("SELECT COUNT(*) FROM master_options WHERE name='Liar'") === 0);
+check('pilihan/tambah cepat: Superadmin diizinkan', MasterOptionService::add(req(), $head, 'BLOK', 'K - 1', true)['created'] === true);
+
+MasterOptionService::setActive(req(), $head, $a['id'], false);
+check('pilihan/nonaktif: hilang dari dropdown', !isset(MasterOptionService::choices('BIAYA')['Cetak laporan']));
+check('pilihan/nonaktif: nilai yang sedang dipakai data tetap tampil saat mengubah data itu', isset(MasterOptionService::choices('BIAYA', 'Cetak laporan')['Cetak laporan']));
+check('pilihan/tambah ulang nama nonaktif: diaktifkan kembali, bukan dibuat kembar', MasterOptionService::add(req(), $head, 'BIAYA', 'Cetak laporan')['created'] === false && isset(MasterOptionService::choices('BIAYA')['Cetak laporan']));
+
+$free = MasterOptionService::add(req(), $head, 'BLOK', 'Blok Bebas')['id'];
+MasterOptionService::rename(req(), $head, $free, 'Blok Bebas 2');
+check('pilihan/ganti nama: belum dipakai boleh, tercatat di audit', (string) one('SELECT name FROM master_options WHERE id = ?', [$free]) === 'Blok Bebas 2' && lastAudit('OPTION_UPDATED')['before']['name'] === 'Blok Bebas');
+check('pilihan/ganti nama: nama kembar ditolak', isset(violation(fn () => MasterOptionService::rename(req(), $head, $free, 'K - 1'))['name']));
+$pdo->exec("INSERT INTO members (member_no, name, address_block, active_from) VALUES ('AGT-900', 'Pemakai Blok', 'K - 1', '2026-03-01')");
+$used = (int) one("SELECT id FROM master_options WHERE name = 'K - 1'");
+check('pilihan/pemakaian: dihitung dari data anggota', array_values(array_filter(MasterOptionService::all('BLOK'), fn ($r) => (int) $r['id'] === $used))[0]['used'] === 1);
+check('pilihan/ganti nama: yang sudah dipakai ditolak', str_contains(violation(fn () => MasterOptionService::rename(req(), $head, $used, 'K - 9'))['name'] ?? '', 'sudah dipakai'));
+check('pilihan/hapus: yang sudah dipakai ditolak', str_contains(violation(fn () => MasterOptionService::delete(req(), $head, $used))['_form'] ?? '', 'sudah dipakai'));
+MasterOptionService::delete(req(), $head, $free);
+check('pilihan/hapus: yang belum dipakai terhapus dan tercatat', (int) one('SELECT COUNT(*) FROM master_options WHERE id = ?', [$free]) === 0 && audits('OPTION_DELETED') === 1);
+check('pilihan/hapus: id tidak ada ditolak', isset(violation(fn () => MasterOptionService::delete(req(), $head, 99999))['_form']));
 
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";
 exit($failed === [] ? 0 : 1);

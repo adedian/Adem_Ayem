@@ -53,6 +53,9 @@ final class Audit
         'MEMBER_DELETED' => ['Anggota dihapus', 'master'],
         'TEAM_CREATED'        => ['Regu ditambah', 'master'],
         'TEAM_UPDATED'        => ['Regu diubah', 'master'],
+        'OPTION_CREATED'      => ['Pilihan master ditambah', 'master'],
+        'OPTION_UPDATED'      => ['Pilihan master diubah', 'master'],
+        'OPTION_DELETED'      => ['Pilihan master dihapus', 'master'],
         'USER_CREATED'        => ['Pengguna dibuat', 'master'],
         'USER_UPDATED'        => ['Pengguna diubah', 'master'],
         'USER_ACTIVATED'      => ['Pengguna diaktifkan', 'master'],
@@ -85,7 +88,7 @@ final class Audit
 
     /** @var array<string,string> */
     public const ENTITIES = [
-        'transaction' => 'Transaksi', 'member' => 'Anggota', 'user' => 'Pengguna', 'team' => 'Regu', 'setting' => 'Pengaturan', 'report' => 'Laporan', 'route' => 'Halaman', 'import' => 'Impor', 'payout' => 'Pencairan akhir',
+        'transaction' => 'Transaksi', 'member' => 'Anggota', 'user' => 'Pengguna', 'team' => 'Regu', 'option' => 'Pilihan master', 'setting' => 'Pengaturan', 'report' => 'Laporan', 'route' => 'Halaman', 'import' => 'Impor', 'payout' => 'Pencairan akhir',
     ];
 
     public const PER_PAGE = 50;

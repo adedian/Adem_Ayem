@@ -9,6 +9,7 @@ use App\Controllers\HomeController;
 use App\Controllers\LiveController;
 use App\Controllers\MemberController;
 use App\Controllers\MemberLookupController;
+use App\Controllers\OptionController;
 use App\Controllers\PayoutController;
 use App\Controllers\ProfitConfigController;
 use App\Controllers\ProfileController;
@@ -57,6 +58,13 @@ return static function (Router $r): void {
     $r->post('/master/ketua-regu', [TeamController::class, 'store'], ['auth', 'can:team_leader.manage']);
     $r->get('/master/ketua-regu/{id:\d+}/ubah', [TeamController::class, 'edit'], ['auth', 'can:team_leader.manage']);
     $r->post('/master/ketua-regu/{id:\d+}', [TeamController::class, 'update'], ['auth', 'can:team_leader.manage']);
+
+    // Master data: pilihan dropdown (kategori biaya, blok / alamat). Tambah cepat dari formulir ada di /api/pilihan dan /api/regu.
+    $r->get('/master/pilihan', [OptionController::class, 'index'], ['auth', 'can:option.manage']);
+    $r->post('/master/pilihan', [OptionController::class, 'store'], ['auth', 'can:option.manage']);
+    $r->post('/master/pilihan/{id:\d+}', [OptionController::class, 'update'], ['auth', 'can:option.manage']);
+    $r->post('/master/pilihan/{id:\d+}/status', [OptionController::class, 'setStatus'], ['auth', 'can:option.manage']);
+    $r->post('/master/pilihan/{id:\d+}/hapus', [OptionController::class, 'destroy'], ['auth', 'can:option.manage']);
 
     // Master data: pengguna
     $r->get('/master/pengguna', [UserController::class, 'index'], ['auth', 'can:user.manage']);
@@ -154,6 +162,10 @@ return static function (Router $r): void {
 
     // Pencarian anggota untuk kotak pilih anggota. Hak akses per konteks ditegakkan di MemberLookup (SQL); izin di sini hanya pintu masuk.
     $r->get('/api/anggota', [MemberLookupController::class, 'search'], ['auth', 'can:transaction.create|member.view.all|member.view.team|member.view.self|team_leader.manage|user.manage']);
+
+    // Tambah cepat dari dropdown formulir (JSON). Izin per jenis diperiksa lagi di MasterOptionService; regu memakai izin kelola regu.
+    $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage']);
+    $r->post('/api/regu', [TeamController::class, 'quick'], ['auth', 'can:team_leader.manage']);
 
     // Denyut pembaruan langsung: hanya angka penanda perubahan, jadi cukup login (tanpa izin khusus).
     $r->get('/live/tick', [LiveController::class, 'tick'], ['auth']);

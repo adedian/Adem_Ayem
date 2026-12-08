@@ -41,6 +41,24 @@ final class TeamController extends BaseController
         return $this->backWithErrors('/master/ketua-regu/baru', $errors, $request->post);
     }
 
+    /**
+     * Tambah regu cepat dari dropdown (hanya nama; ketua dan anggotanya menyusul). Mengembalikan id dan nama untuk langsung dipilih.
+     * @param array<string,string> $params
+     */
+    public function quick(Request $request, array $params = []): Response
+    {
+        [$errors, $data] = TeamService::parse(['name' => $request->str('name')]);
+        if ($errors === []) {
+            try {
+                $id = TeamService::create($request, Auth::user(), $data);
+                return Response::json(['value' => (string) $id, 'label' => $data['name'], 'created' => true])->withHeader('Cache-Control', 'no-store');
+            } catch (RuleViolation $e) {
+                $errors = $e->errors;
+            }
+        }
+        return Response::json(['error' => implode(' ', $errors)], 422)->withHeader('Cache-Control', 'no-store');
+    }
+
     /** @param array<string,string> $params */
     public function edit(Request $request, array $params = []): Response
     {

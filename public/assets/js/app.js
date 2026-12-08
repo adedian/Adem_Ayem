@@ -183,6 +183,21 @@
         panel.appendChild(list);
         panel.appendChild(empty);
 
+        // Tambah cepat: <select data-quick-add="url" data-quick-label="regu" [data-quick-kind] [data-quick-max]>.
+        // Mengetik nama yang belum ada memunculkan tombol "Tambah"; server menyimpannya (izin diperiksa di server) lalu
+        // pilihan baru langsung terpilih tanpa meninggalkan formulir.
+        var quickUrl = select.getAttribute('data-quick-add');
+        var quickLabel = select.getAttribute('data-quick-label') || 'pilihan';
+        var addBtn = null, addMsg = null, adding = false;
+        if (quickUrl) {
+            addBtn = el('button', 'ss__add', { type: 'button' });
+            addBtn.hidden = true;
+            addMsg = el('p', 'ss__error', { role: 'alert' });
+            addMsg.hidden = true;
+            panel.appendChild(addBtn);
+            panel.appendChild(addMsg);
+        }
+
         select.parentNode.insertBefore(wrap, select);
         wrap.appendChild(select);
         wrap.appendChild(button);
@@ -243,6 +258,59 @@
             }
         }
 
+        function typedName() { return search.value.replace(/\s+/g, ' ').trim(); }
+
+        // Tombol tambah: tampil bila ada teks yang belum cocok persis dengan pilihan mana pun.
+        function updateAdd() {
+            if (!addBtn) { return; }
+            var name = typedName();
+            var exact = name !== '' && items.some(function (it) { return it.opt.value !== '' && it.text === fold(name); });
+            addMsg.hidden = true;
+            addBtn.hidden = exact;
+            addBtn.textContent = name === '' ? '+ Tambah ' + quickLabel + ' baru' : '+ Tambah “' + name + '” sebagai ' + quickLabel + ' baru';
+        }
+
+        function showAddError(text) {
+            addMsg.textContent = text;
+            addMsg.hidden = false;
+        }
+
+        function addNew() {
+            var name = typedName();
+            if (adding) { return; }
+            if (name === '') {   // belum mengetik: arahkan ke kotak cari
+                search.placeholder = 'Ketik nama ' + quickLabel + ' baru…';
+                search.focus();
+                return;
+            }
+            var max = Number(select.getAttribute('data-quick-max')) || 0;
+            if (max && name.length > max) { showAddError('Nama ' + quickLabel + ' maksimal ' + max + ' karakter.'); return; }
+            var payload = { name: name };
+            var kind = select.getAttribute('data-quick-kind');
+            if (kind) { payload.kind = kind; }
+            adding = true;
+            addBtn.disabled = true;
+            addMsg.hidden = true;
+            window.AdemAyem.request(quickUrl, { method: 'POST', json: payload })
+                .then(function (data) {
+                    var value = String(data.value);
+                    var opt = Array.prototype.filter.call(select.options, function (o) { return o.value === value; })[0];
+                    if (!opt) {
+                        opt = new Option(data.label, value);
+                        select.add(opt);
+                    }
+                    build();
+                    choose(items.filter(function (it) { return it.opt === opt; })[0]);
+                })
+                .catch(function (err) {
+                    showAddError(err && err.status ? err.message : 'Gagal menambah. Muat ulang halaman lalu coba lagi.');
+                })
+                .then(function () {
+                    adding = false;
+                    addBtn.disabled = false;
+                });
+        }
+
         function filter() {
             var tokens = fold(search.value).split(/\s+/).filter(Boolean);
             var shown = 0;
@@ -257,6 +325,7 @@
             var selected = select.options[select.selectedIndex];
             var current = items.filter(function (it) { return it.opt === selected && !it.li.hidden; })[0];
             setActive(tokens.length ? first : (current || first));
+            updateAdd();
         }
 
         function isOpen() { return !panel.hidden; }
@@ -323,7 +392,11 @@
         search.addEventListener('keydown', function (event) {
             if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
             else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
-            else if (event.key === 'Enter') { event.preventDefault(); choose(items[active]); }
+            else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (addBtn && !addBtn.hidden && typedName() !== '' && !visible().length) { addNew(); }   // tidak ada yang cocok: Enter = tambah
+                else { choose(items[active]); }
+            }
             else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); }
             else if (event.key === 'Tab') { close(false); }
         });
@@ -337,6 +410,7 @@
             if (li) { choose(items[Number(li.getAttribute('data-index'))]); }
         });
 
+        if (addBtn) { addBtn.addEventListener('click', addNew); }
         wrap.addEventListener('ss:close', function () { close(false); });
         // Validasi bawaan browser (required) menunjuk <select> tersembunyi: arahkan fokus ke tombolnya.
         select.addEventListener('invalid', function () { button.setAttribute('aria-invalid', 'true'); button.focus(); });

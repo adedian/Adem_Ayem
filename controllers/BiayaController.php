@@ -10,6 +10,7 @@ use App\Models\Transaction;
 use App\Services\Auth;
 use App\Services\ExpenseService;
 use App\Services\FormToken;
+use App\Services\MasterOptionService;
 use App\Services\RuleViolation;
 
 /**
@@ -156,6 +157,7 @@ final class BiayaController extends BaseController
             'trx'          => $trx,
             'values'       => $values,
             'monthOptions' => $monthOptions,
+            'categoryOptions' => MasterOptionService::choices('BIAYA', (string) ($values['category'] ?? '')),
             'action'       => $trx === null ? url('/biaya') : url('/biaya/' . (int) $trx['id']),
             'version'      => $trx['updated_at'] ?? '',
             'formId'       => FormToken::issue(),

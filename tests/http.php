@@ -2476,6 +2476,71 @@ check('superadmin/anggota-tanpa-regu: anggota yang belum punya regu ditolak deng
     return $r['status'] === 302 && str_contains($sh->get('/transaksi/simpanan/baru')['body'], 'belum punya regu');
 })());
 
+// ---- Pilihan master dan tambah cepat ----
+$po = new Browser();
+$po->login('kepala');
+$pk = new Browser();
+$pk->login('alfa');
+$pg = new Browser();
+$page = $po->get('/master/pilihan');
+check('pilihan/http: Superadmin membuka halaman kelola (tab Kategori Biaya dan Blok)', $page['status'] === 200 && $has($page, 'Kategori Biaya') && $has($page, 'Blok / Alamat'));
+check('pilihan/http: tab blok tampil', $has($po->get('/master/pilihan?jenis=BLOK'), 'Nama blok baru') && $po->last['status'] === 200);
+check('pilihan/http: jenis liar jatuh ke jenis pertama, bukan galat', $po->get('/master/pilihan?jenis=%27%3Cx%3E')['status'] === 200 && $has($po->last, 'Nama kategori biaya baru'));
+check('pilihan/http: ketua regu -> halaman kelola = 403', $pk->get('/master/pilihan')['status'] === 403);
+check('pilihan/http: tamu dialihkan ke login', $pg->get('/master/pilihan')['status'] === 302 && $loc($pg->last) === '/login');
+$po->get('/master/pilihan');
+check('pilihan/http: POST tanpa token CSRF = 419', $po->post('/master/pilihan', ['kind' => 'BIAYA', 'name' => 'Tanpa Token'], false)['status'] === 419);
+$po->get('/master/pilihan');
+$add = $po->post('/master/pilihan', ['kind' => 'BIAYA', 'name' => '<b>Cetak</b> laporan']);
+check('pilihan/http: tambah lewat formulir lalu kembali ke tab-nya', $add['status'] === 302 && $loc($add) === '/master/pilihan?jenis=BIAYA');
+check('pilihan/http: nama berbahaya di-escape di halaman kelola', $has($po->get('/master/pilihan?jenis=BIAYA'), '&lt;b&gt;Cetak&lt;/b&gt; laporan') && !$has($po->last, '<b>Cetak</b>'));
+$po->post('/master/pilihan', ['kind' => 'BIAYA', 'name' => '   ']);
+check('pilihan/http: nama kosong dialihkan dengan galat', $has($po->get('/master/pilihan?jenis=BIAYA'), 'wajib diisi'));
+
+// tambah cepat (JSON)
+$q = $po->post('/api/pilihan', ['kind' => 'BLOK', 'name' => 'Z - 99']);
+$j = json_decode($q['body'], true);
+check('pilihan/cepat: Superadmin menambah blok, JSON memuat nilai dan label untuk langsung dipilih', $q['status'] === 200 && ($j['value'] ?? '') === 'Z - 99' && ($j['label'] ?? '') === 'Z - 99' && ($j['created'] ?? null) === true);
+$po->get('/master/pilihan');
+$q2 = json_decode($po->post('/api/pilihan', ['kind' => 'BLOK', 'name' => 'z - 99'])['body'], true);
+check('pilihan/cepat: nama kembar mengembalikan pilihan lama (created=false), bukan galat', ($q2['created'] ?? null) === false && ($q2['value'] ?? '') === 'Z - 99' && $count("SELECT COUNT(*) FROM master_options WHERE name = 'Z - 99'") === 1);
+$po->get('/master/pilihan');
+$bad = $po->post('/api/pilihan', ['kind' => 'BLOK', 'name' => str_repeat('x', 60)]);
+check('pilihan/cepat: nama terlalu panjang = 422 dengan pesan', $bad['status'] === 422 && str_contains((string) (json_decode($bad['body'], true)['error'] ?? ''), 'maksimal 40'));
+$po->get('/master/pilihan');
+check('pilihan/cepat: jenis tidak dikenal = 422', $po->post('/api/pilihan', ['kind' => 'LAIN', 'name' => 'x'])['status'] === 422);
+check('pilihan/cepat: tanpa token CSRF = 419', $po->post('/api/pilihan', ['kind' => 'BLOK', 'name' => 'Tanpa'], false)['status'] === 419);
+check('pilihan/cepat: ketua regu = 403 dan tidak menulis apa pun', $pk->post('/api/pilihan', ['kind' => 'BLOK', 'name' => 'Liar'])['status'] === 403 && $count("SELECT COUNT(*) FROM master_options WHERE name = 'Liar'") === 0);
+check('pilihan/cepat: tamu ditolak', in_array($pg->post('/api/pilihan', ['kind' => 'BLOK', 'name' => 'Liar'], false)['status'], [302, 401, 419], true));
+$pk->get('/master/anggota');
+check('pilihan/cepat regu: ketua regu = 403', $pk->post('/api/regu', ['name' => 'Regu Liar'])['status'] === 403 && $count("SELECT COUNT(*) FROM team_leaders WHERE name = 'Regu Liar'") === 0);
+$po->get('/master/anggota/baru');
+$tq = $po->post('/api/regu', ['name' => 'Regu Cepat']);
+$tj = json_decode($tq['body'], true);
+check('pilihan/cepat regu: Superadmin menambah regu (tanpa ketua), JSON memuat id sebagai nilai', $tq['status'] === 200 && ctype_digit((string) ($tj['value'] ?? '')) && ($tj['label'] ?? '') === 'Regu Cepat' && $count("SELECT COUNT(*) FROM team_leaders WHERE name = 'Regu Cepat' AND leader_member_id IS NULL") === 1 && $audits('TEAM_CREATED') >= 1);
+$po->get('/master/anggota/baru');
+$td = $po->post('/api/regu', ['name' => 'Regu Cepat']);
+check('pilihan/cepat regu: nama regu kembar = 422 dengan pesan', $td['status'] === 422 && str_contains((string) (json_decode($td['body'], true)['error'] ?? ''), 'Sudah ada regu'));
+
+// dropdown di formulir memuat penanda tambah cepat dan pilihan master
+$mf = $po->get('/master/anggota/baru');
+check('pilihan/formulir anggota: blok berupa dropdown dari master dengan tambah cepat; regu juga bisa ditambah cepat', $has($mf, 'name="address_block"') && $has($mf, 'data-quick-kind="BLOK"') && $has($mf, 'Z - 99') && $has($mf, 'data-quick-label="regu"') && $has($mf, 'Regu Cepat'));
+$bf = $po->get('/biaya/baru');
+check('pilihan/formulir biaya: keperluan berupa dropdown dari master dengan tambah cepat', $bf['status'] === 200 && $has($bf, 'data-quick-kind="BIAYA"') && $has($bf, 'Pilih keperluan') && $has($bf, '&lt;b&gt;Cetak&lt;/b&gt; laporan'));
+
+// ubah nama / nonaktif / hapus lewat halaman kelola
+$oid = (int) $count("SELECT id FROM master_options WHERE name = 'Z - 99'");
+$po->get('/master/pilihan?jenis=BLOK');
+$po->post('/master/pilihan/' . $oid, ['name' => 'Z - 100']);
+check('pilihan/http: ganti nama pilihan yang belum dipakai', $count("SELECT COUNT(*) FROM master_options WHERE name = 'Z - 100'") === 1);
+$po->get('/master/pilihan?jenis=BLOK');
+$po->post('/master/pilihan/' . $oid . '/status', ['active' => '0']);
+check('pilihan/http: nonaktifkan membuat pilihan hilang dari dropdown formulir', $count('SELECT is_active FROM master_options WHERE id = ?', [$oid]) === 0 && !$has($po->get('/master/anggota/baru'), 'value="Z - 100"'));
+$po->get('/master/pilihan?jenis=BLOK');
+$po->post('/master/pilihan/' . $oid . '/hapus');
+check('pilihan/http: hapus pilihan yang belum dipakai', $count('SELECT COUNT(*) FROM master_options WHERE id = ?', [$oid]) === 0);
+check('pilihan/http: id tidak ada = 404', $po->get('/master/pilihan?jenis=BLOK')['status'] === 200 && $po->post('/master/pilihan/999999', ['name' => 'x'])['status'] === 404);
+
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();
 (require BASE_PATH . '/config/routes.php')($routerAll);
