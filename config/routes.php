@@ -121,6 +121,7 @@ return static function (Router $r): void {
 
     // Laporan (Phase 12). Hanya baca; cakupan data dipaksa di ReportService. Unduhan CSV hanya untuk report.export.
     $viewReport = 'can:report.view.global|report.view.team|report.view.self';
+    $r->get('/laporan', [ReportController::class, 'index'], ['auth', $viewReport]);   // halaman induk berkartu
     $r->get('/laporan/simpanan', [ReportController::class, 'simpanan'], ['auth', $viewReport]);
     $r->get('/laporan/pinjaman', [ReportController::class, 'pinjaman'], ['auth', $viewReport]);
     $r->get('/laporan/angsuran', [ReportController::class, 'angsuran'], ['auth', $viewReport]);

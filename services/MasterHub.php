@@ -8,7 +8,7 @@ use App\Core\Database;
 use App\Core\Gate;
 
 /**
- * Isi halaman Master Data: ringkasan angka dan kartu menuju tiap master. Kartu diambil dari 'children' item "Master Data"
+ * Isi halaman induk berkartu (Master Data dan Laporan): ringkasan angka dan kartu menuju tiap halaman anak. Kartu diambil dari 'children' item "Master Data"
  * di config/menu.php (satu sumber dengan menu dan tombol Kembali) dan hanya yang boleh dibuka pengguna ini. Angka ringkasan
  * hanya ditampilkan bila penggunanya berhak atas master itu, jadi tidak membocorkan jumlah data di luar cakupan (mis. anggota regu lain).
  */
@@ -18,14 +18,15 @@ final class MasterHub
 
     /**
      * @param array{roles?:array<int,string>}|null $user
+     * @param string $hub jalur item induk di config/menu.php (Master Data atau Laporan)
      * @return array<int,array{label:string,desc:string,path:string,url:string,icon:string}>
      */
-    public static function cards(?array $user): array
+    public static function cards(?array $user, string $hub = self::PATH): array
     {
         $cards = [];
         foreach ((array) Config::get('menu', []) as $group) {
             foreach ($group['items'] as $item) {
-                if ($item['path'] !== self::PATH) {
+                if ($item['path'] !== $hub) {
                     continue;
                 }
                 foreach ((array) ($item['children'] ?? []) as $c) {

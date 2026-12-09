@@ -25,7 +25,7 @@ abstract class BaseController
         'transaksi/savings', 'transaksi/loans', 'transaksi/payments', 'transaksi/dues', 'transaksi/overdue', 'transaksi/history', 'transaksi/show',
         'validasi/queue', 'validasi/history',
         'biaya/index', 'pencairan/index', 'pencairan/show', 'master/period',
-        'laporan/table', 'laporan/members', 'laporan/member', 'laporan/lembar', 'laporan/bagihasil-member',
+        'laporan/index', 'laporan/table', 'laporan/members', 'laporan/member', 'laporan/lembar', 'laporan/bagihasil-member',
         'sistem/audit', 'sistem/audit-show', 'settings',
     ];
 

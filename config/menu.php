@@ -26,17 +26,22 @@ return [
         ['label' => 'Riwayat Validasi', 'path' => '/validasi/riwayat', 'icon' => 'clock', 'can' => ['transaction.validate'], 'phase' => 9, 'available' => true],
     ]],
 
+    // Satu pintu ke semua laporan (pola yang sama dengan Master Data: 'children' = kartu di halaman induk).
     ['label' => 'Laporan', 'items' => [
-        ['label' => 'Rekap Simpanan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Rekap Pinjaman', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Rekap Angsuran', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Rekap Saldo', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Pembagian Bunga', 'path' => '/laporan/bagihasil', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Pencairan Akhir', 'path' => '/pencairan', 'icon' => 'card', 'can' => ['payout.manage'], 'phase' => 20, 'available' => true],
-        ['label' => 'Jasa Pinjaman dan Kas SHU', 'path' => '/laporan/shu', 'icon' => 'chart', 'can' => ['report.view.global'], 'phase' => 20, 'available' => true],
-        ['label' => 'Laporan Transaksi', 'path' => '/laporan/transaksi', 'icon' => 'file', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true],
-        ['label' => 'Laporan Per Ketua Regu', 'path' => '/laporan/regu', 'icon' => 'file', 'can' => ['report.view.global'], 'phase' => 12, 'available' => true],
-        ['label' => 'Laporan Per Anggota', 'path' => '/laporan/anggota', 'icon' => 'file', 'can' => ['report.view.global', 'report.view.team'], 'phase' => 12, 'available' => true],
+        ['label' => 'Laporan', 'path' => '/laporan', 'icon' => 'file',
+            'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true,
+            'children' => [
+                ['label' => 'Rekap Simpanan', 'desc' => 'Setoran dan saldo simpanan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman, bunga, terbayar, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Rekap Angsuran', 'desc' => 'Pembayaran angsuran per anggota per bulan', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Rekap Saldo', 'desc' => 'Saldo tabungan akhir bulan dan porsinya', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Pembagian Bunga', 'desc' => 'Bagi hasil per anggota dan snapshot penetapan', 'path' => '/laporan/bagihasil', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Pencairan Akhir', 'desc' => 'Rekap pembagian akhir tabungan dan bunga', 'path' => '/pencairan', 'icon' => 'card', 'can' => ['payout.manage']],
+                ['label' => 'Jasa Pinjaman dan Kas SHU', 'desc' => 'Jasa pinjaman, biaya, dan saldo kas SHU', 'path' => '/laporan/shu', 'icon' => 'chart', 'can' => ['report.view.global']],
+                ['label' => 'Laporan Transaksi', 'desc' => 'Semua transaksi dengan saringan tanggal dan jenis', 'path' => '/laporan/transaksi', 'icon' => 'file', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Laporan Per Ketua Regu', 'desc' => 'Ringkasan tiap regu: setoran, pinjaman, tunggakan', 'path' => '/laporan/regu', 'icon' => 'users', 'can' => ['report.view.global']],
+                ['label' => 'Laporan Per Anggota', 'desc' => 'Kartu dan lembar tabungan atau pinjaman tiap anggota', 'path' => '/laporan/anggota', 'icon' => 'user', 'can' => ['report.view.global', 'report.view.team']],
+            ]],
     ]],
 
     ['label' => 'Sistem', 'items' => [

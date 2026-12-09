@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Models\Transaction;
 use App\Services\AuditLog;
 use App\Services\Auth;
+use App\Services\MasterHub;
 use App\Services\ReportService;
 
 /**
@@ -17,6 +18,12 @@ use App\Services\ReportService;
  */
 final class ReportController extends BaseController
 {
+    /** Halaman induk Laporan: kartu menuju semua laporan yang boleh dibuka akun ini. @param array<string,string> $params */
+    public function index(Request $request, array $params = []): Response
+    {
+        return $this->view($request, 'laporan/index', ['title' => 'Laporan', 'cards' => MasterHub::cards(Auth::user(), '/laporan')]);
+    }
+
     /** @param array<string,string> $params */
     public function simpanan(Request $request, array $params = []): Response
     {

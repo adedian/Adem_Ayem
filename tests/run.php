@@ -168,6 +168,27 @@ check('nav: halaman anak menyalakan Master Data dan Kembali menuju hub', (static
 })());
 check('nav: ketua regu TIDAK melihat Menunggu Validasi', !in_array('Menunggu Validasi', $labels($ketua), true));
 check('nav: ketua regu TIDAK melihat Audit Log', !in_array('Audit Log', $labels($ketua), true));
+check('nav: Laporan satu menu (bukan sepuluh), kartunya mengikuti peran', (static function () use ($head, $ketua, $anggota, $labels, $cards): bool {
+    $repo = static fn (?array $u): array => array_column(\App\Services\MasterHub::cards($u, '/laporan'), 'label');
+    $all = ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Pencairan Akhir', 'Jasa Pinjaman dan Kas SHU', 'Laporan Transaksi', 'Laporan Per Ketua Regu', 'Laporan Per Anggota'];
+    return in_array('Laporan', $labels($head), true) && array_intersect($all, $labels($head)) === [] && $repo($head) === $all
+        && !in_array('Laporan Per Ketua Regu', $repo($ketua), true) && !in_array('Pencairan Akhir', $repo($ketua), true) && in_array('Laporan Per Anggota', $repo($ketua), true)
+        && $repo($anggota) === ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Laporan Transaksi'] && $repo(null) === [];
+})());
+check('nav: halaman laporan menyalakan menu Laporan dan Kembali menuju hub-nya', (static function () use ($head): bool {
+    $active = static function (string $path) use ($head): ?string {
+        foreach (Navigation::forUser($head, $path) as $g) {
+            foreach ($g['items'] as $i) {
+                if ($i['active']) {
+                    return $i['label'];
+                }
+            }
+        }
+        return null;
+    };
+    return $active('/laporan/simpanan') === 'Laporan' && $active('/laporan/anggota/2') === 'Laporan' && $active('/pencairan/baru') === 'Laporan' && $active('/laporan') === 'Laporan'
+        && Navigation::backTarget($head, '/laporan/simpanan') === ['path' => '/laporan', 'parent' => true] && Navigation::backTarget($head, '/pencairan') === ['path' => '/laporan', 'parent' => true];
+})());
 check('nav: anggota TIDAK melihat Master Data', !in_array('Master Data', $labels($anggota), true) && $cards($anggota) === []);
 check('nav: anggota melihat Riwayat Transaksi', in_array('Riwayat Transaksi', $labels($anggota), true));
 check('nav: head melihat Audit Log dan Pengaturan', in_array('Audit Log', $labels($head), true) && in_array('Pengaturan', $labels($head), true));
@@ -384,7 +405,7 @@ check('izin: hanya Superadmin (HEAD) yang punya transaction.validate; Admin (ket
 // ---- Laporan (Phase 12): hanya baca; unduhan hanya report.export ----
 $repRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/laporan')));
 $canOf = static fn (array $r): array => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:')));
-check('struktur: 16 route laporan: 14 GET (auth + tepat satu can:) dan 2 POST (tetapkan dan batalkan snapshot bagi hasil)', count($repRoutes) === 16 && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'GET' && in_array('auth', $r['middleware'], true) && count(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === 1)) === 14
+check('struktur: 17 route laporan: 15 GET (auth + tepat satu can:, termasuk halaman induk) dan 2 POST (tetapkan dan batalkan snapshot bagi hasil)', count($repRoutes) === 17 && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'GET' && in_array('auth', $r['middleware'], true) && count(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === 1)) === 15
     && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 2);
 check('struktur: satu-satunya route laporan yang mengubah data (tetapkan dan batalkan snapshot bagi hasil) HANYA can:profit.snapshot dan hanya HEAD yang punya izinnya', (function () use ($repRoutes, $canOf): bool {
     $posts = 0;
@@ -489,7 +510,7 @@ $activeOf = static function (array $user, string $path): array {
 $headUser = $mkUser(['HEAD']);
 check('menu aktif: /validasi hanya menyalakan "Menunggu Validasi"', $activeOf($headUser, '/validasi') === ['/validasi']);
 check('menu aktif: /validasi/riwayat hanya menyalakan "Riwayat Validasi" (bukan keduanya: jalur awalan tidak ikut aktif)', $activeOf($headUser, '/validasi/riwayat') === ['/validasi/riwayat']);
-check('menu aktif: halaman turunan (/transaksi/angsuran/tagihan) menyalakan induknya saja; Dashboard hanya di "/"', $activeOf($headUser, '/transaksi/angsuran/tagihan') === ['/transaksi/angsuran'] && $activeOf($headUser, '/') === ['/'] && $activeOf($headUser, '/laporan/anggota/5') === ['/laporan/anggota']);
+check('menu aktif: halaman turunan (/transaksi/angsuran/tagihan) menyalakan induknya saja (laporan menyalakan menu Laporan); Dashboard hanya di "/"', $activeOf($headUser, '/transaksi/angsuran/tagihan') === ['/transaksi/angsuran'] && $activeOf($headUser, '/') === ['/'] && $activeOf($headUser, '/laporan/anggota/5') === ['/laporan']);
 check('menu aktif: halaman di luar menu tidak menyalakan apa pun', $activeOf($headUser, '/tidak-ada') === [] && $activeOf($headUser, '/transaksi/12') === []);
 use App\Controllers\ErrorController;
 Auth::actingAs($mkUser(['KETUA_REGU']));

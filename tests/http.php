@@ -1322,7 +1322,8 @@ foreach ($repPages as $path) {
 }
 check('laporan/akses: Anggota hanya lima laporan dasar; per regu, per anggota, dan semua unduhan 403', $okAng && $sm->get('/laporan/regu')['status'] === 403 && $sm->get('/laporan/anggota')['status'] === 403 && $sm->get('/laporan/anggota/' . $mid(4))['status'] === 403 && $sm->get('/laporan/simpanan/unduh')['status'] === 403);
 check('laporan/akses: laporan hanya GET (POST tidak ada)', in_array($post($sh, '/laporan/simpanan', [])['status'], [404, 405], true));
-check('laporan/menu: item laporan aktif (tanpa penanda "belum dibangun")', $has($sh->get('/'), 'href="/laporan/simpanan"') && !$has($sh->last, 'P12') && $has($sa->get('/'), 'href="/laporan/anggota"') && !$has($sa->last, 'href="/laporan/regu"') && $has($sm->get('/'), 'href="/laporan/saldo"') && !$has($sm->last, 'href="/laporan/anggota"'));
+check('laporan/menu: menu Laporan aktif (tanpa penanda "belum dibangun"); kartu per peran ada di halaman Laporan', $has($sh->get('/'), 'href="/laporan"') && !$has($sh->last, 'P12') && $has($sh->get('/laporan'), 'href="/laporan/simpanan"') && $has($sa->get('/'), 'href="/laporan"') && $has($sa->get('/laporan'), 'href="/laporan/anggota"') && !$has($sa->last, 'href="/laporan/regu"')
+    && $has($sm->get('/'), 'href="/laporan"') && $has($sm->get('/laporan'), 'href="/laporan/saldo"') && !$has($sm->last, 'href="/laporan/anggota"'));
 
 // isi dan cakupan
 $simH = $sh->get('/laporan/simpanan');
@@ -1503,7 +1504,7 @@ check('live/halaman: daftar baca-saja membawa wilayah live, versi, dan alamat de
 $firstPeriod = $count('SELECT MIN(id) FROM periods');
 $liveOk = true;
 $notLiveOk = true;
-foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan']] as [$br, $path]) {
+foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/laporan'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan']] as [$br, $path]) {
     $r = $br->get($path);
     $liveOk = $liveOk && $r['status'] === 200 && $has($r, 'data-live-region');
 }
@@ -1518,7 +1519,7 @@ check('live/halaman: halaman error dan tamu tanpa wilayah live', !$has($sh->get(
 // dua render berturut-turut identik (jika tidak, halaman akan berganti terus-menerus)
 $stable = true;
 $unstable = '';
-foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan'], [$sa, '/transaksi/simpanan'], [$sa, '/anggota/2'], [$sm, '/']] as [$br, $path]) {
+foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/laporan'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan'], [$sa, '/transaksi/simpanan'], [$sa, '/anggota/2'], [$sm, '/']] as [$br, $path]) {
     // cap "Dicetak dd-mm-yyyy hh:mm" berganti tiap menit (bukan perubahan data), jadi tidak ikut dibandingkan
     $stamp = static fn (string $html): string => (string) preg_replace('/Dicetak \d{2}-\d{2}-\d{4} \d{2}:\d{2}/', 'Dicetak', $html);
     $one = $stamp($mainOf($br->get($path)));
@@ -2375,7 +2376,7 @@ check('pencairan/izin: Ketua Regu dan Anggota 403 di semua halaman dan aksi; tam
         && $sa->get('/pencairan/1')['status'] === 403 && $sm->get('/pencairan/1/unduh')['status'] === 403;
 })() && (new Browser())->get('/pencairan')['status'] === 302);
 $pcIdx = $sh->get('/pencairan');
-check('pencairan/daftar: Superadmin melihat halaman dan tombol Susun; menu "Pencairan Akhir" hanya untuk Superadmin', $pcIdx['status'] === 200 && $has($pcIdx, 'Pencairan Akhir') && $has($pcIdx, '/pencairan/baru') && $has($pcIdx, 'href="/pencairan"') && !$has($sa->get('/'), 'href="/pencairan"') && !$has($sm->get('/'), 'href="/pencairan"'));
+check('pencairan/daftar: Superadmin melihat halaman dan tombol Susun; menu "Pencairan Akhir" hanya untuk Superadmin', $pcIdx['status'] === 200 && $has($pcIdx, 'Pencairan Akhir') && $has($pcIdx, '/pencairan/baru') && $has($sh->get('/laporan'), 'href="/pencairan"') && !$has($sa->get('/laporan'), 'href="/pencairan"') && !$has($sm->get('/laporan'), 'href="/pencairan"'));
 check('pencairan/daftar: periode ngawur aman (tanpa galat)', $sh->get('/pencairan?periode=zz')['status'] === 200 && $sh->get('/pencairan?periode[]=1')['status'] === 200);
 $pcForm = $sh->get('/pencairan/baru?periode=1');
 check('pencairan/formulir: tampil dengan dasar snapshot, kolom potongan arisan dan lain, pilihan pembulatan', $pcForm['status'] === 200 && $has($pcForm, 'Susun Pencairan Akhir') && $has($pcForm, 'name="d[') && $has($pcForm, 'Kelipatan Rp 1.000') && $has($pcForm, 'name="snapshot"'));
@@ -2606,6 +2607,19 @@ $back = static fn (array $r): string => preg_match('#<a class="topbar__back" hre
 check('menu: tombol Kembali di daftar master menuju Master Data, bukan riwayat peramban', $back($pp->get('/master/anggota')) === '/master' && $back($pp->get('/master/periode')) === '/master' && $back($pp->get('/sistem/pembagian-bunga')) === '/master' && $back($pp->get('/master/pilihan')) === '/master'
     && !$has($pp->get('/master/anggota'), 'data-back'));
 check('menu: Kembali dari formulir anggota ke daftar anggota', $back($pp->get('/master/anggota/baru')) === '/master/anggota');
+
+// ---- Laporan satu pintu ----
+$lap = $sh->get('/laporan');
+check('laporan/hub: Superadmin melihat sepuluh kartu laporan, tiap kartu menaut ke halamannya', $lap['status'] === 200 && substr_count($lap['body'], 'class="hub__card"') === 10 && $has($lap, 'href="/laporan/simpanan"') && $has($lap, 'href="/laporan/bagihasil"') && $has($lap, 'href="/pencairan"')
+    && $has($lap, 'href="/laporan/shu"') && $has($lap, 'href="/laporan/regu"') && $has($lap, 'href="/laporan/anggota"') && $has($lap, 'href="/laporan/transaksi"') && $has($lap, 'data-live-region'));
+$lapK = $sa->get('/laporan');
+check('laporan/hub: Ketua Regu tidak melihat kartu Per Ketua Regu, Jasa Pinjaman, dan Pencairan Akhir', $lapK['status'] === 200 && $has($lapK, 'href="/laporan/anggota"') && $has($lapK, 'href="/laporan/simpanan"') && !$has($lapK, 'href="/laporan/regu"') && !$has($lapK, 'href="/laporan/shu"') && !$has($lapK, 'href="/pencairan"'));
+$lapA = $sm->get('/laporan');
+check('laporan/hub: Anggota hanya melihat 6 kartu laporan miliknya; tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 6 && !$has($lapA, 'href="/laporan/anggota"') && (new Browser())->get('/laporan')['status'] === 302);
+$navL = $navOf($sh->get('/profil'));
+check('menu: satu menu Laporan (tanpa sepuluh item) dan menyala di halaman laporan dan Pencairan Akhir', substr_count($navL, '<span>Laporan</span>') === 1 && !$has(['body' => $navL], 'Rekap Simpanan') && !$has(['body' => $navL], 'Pencairan Akhir') && $has(['body' => $navL], 'href="/laporan"')
+    && array_reduce(['/laporan', '/laporan/simpanan', '/laporan/anggota', '/pencairan'], static fn (bool $ok, string $path): bool => $ok && preg_match('#<a class="nav__item is-active" href="/laporan"#', $navOf($sh->get($path))) === 1, true));
+check('menu: Kembali dari laporan menuju hub Laporan', $back($sh->get('/laporan/simpanan')) === '/laporan' && $back($sh->get('/pencairan')) === '/laporan' && $back($sh->get('/laporan')) === '/');
 
 $pid = $count('SELECT MIN(id) FROM periods');
 $pd = $pp->get('/master/periode/' . $pid);
