@@ -17,6 +17,7 @@ return [
         ['label' => 'Data Ketua Regu', 'path' => '/master/ketua-regu', 'icon' => 'users', 'can' => ['team_leader.manage'], 'phase' => 5, 'available' => true],
         ['label' => 'Data Anggota', 'path' => '/master/anggota', 'icon' => 'user', 'can' => ['member.view.all', 'member.view.team'], 'phase' => 5, 'available' => true],
         ['label' => 'Pilihan Master', 'path' => '/master/pilihan', 'icon' => 'layers', 'can' => ['option.manage'], 'phase' => 22, 'available' => true],
+        ['label' => 'Periode dan Bulan', 'path' => '/master/periode', 'icon' => 'clock', 'can' => ['option.manage'], 'phase' => 22, 'available' => true],
         ['label' => 'Data Pengguna', 'path' => '/master/pengguna', 'icon' => 'key', 'can' => ['user.manage'], 'phase' => 5, 'available' => true],
     ]],
 

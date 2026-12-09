@@ -2541,6 +2541,48 @@ $po->post('/master/pilihan/' . $oid . '/hapus');
 check('pilihan/http: hapus pilihan yang belum dipakai', $count('SELECT COUNT(*) FROM master_options WHERE id = ?', [$oid]) === 0);
 check('pilihan/http: id tidak ada = 404', $po->get('/master/pilihan?jenis=BLOK')['status'] === 200 && $po->post('/master/pilihan/999999', ['name' => 'x'])['status'] === 404);
 
+// ---- Periode dan bulan setoran ----
+$pp = new Browser();
+$pp->login('kepala');
+$pq = new Browser();
+$pq->login('alfa');
+$pper = $pp->get('/master/periode');
+check('periode/http: Superadmin membuka halaman periode (daftar periode uji)', $pper['status'] === 200 && $has($pper, 'Periode dan bulan setoran') && $has($pper, 'name="start"'));
+check('periode/http: ketua regu = 403', $pq->get('/master/periode')['status'] === 403);
+$pg2 = new Browser();
+check('periode/http: tamu dialihkan ke login', $pg2->get('/master/periode')['status'] === 302 && $loc($pg2->last) === '/login');
+$pp->get('/master/periode');
+check('periode/http: POST tanpa token CSRF = 419', $pp->post('/master/periode', ['start' => '2019-01'], false)['status'] === 419);
+$pp->get('/master/periode');
+$pp->post('/master/periode', ['start' => 'bukan-bulan']);
+check('periode/http: bulan awal salah dialihkan dengan galat', $has($pp->get('/master/periode'), 'Bulan awal wajib diisi dengan benar'));
+$pp->get('/master/periode');
+$pc = $pp->post('/master/periode', ['start' => '2019-01', 'name' => '']);
+check('periode/http: buat periode 12 bulan', $pc['status'] === 302 && $loc($pc) === '/master/periode' && $count("SELECT COUNT(*) FROM periods WHERE name = 'Periode Januari 2019 - Desember 2019'") === 1 && $count("SELECT COUNT(*) FROM period_months pm JOIN periods p ON p.id = pm.period_id WHERE p.name = 'Periode Januari 2019 - Desember 2019'") === 12);
+check('periode/http: periode baru tampil di daftar', $has($pp->get('/master/periode'), 'Periode Januari 2019 - Desember 2019'));
+$pp->get('/master/periode');
+$pp->post('/master/periode', ['start' => '2019-06']);
+check('periode/http: bertabrakan ditolak dengan pesan', $has($pp->get('/master/periode'), 'bertabrakan'));
+
+$pp->get('/master/periode');
+$bj = $pp->post('/api/bulan', ['name' => 'Januari 2017']);
+$bjd = json_decode($bj['body'], true);
+check('periode/cepat: bulan di luar periode membuat periode, JSON memuat id bulan dan label', $bj['status'] === 200 && ctype_digit((string) ($bjd['value'] ?? '')) && ($bjd['label'] ?? '') === 'Januari 2017' && ($bjd['created'] ?? null) === true && $count("SELECT COUNT(*) FROM period_months WHERE month_date = '2017-01-01' AND id = ?", [(int) $bjd['value']]) === 1);
+$pp->get('/master/periode');
+$bj2 = json_decode($pp->post('/api/bulan', ['name' => '2017-05'])['body'], true);
+check('periode/cepat: bulan yang sudah ada dikembalikan (created=false)', ($bj2['created'] ?? null) === false && ($bj2['label'] ?? '') === 'Mei 2017');
+$pp->get('/master/periode');
+check('periode/cepat: teks tidak dikenal = 422', $pp->post('/api/bulan', ['name' => 'asal'])['status'] === 422);
+$pp->get('/master/periode');
+check('periode/cepat: tanpa token CSRF = 419', $pp->post('/api/bulan', ['name' => 'Januari 2016'], false)['status'] === 419);
+$pq->get('/master/anggota');
+check('periode/cepat: ketua regu = 403 dan tidak menulis apa pun', $pq->post('/api/bulan', ['name' => 'Januari 2015'])['status'] === 403 && $count("SELECT COUNT(*) FROM period_months WHERE month_date = '2015-01-01'") === 0);
+
+$sf = $pp->get('/transaksi/simpanan/baru');
+check('periode/formulir: dropdown bulan di formulir simpanan punya tambah cepat untuk Superadmin', $sf['status'] === 200 && $has($sf, 'data-quick-add="/api/bulan"') && $has($sf, 'data-quick-first'));
+check('periode/formulir: Admin ketua regu tidak mendapat tombol tambah bulan', !$has($pq->get('/transaksi/simpanan/baru'), '/api/bulan'));
+check('periode/formulir: pinjaman, angsuran, dan biaya juga punya tambah cepat bulan', $has($pp->get('/transaksi/pinjaman/baru'), '/api/bulan') && $has($pp->get('/transaksi/angsuran/baru'), '/api/bulan') && $has($pp->get('/biaya/baru'), '/api/bulan'));
+
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();
 (require BASE_PATH . '/config/routes.php')($routerAll);

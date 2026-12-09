@@ -188,13 +188,19 @@
         // pilihan baru langsung terpilih tanpa meninggalkan formulir.
         var quickUrl = select.getAttribute('data-quick-add');
         var quickLabel = select.getAttribute('data-quick-label') || 'pilihan';
-        var addBtn = null, addMsg = null, adding = false;
+        var addBtn = null, addMsg = null, addNote = null, adding = false;
         if (quickUrl) {
             addBtn = el('button', 'ss__add', { type: 'button' });
             addBtn.hidden = true;
             addMsg = el('p', 'ss__error', { role: 'alert' });
             addMsg.hidden = true;
             panel.appendChild(addBtn);
+            if (select.getAttribute('data-quick-note')) {
+                addNote = el('p', 'ss__note');
+                addNote.textContent = select.getAttribute('data-quick-note');
+                addNote.hidden = true;
+                panel.appendChild(addNote);
+            }
             panel.appendChild(addMsg);
         }
 
@@ -267,6 +273,7 @@
             var exact = name !== '' && items.some(function (it) { return it.opt.value !== '' && it.text === fold(name); });
             addMsg.hidden = true;
             addBtn.hidden = exact;
+            if (addNote) { addNote.hidden = exact || name === ''; }
             addBtn.textContent = name === '' ? '+ Tambah ' + quickLabel + ' baru' : '+ Tambah “' + name + '” sebagai ' + quickLabel + ' baru';
         }
 
@@ -279,7 +286,7 @@
             var name = typedName();
             if (adding) { return; }
             if (name === '') {   // belum mengetik: arahkan ke kotak cari
-                search.placeholder = 'Ketik nama ' + quickLabel + ' baru…';
+                search.placeholder = select.getAttribute('data-quick-hint') || 'Ketik nama ' + quickLabel + ' baru…';
                 search.focus();
                 return;
             }
@@ -297,7 +304,9 @@
                     var opt = Array.prototype.filter.call(select.options, function (o) { return o.value === value; })[0];
                     if (!opt) {
                         opt = new Option(data.label, value);
-                        select.add(opt);
+                        // data-quick-first: pilihan baru di paling atas (setelah pilihan kosong), mis. bulan terbaru
+                        var firstReal = select.hasAttribute('data-quick-first') ? Array.prototype.filter.call(select.options, function (o) { return o.value !== ''; })[0] : null;
+                        if (firstReal) { select.add(opt, firstReal); } else { select.add(opt); }
                     }
                     build();
                     choose(items.filter(function (it) { return it.opt === opt; })[0]);

@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\Auth;
 use App\Services\MasterOptionService;
 use App\Services\MemberService;
+use App\Services\PeriodService;
 use App\Services\Migrator;
 use App\Services\PasswordPolicy;
 use App\Services\RuleViolation;
@@ -412,6 +413,33 @@ check('pilihan/hapus: yang sudah dipakai ditolak', str_contains(violation(fn () 
 MasterOptionService::delete(req(), $head, $free);
 check('pilihan/hapus: yang belum dipakai terhapus dan tercatat', (int) one('SELECT COUNT(*) FROM master_options WHERE id = ?', [$free]) === 0 && audits('OPTION_DELETED') === 1);
 check('pilihan/hapus: id tidak ada ditolak', isset(violation(fn () => MasterOptionService::delete(req(), $head, 99999))['_form']));
+
+// ---------------- periode dan bulan setoran ----------------
+check('periode/parse: berbagai tulisan bulan', PeriodService::parseMonth('Maret 2026') === '2026-03-01' && PeriodService::parseMonth('  mar   2026') === '2026-03-01' && PeriodService::parseMonth('2026-3') === '2026-03-01'
+    && PeriodService::parseMonth('03/2026') === '2026-03-01' && PeriodService::parseMonth('Des 2025') === '2025-12-01' && PeriodService::parseMonth('AGUSTUS 2026') === '2026-08-01');
+check('periode/parse: tulisan ngawur ditolak', PeriodService::parseMonth('') === null && PeriodService::parseMonth('bulan depan') === null && PeriodService::parseMonth('2026-13') === null && PeriodService::parseMonth('Maret 1999') === null && PeriodService::parseMonth(['x']) === null);
+
+$p1 = PeriodService::create(req(), $head, '2024-01-01');
+check('periode/buat: 12 bulan berturut-turut, nama otomatis, rentang benar, tercatat di audit',
+    $p1['name'] === 'Periode Januari 2024 - Desember 2024' && (int) one('SELECT COUNT(*) FROM period_months WHERE period_id = ?', [$p1['id']]) === 12
+    && one('SELECT end_date FROM periods WHERE id = ?', [$p1['id']]) === '2024-12-31' && audits('PERIOD_CREATED') === 1
+    && one('SELECT month_date FROM period_months WHERE id = ?', [$p1['first_month_id']]) === '2024-01-01');
+check('periode/buat: bertabrakan dengan periode lain ditolak (tidak menulis apa pun)', str_contains(violation(fn () => PeriodService::create(req(), $head, '2025-10-01'))['start'] ?? '', 'bertabrakan') && (int) one('SELECT COUNT(*) FROM periods') === 2);
+check('periode/buat: nama kembar ditolak', isset(violation(fn () => PeriodService::create(req(), $head, '2021-01-01', 'Periode Januari 2024 - Desember 2024'))['name']));
+check('periode/buat: bulan awal tidak valid ditolak', isset(violation(fn () => PeriodService::create(req(), $head, '2021-01-15'))['start']));
+
+$q1 = PeriodService::quickMonth(req(), $head, 'Maret 2024');
+check('periode/tambah cepat: bulan yang sudah ada dikembalikan (tidak membuat periode)', $q1['created'] === false && $q1['label'] === 'Maret 2024' && (string) one('SELECT month_date FROM period_months WHERE id = ?', [$q1['id']]) === '2024-03-01' && (int) one('SELECT COUNT(*) FROM periods') === 2);
+$q2 = PeriodService::quickMonth(req(), $head, 'januari 2023');
+check('periode/tambah cepat: bulan di luar periode membuat periode 12 bulan mulai bulan itu', $q2['created'] === true && (string) one('SELECT month_date FROM period_months WHERE id = ?', [$q2['id']]) === '2023-01-01'
+    && (int) one('SELECT COUNT(*) FROM periods') === 3 && audits('PERIOD_CREATED') === 2);
+check('periode/tambah cepat: bulan yang belum berjalan ditolak', str_contains(violation(fn () => PeriodService::quickMonth(req(), $head, date('Y-m', strtotime('+2 months'))))['name'] ?? '', 'belum berjalan'));
+check('periode/tambah cepat: teks tidak dikenal ditolak', str_contains(violation(fn () => PeriodService::quickMonth(req(), $head, 'bulan depan'))['name'] ?? '', 'tidak dikenali'));
+check('periode/tambah cepat: rentang bertabrakan ditolak dengan pesan', str_contains(violation(fn () => PeriodService::quickMonth(req(), $head, 'Oktober 2025'))['name'] ?? '', 'bertabrakan'));
+check('periode/tambah cepat: Admin tanpa izin ditolak dan tidak menulis', str_contains(violation(fn () => PeriodService::quickMonth(req(), $admin2, 'Januari 2022'))['name'] ?? '', 'tidak berhak') && (int) one('SELECT COUNT(*) FROM periods') === 3);
+$pdo->exec("UPDATE periods SET status = 'TUTUP' WHERE id = " . (int) $p1['id']);
+check('periode/tambah cepat: bulan di periode yang sudah ditutup ditolak', str_contains(violation(fn () => PeriodService::quickMonth(req(), $head, 'Mei 2024'))['name'] ?? '', 'ditutup'));
+check('periode/dropdown: tombol tambah cepat hanya untuk yang berhak', PeriodService::quickField($head) !== null && PeriodService::quickField($admin2) === null && PeriodService::quickField(null) === null);
 
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";
 exit($failed === [] ? 0 : 1);

@@ -45,6 +45,11 @@ formulir. Izinnya mengikuti jenisnya (biaya: `expense.manage`, blok: `member.man
 Setelah memperbarui kode, jalankan `php database/tools/migrate.php`; bila akun database aplikasi berhak terbatas, jalankan ulang
 `php database/tools/create_app_user.php --apply` agar tabel `master_options` ikut diberi hak.
 
+**Periode dan Bulan** (Master Data, Superadmin, izin `option.manage`): satu periode berisi 12 bulan berturut-turut yang dibuat sekaligus; periode tidak boleh
+tumpang tindih dan tidak diubah atau dihapus dari sini (transaksi bergantung padanya). Dropdown **Bulan** di formulir simpanan, pinjaman, angsuran, dan biaya
+juga punya tambah cepat untuk Superadmin: ketik mis. "Maret 2026" (atau `2026-03`); bila bulan itu belum masuk periode mana pun, periode 12 bulan yang dimulai
+dari bulan itu dibuat otomatis. Bulan yang belum berjalan dan bulan di periode yang sudah ditutup ditolak. Pembuatan periode tercatat di audit (`PERIOD_CREATED`).
+
 ## Formulir cetak
 Dari **Laporan Per Anggota** (kartu anggota, atau tombol "Cetak semua formulir" untuk satu regu/semua anggota):
 **Rekap Pinjaman** dan **Tabungan Hari Raya**, A4 tegak, mengikuti formulir Excel koperasi. Bagi hasil di formulir

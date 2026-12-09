@@ -544,6 +544,8 @@ textarea.input { resize: vertical; min-height: 84px; }
 .ss__add:hover:not(:disabled) { border-color: var(--brand-600, var(--brand-700)); }
 .ss__add:disabled { opacity: .6; cursor: progress; }
 .ss__add[hidden], .ss__error[hidden] { display: none; }
+.ss__note { margin: 0; padding: 0 14px; color: var(--ink-3); font-size: 13px; line-height: 1.4; }
+.ss__note[hidden] { display: none; }
 .ss__error { margin: 0; padding: 0 14px; color: var(--bad); font-size: 13.5px; }
 .opt-rename { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opt-rename .input { flex: 1 1 200px; min-width: 0; min-height: 38px; }

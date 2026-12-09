@@ -10,6 +10,7 @@ use App\Controllers\LiveController;
 use App\Controllers\MemberController;
 use App\Controllers\MemberLookupController;
 use App\Controllers\OptionController;
+use App\Controllers\PeriodController;
 use App\Controllers\PayoutController;
 use App\Controllers\ProfitConfigController;
 use App\Controllers\ProfileController;
@@ -65,6 +66,10 @@ return static function (Router $r): void {
     $r->post('/master/pilihan/{id:\d+}', [OptionController::class, 'update'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}/status', [OptionController::class, 'setStatus'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}/hapus', [OptionController::class, 'destroy'], ['auth', 'can:option.manage']);
+
+    // Master data: periode (12 bulan) dan bulan setoran. Tambah cepat dari dropdown bulan di /api/bulan.
+    $r->get('/master/periode', [PeriodController::class, 'index'], ['auth', 'can:option.manage']);
+    $r->post('/master/periode', [PeriodController::class, 'store'], ['auth', 'can:option.manage']);
 
     // Master data: pengguna
     $r->get('/master/pengguna', [UserController::class, 'index'], ['auth', 'can:user.manage']);
@@ -165,6 +170,7 @@ return static function (Router $r): void {
 
     // Tambah cepat dari dropdown formulir (JSON). Izin per jenis diperiksa lagi di MasterOptionService; regu memakai izin kelola regu.
     $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage']);
+    $r->post('/api/bulan', [PeriodController::class, 'quick'], ['auth', 'can:option.manage']);
     $r->post('/api/regu', [TeamController::class, 'quick'], ['auth', 'can:team_leader.manage']);
 
     // Denyut pembaruan langsung: hanya angka penanda perubahan, jadi cukup login (tanpa izin khusus).
