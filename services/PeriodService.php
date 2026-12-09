@@ -14,6 +14,8 @@ use App\Core\Request;
  * Tambah cepat dari dropdown bulan: pengguna mengetik bulan yang belum ada (mis. "Maret 2026"); bila bulan itu belum masuk periode
  * mana pun, dibuatlah periode 12 bulan yang DIMULAI dari bulan itu. Bulan yang belum berjalan ditolak (sama seperti aturan mencatat transaksi).
  * Periode tidak boleh saling tumpang tindih. Periode tidak diubah atau dihapus di sini: transaksi, bagi hasil, dan pencairan bergantung padanya.
+ * Yang boleh diatur per bulan hanya jadwal pertemuan (tanggal dan lokasi dari master Lokasi Pertemuan); tanggal pertemuan dipakai
+ * sebagai tanggal kolom di lembar tabungan anggota.
  */
 final class PeriodService
 {
@@ -86,7 +88,112 @@ final class PeriodService
         );
     }
 
+    /** @return array<string,mixed>|null */
+    public static function find(int $id): ?array
+    {
+        return Database::select('SELECT id, name, start_date, end_date, status FROM periods WHERE id = ?', [$id])[0] ?? null;
+    }
+
+    /**
+     * Bulan-bulan satu periode berurutan, lengkap dengan jadwal pertemuan dan jumlah transaksi per bulan.
+     * @return array<int,array<string,mixed>>
+     */
+    public static function months(int $periodId): array
+    {
+        return Database::select(
+            "SELECT pm.id, pm.month_date, pm.meeting_date, pm.location,
+                    (SELECT COUNT(*) FROM transactions t WHERE t.period_month_id = pm.id AND t.deleted_at IS NULL) AS trx_count
+             FROM period_months pm WHERE pm.period_id = ? ORDER BY pm.month_date",
+            [$periodId]
+        );
+    }
+
     // ------------------------------------------------------------------ perintah
+
+    /**
+     * Simpan jadwal pertemuan (tanggal dan lokasi) bulan-bulan sebuah periode. Hanya baris yang berubah ditulis.
+     * Tanggal harus di bulan siklusnya; lokasi harus ada di master Lokasi Pertemuan (atau sama dengan yang tersimpan sekarang).
+     * Periode yang sudah ditutup tidak diubah. Kunci galat: meeting_{idBulan}_date dan meeting_{idBulan}_location.
+     *
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @param array<int|string,mixed> $input idBulan => ['date' => 'YYYY-MM-DD'|'', 'location' => teks]
+     * @return int jumlah bulan yang berubah
+     */
+    public static function saveMeetings(Request $request, array $actor, int $periodId, array $input): int
+    {
+        if (!Gate::allows($actor, 'option.manage')) {
+            throw RuleViolation::field('_form', 'Akun Anda tidak berhak mengatur jadwal pertemuan.');
+        }
+        return Database::transaction(static function (\PDO $pdo) use ($request, $actor, $periodId, $input): int {
+            $stmt = $pdo->prepare('SELECT id, name, status FROM periods WHERE id = ? FOR UPDATE');
+            $stmt->execute([$periodId]);
+            $period = $stmt->fetch();
+            if ($period === false) {
+                throw RuleViolation::field('_form', 'Periode tidak ditemukan.');
+            }
+            if ($period['status'] !== 'AKTIF') {
+                throw RuleViolation::field('_form', '"' . $period['name'] . '" sudah ditutup, jadwal pertemuannya tidak bisa diubah.');
+            }
+
+            $options = [];
+            foreach ($pdo->query("SELECT name FROM master_options WHERE kind = 'LOKASI' AND is_active = 1")->fetchAll(\PDO::FETCH_COLUMN) as $name) {
+                $options[mb_strtolower((string) $name)] = (string) $name;
+            }
+
+            $errors = $before = $after = [];
+            $update = $pdo->prepare('UPDATE period_months SET meeting_date = ?, location = ? WHERE id = ?');
+            $rows = $pdo->prepare('SELECT id, month_date, meeting_date, location FROM period_months WHERE period_id = ? ORDER BY month_date FOR UPDATE');
+            $rows->execute([$periodId]);
+            foreach ($rows->fetchAll() as $m) {
+                $id = (int) $m['id'];
+                if (!isset($input[$id]) || !is_array($input[$id])) {
+                    continue;   // bulan yang tidak dikirim tidak disentuh
+                }
+                $label = month_label((string) $m['month_date']);
+                $date  = clean_text($input[$id]['date'] ?? '');
+                $loc   = clean_text($input[$id]['location'] ?? '');
+
+                $newDate = null;
+                if ($date !== '') {
+                    $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                    if ($d === false || $d->format('Y-m-d') !== $date) {
+                        $errors["meeting_{$id}_date"] = "Tanggal pertemuan {$label} tidak valid.";
+                    } elseif ($d->format('Y-m') !== substr((string) $m['month_date'], 0, 7)) {
+                        $errors["meeting_{$id}_date"] = "Tanggal pertemuan harus di bulan {$label}.";
+                    } else {
+                        $newDate = $date;
+                    }
+                }
+                $newLoc = null;
+                if ($loc !== '') {
+                    $current = (string) ($m['location'] ?? '');
+                    if (isset($options[mb_strtolower($loc)])) {
+                        $newLoc = $options[mb_strtolower($loc)];
+                    } elseif ($loc === $current) {
+                        $newLoc = $current;   // data lama yang tidak ada (lagi) di master tetap boleh dipertahankan
+                    } else {
+                        $errors["meeting_{$id}_location"] = "Lokasi \"{$loc}\" belum ada di master Lokasi Pertemuan. Pilih dari daftar atau tambahkan dulu.";
+                    }
+                }
+                if (isset($errors["meeting_{$id}_date"]) || isset($errors["meeting_{$id}_location"])) {
+                    continue;
+                }
+                if ($newDate === ($m['meeting_date'] === null ? null : (string) $m['meeting_date']) && $newLoc === ($m['location'] === null ? null : (string) $m['location'])) {
+                    continue;
+                }
+                $update->execute([$newDate, $newLoc, $id]);
+                $before[$label] = ['meeting_date' => $m['meeting_date'], 'location' => $m['location']];
+                $after[$label]  = ['meeting_date' => $newDate, 'location' => $newLoc];
+            }
+            if ($errors !== []) {
+                throw new RuleViolation($errors);
+            }
+            if ($after !== []) {
+                AuditLog::record($request, $actor, 'PERIOD_MEETING_UPDATED', 'period', $periodId, (string) $period['name'], $before, $after, $pdo);
+            }
+            return count($after);
+        });
+    }
 
     /**
      * Buat periode 12 bulan mulai $startMonth ('YYYY-MM-01'). Nama kosong = dibuat otomatis dari rentangnya.

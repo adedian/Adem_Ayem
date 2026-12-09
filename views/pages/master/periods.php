@@ -24,7 +24,7 @@
     <?php else: ?>
     <div class="table-wrap">
         <table class="table table--stack">
-            <thead><tr><th>Periode</th><th>Rentang</th><th class="num">Bulan</th><th class="num">Transaksi</th><th>Status</th></tr></thead>
+            <thead><tr><th>Periode</th><th>Rentang</th><th class="num">Bulan</th><th class="num">Transaksi</th><th>Status</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($periods as $p): ?>
                 <tr>
@@ -33,6 +33,7 @@
                     <td data-label="Bulan" class="num"><?= (int) $p['months'] ?></td>
                     <td data-label="Transaksi" class="num"><?= (int) $p['trx_count'] ?></td>
                     <td data-label="Status"><span class="badge badge--<?= $p['status'] === 'AKTIF' ? 'disetujui' : 'draft' ?>"><?= $p['status'] === 'AKTIF' ? 'Aktif' : 'Ditutup' ?></span></td>
+                    <td class="cell-actions"><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/periode/' . (int) $p['id'])) ?>">Atur pertemuan</a></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

@@ -8,9 +8,9 @@ use App\Core\Gate;
 use App\Core\Request;
 
 /**
- * Pilihan master untuk dropdown yang isinya dikelola pengguna: kategori biaya dan blok / alamat anggota.
+ * Pilihan master untuk dropdown yang isinya dikelola pengguna: kategori biaya, blok / alamat anggota, dan lokasi pertemuan.
  *
- * Nilainya tetap disimpan sebagai TEKS di tabel asal (expenses.category, members.address_block); tabel master_options hanya
+ * Nilainya tetap disimpan sebagai TEKS di tabel asal (expenses.category, members.address_block, period_months.location); tabel master_options hanya
  * daftar pilihannya. Karena itu pilihan yang sudah dipakai tidak boleh diganti nama atau dihapus (riwayat dan laporan akan
  * bergeser); cukup dinonaktifkan sehingga tidak muncul lagi di dropdown, sedangkan data lama tetap utuh.
  *
@@ -32,6 +32,11 @@ final class MasterOptionService
             'label' => 'Blok / Alamat', 'short' => 'blok', 'can' => 'member.manage', 'max' => 40,
             'usage' => 'SELECT COUNT(*) FROM members WHERE address_block = ? AND deleted_at IS NULL',
             'hint'  => 'Dipilih saat mengisi data anggota. Nama blok tampil di daftar dan formulir cetak.',
+        ],
+        'LOKASI' => [
+            'label' => 'Lokasi Pertemuan', 'short' => 'lokasi pertemuan', 'can' => 'option.manage', 'max' => 60,
+            'usage' => 'SELECT COUNT(*) FROM period_months WHERE location = ?',
+            'hint'  => 'Dipilih saat mengatur jadwal pertemuan tiap bulan di Master Data > Periode dan Bulan.',
         ],
     ];
 

@@ -13,14 +13,6 @@ return [
         ['label' => 'Dashboard', 'path' => '/', 'icon' => 'grid', 'can' => ['dashboard.view'], 'phase' => 11, 'available' => true],
     ]],
 
-    ['label' => 'Master Data', 'items' => [
-        ['label' => 'Data Ketua Regu', 'path' => '/master/ketua-regu', 'icon' => 'users', 'can' => ['team_leader.manage'], 'phase' => 5, 'available' => true],
-        ['label' => 'Data Anggota', 'path' => '/master/anggota', 'icon' => 'user', 'can' => ['member.view.all', 'member.view.team'], 'phase' => 5, 'available' => true],
-        ['label' => 'Pilihan Master', 'path' => '/master/pilihan', 'icon' => 'layers', 'can' => ['option.manage'], 'phase' => 22, 'available' => true],
-        ['label' => 'Periode dan Bulan', 'path' => '/master/periode', 'icon' => 'clock', 'can' => ['option.manage'], 'phase' => 22, 'available' => true],
-        ['label' => 'Data Pengguna', 'path' => '/master/pengguna', 'icon' => 'key', 'can' => ['user.manage'], 'phase' => 5, 'available' => true],
-    ]],
-
     ['label' => 'Transaksi', 'items' => [
         ['label' => 'Simpanan', 'path' => '/transaksi/simpanan', 'icon' => 'download', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
         ['label' => 'Pinjaman', 'path' => '/transaksi/pinjaman', 'icon' => 'upload', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 7, 'available' => true],
@@ -49,8 +41,22 @@ return [
 
     ['label' => 'Sistem', 'items' => [
         ['label' => 'Profil', 'path' => '/profil', 'icon' => 'user', 'can' => ['profile.view'], 'phase' => 4, 'available' => true],
+        // Satu pintu ke semua master. 'children' = kartu di halaman Master Data (juga dipakai Navigation untuk menyalakan menu
+        // dan tombol Kembali); 'query' ditambahkan ke tautan kartu saja. Izin kartu dicek sendiri-sendiri.
+        ['label' => 'Master Data', 'path' => '/master', 'icon' => 'layers',
+            'can' => ['team_leader.manage', 'member.view.all', 'member.view.team', 'user.manage', 'option.manage', 'settings.manage'],
+            'phase' => 22, 'available' => true,
+            'children' => [
+                ['label' => 'Data Ketua Regu', 'desc' => 'Regu, ketua, dan anggotanya', 'path' => '/master/ketua-regu', 'icon' => 'users', 'can' => ['team_leader.manage']],
+                ['label' => 'Data Anggota', 'desc' => 'Anggota koperasi, blok, dan tanggal mulai aktif', 'path' => '/master/anggota', 'icon' => 'user', 'can' => ['member.view.all', 'member.view.team']],
+                ['label' => 'Data Pengguna', 'desc' => 'Akun masuk, peran, dan kata sandi', 'path' => '/master/pengguna', 'icon' => 'key', 'can' => ['user.manage']],
+                ['label' => 'Periode dan Bulan', 'desc' => 'Periode 12 bulan, bulan setoran, dan jadwal pertemuan', 'path' => '/master/periode', 'icon' => 'clock', 'can' => ['option.manage']],
+                ['label' => 'Komponen Bunga', 'desc' => 'Persentase pembagian bunga per versi', 'path' => '/sistem/pembagian-bunga', 'icon' => 'chart', 'can' => ['settings.manage']],
+                ['label' => 'Kategori Biaya', 'desc' => 'Pilihan keperluan biaya di menu Biaya', 'path' => '/master/pilihan', 'query' => 'jenis=BIAYA', 'icon' => 'card', 'can' => ['option.manage']],
+                ['label' => 'Blok / Alamat', 'desc' => 'Pilihan blok di data anggota', 'path' => '/master/pilihan', 'query' => 'jenis=BLOK', 'icon' => 'layers', 'can' => ['option.manage']],
+                ['label' => 'Lokasi Pertemuan', 'desc' => 'Tempat pertemuan bulanan koperasi', 'path' => '/master/pilihan', 'query' => 'jenis=LOKASI', 'icon' => 'file', 'can' => ['option.manage']],
+            ]],
         ['label' => 'Pengaturan', 'path' => '/sistem/pengaturan', 'icon' => 'sliders', 'can' => ['settings.manage'], 'phase' => 5, 'available' => true],
-        ['label' => 'Komponen Bunga', 'path' => '/sistem/pembagian-bunga', 'icon' => 'chart', 'can' => ['settings.manage'], 'phase' => 21, 'available' => true],
         ['label' => 'Audit Log', 'path' => '/sistem/audit', 'icon' => 'shield', 'can' => ['audit.view'], 'phase' => 13, 'available' => true],
     ]],
 ];

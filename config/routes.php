@@ -7,6 +7,7 @@ use App\Controllers\BiayaController;
 use App\Controllers\HealthController;
 use App\Controllers\HomeController;
 use App\Controllers\LiveController;
+use App\Controllers\MasterController;
 use App\Controllers\MemberController;
 use App\Controllers\MemberLookupController;
 use App\Controllers\OptionController;
@@ -67,9 +68,14 @@ return static function (Router $r): void {
     $r->post('/master/pilihan/{id:\d+}/status', [OptionController::class, 'setStatus'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}/hapus', [OptionController::class, 'destroy'], ['auth', 'can:option.manage']);
 
+    // Master Data: halaman induk (kartu menuju tiap master). Tiap master tetap dijaga izinnya sendiri.
+    $r->get('/master', [MasterController::class, 'index'], ['auth', 'can:team_leader.manage|member.view.all|member.view.team|user.manage|option.manage|settings.manage']);
+
     // Master data: periode (12 bulan) dan bulan setoran. Tambah cepat dari dropdown bulan di /api/bulan.
     $r->get('/master/periode', [PeriodController::class, 'index'], ['auth', 'can:option.manage']);
     $r->post('/master/periode', [PeriodController::class, 'store'], ['auth', 'can:option.manage']);
+    $r->get('/master/periode/{id:\d+}', [PeriodController::class, 'show'], ['auth', 'can:option.manage']);
+    $r->post('/master/periode/{id:\d+}/pertemuan', [PeriodController::class, 'saveMeetings'], ['auth', 'can:option.manage']);
 
     // Master data: pengguna
     $r->get('/master/pengguna', [UserController::class, 'index'], ['auth', 'can:user.manage']);
@@ -169,7 +175,7 @@ return static function (Router $r): void {
     $r->get('/api/anggota', [MemberLookupController::class, 'search'], ['auth', 'can:transaction.create|member.view.all|member.view.team|member.view.self|team_leader.manage|user.manage']);
 
     // Tambah cepat dari dropdown formulir (JSON). Izin per jenis diperiksa lagi di MasterOptionService; regu memakai izin kelola regu.
-    $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage']);
+    $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage|option.manage']);
     $r->post('/api/bulan', [PeriodController::class, 'quick'], ['auth', 'can:option.manage']);
     $r->post('/api/regu', [TeamController::class, 'quick'], ['auth', 'can:team_leader.manage']);
 

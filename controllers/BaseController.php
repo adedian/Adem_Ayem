@@ -15,13 +15,18 @@ use App\Services\Navigation;
 abstract class BaseController
 {
     /**
-     * Halaman baca-saja yang diperbarui otomatis saat pengguna lain mengubah data. Halaman formulir
-     * (isian bisa hilang), simulasi, profil, dan pengaturan sengaja tidak masuk daftar ini.
+     * Halaman yang diperbarui otomatis saat pengguna lain mengubah data: semua daftar, rincian, laporan, master, dan log.
+     * Isian yang sedang diketik tidak pernah tertimpa (pembaruan ditahan). Yang sengaja TIDAK masuk: formulir catat/ubah
+     * (membawa _version dan token kirim-ganda yang tidak boleh diganti diam-diam di bawah pengguna), Komponen Bunga (token
+     * kirim-ganda berganti tiap render), simulasi, profil, dan ganti kata sandi. Denyut dan penanda menu tetap berjalan di semua halaman.
      */
     private const LIVE_VIEWS = [
-        'home', 'member', 'master/members', 'master/teams', 'master/users',
+        'home', 'member', 'master/index', 'master/members', 'master/teams', 'master/users', 'master/options', 'master/periods',
         'transaksi/savings', 'transaksi/loans', 'transaksi/payments', 'transaksi/dues', 'transaksi/overdue', 'transaksi/history', 'transaksi/show',
         'validasi/queue', 'validasi/history',
+        'biaya/index', 'pencairan/index', 'pencairan/show', 'master/period',
+        'laporan/table', 'laporan/members', 'laporan/member', 'laporan/lembar', 'laporan/bagihasil-member',
+        'sistem/audit', 'sistem/audit-show', 'settings',
     ];
 
     /**

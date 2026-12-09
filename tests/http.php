@@ -1471,7 +1471,7 @@ check('audit/umum: catatan audit tidak bisa dihapus lewat SQL (trigger)', (funct
 $live  = ['Accept: application/json', 'X-Requested-With: XMLHttpRequest', 'X-Live: 1'];
 $tick  = fn (Browser $br): array => $br->request('GET', '/live/tick', [], $live);
 $auditMax = fn (): int => $count('SELECT COALESCE(MAX(id), 0) FROM audit_logs');
-$mainOf = static fn (array $r): string => preg_match('#<main class="content">(.*)</main>#s', $r['body'], $m) === 1 ? $m[1] : '';
+$mainOf = static fn (array $r): string => preg_match('#<main class="content[^"]*">(.*)</main>#s', $r['body'], $m) === 1 ? $m[1] : '';
 $bg = fn (Browser $br, string $path): array => $br->request('GET', $path, [], ['X-Live: 1', 'Accept: text/html']);
 
 // denyut: hanya untuk yang login, hanya angka
@@ -1500,26 +1500,29 @@ check('live/muat: yang terlihat tetap mengikuti cakupan data (Ketua Beta tidak m
 $liveVersion = static fn (array $r): int => preg_match('/data-live-version="(\d+)"/', $r['body'], $m) === 1 ? (int) $m[1] : -1;
 $page = $sh->get('/validasi');
 check('live/halaman: daftar baca-saja membawa wilayah live, versi, dan alamat denyut', $has($page, 'data-live-region') && $liveVersion($page) === $auditMax() && $has($page, 'data-live-tick="/live/tick"'));
+$firstPeriod = $count('SELECT MIN(id) FROM periods');
 $liveOk = true;
 $notLiveOk = true;
-foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2']] as [$br, $path]) {
+foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan']] as [$br, $path]) {
     $r = $br->get($path);
     $liveOk = $liveOk && $r['status'] === 200 && $has($r, 'data-live-region');
 }
-foreach ([[$sa, '/transaksi/simpanan/baru'], [$sa, '/transaksi/pinjaman/baru'], [$sa, '/transaksi/angsuran/baru'], [$sa, '/transaksi/pinjaman/simulasi'], [$sh, '/sistem/pengaturan'], [$sh, '/master/pengguna/baru'], [$sh, '/master/anggota/baru'], [$sh, '/master/ketua-regu/baru'], [$sh, '/profil'], [$sh, '/profil/password']] as [$br, $path]) {
+foreach ([[$sa, '/transaksi/simpanan/baru'], [$sa, '/transaksi/pinjaman/baru'], [$sa, '/transaksi/angsuran/baru'], [$sa, '/transaksi/pinjaman/simulasi'], [$sh, '/master/pengguna/baru'], [$sh, '/master/anggota/baru'], [$sh, '/master/ketua-regu/baru'], [$sh, '/profil'], [$sh, '/profil/password']] as [$br, $path]) {
     $r = $br->get($path);
     $notLiveOk = $notLiveOk && $r['status'] === 200 && !$has($r, 'data-live-region');
 }
-check('live/halaman: semua halaman baca-saja memakai wilayah live', $liveOk);
-check('live/halaman: formulir, simulasi, profil, dan pengaturan TIDAK live (isian tak boleh tertimpa)', $notLiveOk);
+check('live/halaman: semua daftar, rincian, laporan, master, dan log memakai wilayah live (realtime di seluruh sistem)', $liveOk);
+check('live/halaman: formulir catat/ubah, simulasi, dan profil TIDAK live (isian dan _version tak boleh tertimpa)', $notLiveOk);
 check('live/halaman: halaman error dan tamu tanpa wilayah live', !$has($sh->get('/transaksi/99999999'), 'data-live-region') && !$has((new Browser())->get('/login'), 'data-live-region'));
 
 // dua render berturut-turut identik (jika tidak, halaman akan berganti terus-menerus)
 $stable = true;
 $unstable = '';
-foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sa, '/transaksi/simpanan'], [$sa, '/anggota/2'], [$sm, '/']] as [$br, $path]) {
-    $one = $mainOf($br->get($path));
-    $two = $mainOf($bg($br, $path));
+foreach ([[$sh, '/'], [$sh, '/validasi'], [$sh, '/validasi/riwayat'], [$sh, '/master/anggota'], [$sh, '/master/ketua-regu'], [$sh, '/master/pengguna'], [$sh, '/transaksi/simpanan'], [$sh, '/transaksi/pinjaman'], [$sh, '/transaksi/angsuran'], [$sh, '/transaksi/angsuran/tagihan'], [$sh, '/transaksi/riwayat'], [$sh, '/transaksi/' . $newId], [$sh, '/anggota/2'], [$sh, '/master'], [$sh, '/master/pilihan'], [$sh, '/master/pilihan?jenis=LOKASI'], [$sh, '/master/periode'], [$sh, '/master/periode/' . $firstPeriod], [$sh, '/biaya'], [$sh, '/pencairan'], [$sh, '/laporan/simpanan'], [$sh, '/laporan/pinjaman'], [$sh, '/laporan/angsuran'], [$sh, '/laporan/saldo'], [$sh, '/laporan/transaksi'], [$sh, '/laporan/bagihasil'], [$sh, '/laporan/regu'], [$sh, '/laporan/shu'], [$sh, '/laporan/anggota'], [$sh, '/laporan/anggota/2'], [$sh, '/laporan/anggota/2/pinjaman'], [$sh, '/sistem/audit'], [$sh, '/sistem/pengaturan'], [$sa, '/transaksi/simpanan'], [$sa, '/anggota/2'], [$sm, '/']] as [$br, $path]) {
+    // cap "Dicetak dd-mm-yyyy hh:mm" berganti tiap menit (bukan perubahan data), jadi tidak ikut dibandingkan
+    $stamp = static fn (string $html): string => (string) preg_replace('/Dicetak \d{2}-\d{2}-\d{4} \d{2}:\d{2}/', 'Dicetak', $html);
+    $one = $stamp($mainOf($br->get($path)));
+    $two = $stamp($mainOf($bg($br, $path)));
     if ($one === '' || $one !== $two) {
         $stable = false;
         $unstable .= ' ' . $path;
@@ -2329,7 +2332,7 @@ $dupR = $sh->post('/sistem/pembagian-bunga', ['items' => $kpOk, 'effective_from'
 check('komponen/web: kirim ganda dengan token formulir yang sama tidak membuat versi kedua', $dupR['status'] === 302 && $count('SELECT COUNT(*) FROM profit_share_configs') === $before + 1);
 $earlyR = $post($sh, '/sistem/pembagian-bunga', ['items' => $kpOk, 'effective_from' => '2098-12', '_form_id' => $tokenOf($sh->get('/sistem/pembagian-bunga'))]);
 check('komponen/web: bulan berlaku sebelum versi terakhir ditolak (hanya-tambah)', $has($sh->get($loc($earlyR)), 'Bulan berlaku paling awal') && $count('SELECT COUNT(*) FROM profit_share_configs') === $before + 1);
-check('komponen/web: menu Sistem memuat "Komponen Bunga" untuk Superadmin, tidak untuk Ketua Regu', $has($sh->get('/sistem/pengaturan'), 'Komponen Bunga') && !$has($sa->get('/'), 'Komponen Bunga'));
+check('komponen/web: kartu "Komponen Bunga" di Master Data untuk Superadmin, tidak untuk Ketua Regu', $has($sh->get('/master'), 'href="/sistem/pembagian-bunga"') && !$has($sa->get('/master'), 'Komponen Bunga'));
 check('komponen/web: Pengaturan tidak lagi memuat persentase penabung/peminjam/Kas SHU', !$has($sh->get('/sistem/pengaturan'), 'Untuk penabung'));
 // -- Snapshot lewat web
 $snapPage = $sh->get('/laporan/bagihasil');
@@ -2582,6 +2585,51 @@ $sf = $pp->get('/transaksi/simpanan/baru');
 check('periode/formulir: dropdown bulan di formulir simpanan punya tambah cepat untuk Superadmin', $sf['status'] === 200 && $has($sf, 'data-quick-add="/api/bulan"') && $has($sf, 'data-quick-first'));
 check('periode/formulir: Admin ketua regu tidak mendapat tombol tambah bulan', !$has($pq->get('/transaksi/simpanan/baru'), '/api/bulan'));
 check('periode/formulir: pinjaman, angsuran, dan biaya juga punya tambah cepat bulan', $has($pp->get('/transaksi/pinjaman/baru'), '/api/bulan') && $has($pp->get('/transaksi/angsuran/baru'), '/api/bulan') && $has($pp->get('/biaya/baru'), '/api/bulan'));
+
+// ---- Master Data (halaman induk), menu satu pintu, jadwal pertemuan ----
+$hub = $pp->get('/master');
+check('master/hub: Superadmin melihat ringkasan dan semua kartu master', $hub['status'] === 200 && $has($hub, 'Kelola Master Data') && $has($hub, 'class="hub__card"') && $has($hub, 'Data Ketua Regu') && $has($hub, 'Data Pengguna') && $has($hub, 'Periode dan Bulan')
+    && $has($hub, 'Komponen Bunga') && $has($hub, 'Kategori Biaya') && $has($hub, 'Blok / Alamat') && $has($hub, 'Lokasi Pertemuan') && $has($hub, 'class="stat"') && $has($hub, 'data-live-region'));
+check('master/hub: kartu pilihan menaut ke jenisnya', $has($hub, 'href="/master/pilihan?jenis=LOKASI"') && $has($hub, 'href="/sistem/pembagian-bunga"'));
+$hubK = $pq->get('/master');
+check('master/hub: Ketua Regu hanya melihat kartu Data Anggota, tanpa angka ringkasan', $hubK['status'] === 200 && $has($hubK, 'Data Anggota') && !$has($hubK, 'Data Pengguna') && !$has($hubK, 'Periode dan Bulan') && !$has($hubK, 'class="stat"'));
+$pgh = new Browser();
+check('master/hub: tamu dialihkan ke login', $pgh->get('/master')['status'] === 302 && $loc($pgh->last) === '/login');
+$navOf = static fn (array $r): string => preg_match('#<nav class="nav">(.*?)</nav>#s', $r['body'], $m) === 1 ? $m[1] : '';
+$navH = $navOf($pp->get('/profil'));
+check('menu: satu menu Master Data di grup Sistem, tepat di bawah Profil dan di atas Pengaturan', substr_count($navH, '>Master Data<') === 1 && strpos($navH, '>Profil<') < strpos($navH, '>Master Data<') && strpos($navH, '>Master Data<') < strpos($navH, '>Pengaturan<')
+    && !$has(['body' => $navH], 'Pilihan Master') && !$has(['body' => $navH], 'Data Pengguna') && !$has(['body' => $navH], 'Komponen Bunga') && $has(['body' => $navH], 'href="/master"'));
+check('menu: Master Data menyala di semua halaman anak (anggota, periode, pilihan, komponen bunga)', array_reduce(['/master/anggota', '/master/periode', '/master/pilihan', '/sistem/pembagian-bunga', '/master'], static fn (bool $ok, string $path): bool => $ok && preg_match('#<a class="nav__item is-active" href="/master"#', $navOf($pp->get($path))) === 1, true));
+check('menu: Pengaturan tidak ikut menyala saat membuka master', preg_match('#is-active" href="/sistem/pengaturan"#', $navOf($pp->get('/master/periode'))) === 0);
+check('menu: Ketua Regu melihat Master Data (hanya anggota), bukan Pengaturan', $has(['body' => $navOf($pq->get('/profil'))], 'href="/master"') && !$has(['body' => $navOf($pq->last)], 'Pengaturan'));
+$back = static fn (array $r): string => preg_match('#<a class="topbar__back" href="([^"]*)"#', $r['body'], $m) === 1 ? html_entity_decode($m[1]) : '';
+check('menu: tombol Kembali di daftar master menuju Master Data, bukan riwayat peramban', $back($pp->get('/master/anggota')) === '/master' && $back($pp->get('/master/periode')) === '/master' && $back($pp->get('/sistem/pembagian-bunga')) === '/master' && $back($pp->get('/master/pilihan')) === '/master'
+    && !$has($pp->get('/master/anggota'), 'data-back'));
+check('menu: Kembali dari formulir anggota ke daftar anggota', $back($pp->get('/master/anggota/baru')) === '/master/anggota');
+
+$pid = $count('SELECT MIN(id) FROM periods');
+$pd = $pp->get('/master/periode/' . $pid);
+check('periode/jadwal: halaman jadwal pertemuan memuat 12 bulan dan dropdown lokasi dengan tambah cepat', $pd['status'] === 200 && substr_count($pd['body'], 'name="meeting[') >= 24 && $has($pd, 'data-quick-add="/api/pilihan"') && $has($pd, 'data-quick-kind="LOKASI"') && $has($pd, 'Simpan jadwal'));
+check('periode/jadwal: ketua regu = 403, id tidak ada = 404, tamu dialihkan', $pq->get('/master/periode/' . $pid)['status'] === 403 && $pp->get('/master/periode/99999999')['status'] === 404 && (new Browser())->get('/master/periode/' . $pid)['status'] === 302);
+$mrow = (array) Database::pdo()->query("SELECT pm.id, pm.month_date FROM period_months pm WHERE pm.period_id = {$pid} ORDER BY pm.month_date LIMIT 1")->fetch();
+$mid1 = (int) $mrow['id'];
+$mday = substr((string) $mrow['month_date'], 0, 7) . '-12';
+$pp->get('/master/periode/' . $pid);
+$pp->post('/api/pilihan', ['kind' => 'LOKASI', 'name' => 'Rumah Uji Jadwal']);
+$pp->get('/master/periode/' . $pid);
+check('periode/jadwal: POST tanpa token CSRF = 419', $pp->post('/master/periode/' . $pid . '/pertemuan', ['meeting' => [$mid1 => ['date' => $mday, 'location' => 'Rumah Uji Jadwal']]], false)['status'] === 419);
+$pp->get('/master/periode/' . $pid);
+$sv = $pp->post('/master/periode/' . $pid . '/pertemuan', ['meeting' => [$mid1 => ['date' => $mday, 'location' => 'Rumah Uji Jadwal']]]);
+check('periode/jadwal: simpan jadwal = alihan, tersimpan, tercatat di audit', $sv['status'] === 302 && $loc($sv) === '/master/periode/' . $pid && $count('SELECT COUNT(*) FROM period_months WHERE id = ? AND meeting_date = ? AND location = ?', [$mid1, $mday, 'Rumah Uji Jadwal']) === 1
+    && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'PERIOD_MEETING_UPDATED'") >= 1 && $has($pp->get('/master/periode/' . $pid), 'Jadwal pertemuan disimpan'));
+$pp->get('/master/periode/' . $pid);
+$pp->post('/master/periode/' . $pid . '/pertemuan', ['meeting' => [$mid1 => ['date' => '1999-01-01', 'location' => 'Tempat Liar']]]);
+$bad = $pp->get('/master/periode/' . $pid);
+check('periode/jadwal: tanggal di luar bulan dan lokasi liar ditolak dengan pesan per baris, isian dipulihkan, data tak berubah', $has($bad, 'harus di bulan') && $has($bad, 'belum ada di master Lokasi Pertemuan') && $has($bad, 'value="1999-01-01"') && $count('SELECT COUNT(*) FROM period_months WHERE id = ? AND meeting_date = ?', [$mid1, $mday]) === 1);
+$pq->get('/master/anggota');
+check('periode/jadwal: ketua regu POST = 403 dan tidak menulis apa pun', $pq->post('/master/periode/' . $pid . '/pertemuan', ['meeting' => [$mid1 => ['date' => '', 'location' => '']]])['status'] === 403 && $count('SELECT COUNT(*) FROM period_months WHERE id = ? AND meeting_date = ?', [$mid1, $mday]) === 1);
+check('periode/jadwal: daftar periode menaut ke jadwal, dan halaman pilihan punya jenis Lokasi Pertemuan', $has($pp->get('/master/periode'), 'href="/master/periode/' . $pid . '"') && $has($pp->get('/master/pilihan?jenis=LOKASI'), 'Rumah Uji Jadwal') && $has($pp->last, 'Lokasi Pertemuan'));
+check('periode/jadwal: lokasi yang dipakai jadwal terkunci di halaman pilihan', $has($pp->get('/master/pilihan?jenis=LOKASI'), '1 data'));
 
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();

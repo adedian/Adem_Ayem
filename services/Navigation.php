@@ -18,10 +18,18 @@ final class Navigation
         // Satu item aktif saja: yang jalurnya PALING SPESIFIK cocok dengan halaman ini. Tanpa ini /validasi ikut
         // menyala saat membuka /validasi/riwayat karena jalurnya awalan dari jalur itu.
         $activePath = '';
+        $bestLen    = -1;
         foreach ((array) Config::get('menu', []) as $group) {
             foreach ($group['items'] as $item) {
-                if (self::anyAllowed($user, $item['can']) && self::isActive($item['path'], $currentPath) && strlen($item['path']) > strlen($activePath)) {
-                    $activePath = $item['path'];
+                if (!self::anyAllowed($user, $item['can'])) {
+                    continue;
+                }
+                // 'children' = halaman di bawah item ini (mis. Data Anggota di bawah Master Data); membukanya menyalakan item induk.
+                foreach (array_merge([$item['path']], array_column((array) ($item['children'] ?? []), 'path')) as $candidate) {
+                    if (self::isActive($candidate, $currentPath) && strlen($candidate) > $bestLen) {
+                        $activePath = $item['path'];
+                        $bestLen    = strlen($candidate);
+                    }
                 }
             }
         }
@@ -66,13 +74,24 @@ final class Navigation
             return null;
         }
 
-        $menu = [];   // jalur item menu yang boleh dibuka pengguna ini
+        $menu = [];       // jalur item menu yang boleh dibuka pengguna ini
+        $parentOf = [];   // jalur halaman anak (kartu di Master Data) => jalur induknya
         foreach ((array) Config::get('menu', []) as $group) {
             foreach ($group['items'] as $item) {
-                if ($item['path'] !== '/' && self::anyAllowed($user, $item['can'])) {
-                    $menu[$item['path']] = true;
+                if ($item['path'] === '/' || !self::anyAllowed($user, $item['can'])) {
+                    continue;
+                }
+                $menu[$item['path']] = true;
+                foreach ((array) ($item['children'] ?? []) as $child) {
+                    if (self::anyAllowed($user, $child['can'])) {
+                        $menu[$child['path']]     = true;
+                        $parentOf[$child['path']] = $item['path'];
+                    }
                 }
             }
+        }
+        if (isset($parentOf[$current])) {   // daftar di bawah hub: Kembali ke hub-nya, bukan ke riwayat peramban
+            return ['path' => $parentOf[$current], 'parent' => true];
         }
         if (isset($menu[$current])) {
             return ['path' => '/', 'parent' => false];

@@ -35,8 +35,8 @@ milik koperasi dan tidak ikut repositori.
 Tidak ada peran Pemeriksa: Superadmin menyetujui semua transaksi, termasuk yang ia catat sendiri sebagai Admin. Matriks izin: `config/permissions.php`.
 
 ## Master data dan tambah cepat
-Menu **Master Data** memuat Data Ketua Regu, Data Anggota, Data Pengguna, dan **Pilihan Master** (Superadmin): daftar
-*Kategori Biaya* dan *Blok / Alamat*. Nilainya tetap disimpan sebagai teks di data asalnya, jadi laporan dan data lama tidak berubah;
+Menu **Master Data** (grup Sistem, di bawah Profil) satu pintu ke Data Ketua Regu, Data Anggota, Data Pengguna, Periode dan Bulan, Komponen Bunga, dan **Pilihan Master** (Superadmin): daftar
+*Kategori Biaya*, *Blok / Alamat*, dan *Lokasi Pertemuan*. Nilainya tetap disimpan sebagai teks di data asalnya, jadi laporan dan data lama tidak berubah;
 pilihan yang sudah dipakai tidak bisa diganti nama atau dihapus (cukup dinonaktifkan).
 
 Di formulir, dropdown Keperluan biaya, Blok / alamat, dan Regu punya **tambah cepat**: ketik nama yang belum ada di kotak
@@ -84,3 +84,5 @@ ke database sungguhan. Butuh `.env.testing`.
 ## Cadangan
 `php database/tools/backup.php` (tambahkan `--prove` untuk membuktikan cadangan bisa dipulihkan),
 `php database/tools/restore.php --file=...` (ke database baru). Jadwalkan dan simpan salinan di luar komputer.
+
+Jadwal pertemuan tiap bulan (tanggal dan lokasi) diatur di Master Data > Periode dan Bulan > Atur pertemuan. Detail dan daftar halaman realtime: `docs/24-master-data-realtime.md`.

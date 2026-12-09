@@ -141,11 +141,34 @@ $labels = static function (?array $user): array {
     }
     return $out;
 };
-check('nav: head melihat Data Ketua Regu', in_array('Data Ketua Regu', $labels($head), true));
-check('nav: ketua regu TIDAK melihat Data Ketua Regu', !in_array('Data Ketua Regu', $labels($ketua), true));
+$cards = static fn (?array $u): array => array_column(\App\Services\MasterHub::cards($u), 'label');
+check('nav: head melihat satu menu Master Data dengan kartu Data Ketua Regu', in_array('Master Data', $labels($head), true) && in_array('Data Ketua Regu', $cards($head), true));
+check('nav: Master Data satu item di grup Sistem, di antara Profil dan Pengaturan', (static function () use ($head): bool {
+    foreach (Navigation::forUser($head, '/') as $g) {
+        if ($g['label'] === 'Sistem') {
+            return array_column($g['items'], 'label') === ['Profil', 'Master Data', 'Pengaturan', 'Audit Log'];
+        }
+    }
+    return false;
+})() && substr_count(implode('|', $labels($head)), 'Master Data') === 1);
+check('nav: ketua regu melihat Master Data tetapi tanpa kartu Data Ketua Regu', in_array('Master Data', $labels($ketua), true) && !in_array('Data Ketua Regu', $cards($ketua), true) && $cards($ketua) === ['Data Anggota']);
+check('nav: halaman anak menyalakan Master Data dan Kembali menuju hub', (static function () use ($head): bool {
+    $active = static function (string $path) use ($head): ?string {
+        foreach (Navigation::forUser($head, $path) as $g) {
+            foreach ($g['items'] as $i) {
+                if ($i['active']) {
+                    return $i['label'];
+                }
+            }
+        }
+        return null;
+    };
+    return $active('/master/anggota') === 'Master Data' && $active('/sistem/pembagian-bunga') === 'Master Data' && $active('/sistem/pengaturan') === 'Pengaturan' && $active('/master') === 'Master Data'
+        && Navigation::backTarget($head, '/master/anggota') === ['path' => '/master', 'parent' => true] && Navigation::backTarget($head, '/master') === ['path' => '/', 'parent' => false];
+})());
 check('nav: ketua regu TIDAK melihat Menunggu Validasi', !in_array('Menunggu Validasi', $labels($ketua), true));
 check('nav: ketua regu TIDAK melihat Audit Log', !in_array('Audit Log', $labels($ketua), true));
-check('nav: anggota TIDAK melihat Data Anggota', !in_array('Data Anggota', $labels($anggota), true));
+check('nav: anggota TIDAK melihat Master Data', !in_array('Master Data', $labels($anggota), true) && $cards($anggota) === []);
 check('nav: anggota melihat Riwayat Transaksi', in_array('Riwayat Transaksi', $labels($anggota), true));
 check('nav: head melihat Audit Log dan Pengaturan', in_array('Audit Log', $labels($head), true) && in_array('Pengaturan', $labels($head), true));
 check('nav: peran PEMERIKSA yang sudah dihapus tidak melihat menu apa pun selain tidak ada', $labels($bekas) === []);

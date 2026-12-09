@@ -829,3 +829,19 @@ textarea.input { resize: vertical; min-height: 84px; }
 
 /* Atribut hidden selalu menang atas display bawaan komponen (mis. .field { display: grid }) */
 [hidden] { display: none !important; }
+
+/* ---------- Master Data (kartu menuju tiap master) ---------- */
+.hub__heading { font-size: 14px; font-weight: 700; color: var(--ink-2); margin: 4px 0 0; }
+.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.hub__card {
+    display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px;
+    border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: inherit; text-decoration: none;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.hub__card:hover { border-color: var(--brand-200); box-shadow: 0 12px 22px -16px rgba(109, 40, 217, .5); transform: translateY(-1px); }
+.hub__card:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 2px; }
+.hub__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--brand-50); color: var(--brand-700); }
+.hub__text { display: grid; gap: 2px; min-width: 0; }
+.hub__text strong { font-size: 15px; }
+.hub__text small { color: var(--ink-3); font-size: 13px; line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .hub__card { transition: none; } .hub__card:hover { transform: none; } }

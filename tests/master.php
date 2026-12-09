@@ -20,6 +20,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Auth;
 use App\Services\MasterOptionService;
+use App\Services\MasterHub;
 use App\Services\MemberService;
 use App\Services\PeriodService;
 use App\Services\Migrator;
@@ -440,6 +441,50 @@ check('periode/tambah cepat: Admin tanpa izin ditolak dan tidak menulis', str_co
 $pdo->exec("UPDATE periods SET status = 'TUTUP' WHERE id = " . (int) $p1['id']);
 check('periode/tambah cepat: bulan di periode yang sudah ditutup ditolak', str_contains(violation(fn () => PeriodService::quickMonth(req(), $head, 'Mei 2024'))['name'] ?? '', 'ditutup'));
 check('periode/dropdown: tombol tambah cepat hanya untuk yang berhak', PeriodService::quickField($head) !== null && PeriodService::quickField($admin2) === null && PeriodService::quickField(null) === null);
+
+// ---------------- lokasi pertemuan dan jadwal per bulan ----------------
+check('lokasi: jenis LOKASI terdaftar di master pilihan', MasterOptionService::kind('LOKASI') !== null && MasterOptionService::kind('LOKASI')['can'] === 'option.manage');
+$l1 = MasterOptionService::add(req(), $head, 'LOKASI', 'Rumah Bu RT');
+$l2 = MasterOptionService::add(req(), $head, 'LOKASI', 'Balai Warga');
+check('lokasi: ditambah, kembar (beda huruf) tidak dibuat ganda', $l1['created'] === true && MasterOptionService::add(req(), $head, 'LOKASI', 'rumah bu rt')['created'] === false && (int) one("SELECT COUNT(*) FROM master_options WHERE kind='LOKASI'") === 2);
+$perId = (int) one('SELECT period_id FROM period_months WHERE id = ?', [$q2['id']]);
+$mon   = array_map('intval', $pdo->query("SELECT id FROM period_months WHERE period_id = {$perId} ORDER BY month_date")->fetchAll(PDO::FETCH_COLUMN));
+$meet  = static fn (int $id): array => $pdo->query("SELECT meeting_date, location FROM period_months WHERE id = {$id}")->fetch();
+check('jadwal: periode punya 12 bulan berurutan dan dapat dibaca', count($mon) === 12 && count(PeriodService::months($perId)) === 12 && PeriodService::find($perId)['status'] === 'AKTIF');
+
+$before = audits('PERIOD_MEETING_UPDATED');
+$n = PeriodService::saveMeetings(req(), $head, $perId, [$mon[0] => ['date' => '2023-01-15', 'location' => 'rumah bu rt'], $mon[1] => ['date' => '', 'location' => '']]);
+check('jadwal: tanggal dan lokasi tersimpan (lokasi memakai penulisan master), hanya yang berubah dihitung, tercatat di audit',
+    $n === 1 && $meet($mon[0]) === ['meeting_date' => '2023-01-15', 'location' => 'Rumah Bu RT'] && audits('PERIOD_MEETING_UPDATED') === $before + 1
+    && ($a = lastAudit('PERIOD_MEETING_UPDATED'))['after']['Januari 2023']['location'] === 'Rumah Bu RT' && $a['before']['Januari 2023']['location'] === null);
+check('jadwal: kirim ulang tanpa perubahan = 0 dan tidak mencatat audit', PeriodService::saveMeetings(req(), $head, $perId, [$mon[0] => ['date' => '2023-01-15', 'location' => 'Rumah Bu RT']]) === 0 && audits('PERIOD_MEETING_UPDATED') === $before + 1);
+check('jadwal: tanggal di luar bulan siklus ditolak', str_contains(violation(fn () => PeriodService::saveMeetings(req(), $head, $perId, [$mon[2] => ['date' => '2023-04-10', 'location' => '']]))["meeting_{$mon[2]}_date"] ?? '', 'harus di bulan'));
+check('jadwal: tanggal tidak nyata ditolak', isset(violation(fn () => PeriodService::saveMeetings(req(), $head, $perId, [$mon[2] => ['date' => '2023-03-32', 'location' => '']]))["meeting_{$mon[2]}_date"]));
+check('jadwal: lokasi yang tidak ada di master ditolak', str_contains(violation(fn () => PeriodService::saveMeetings(req(), $head, $perId, [$mon[2] => ['date' => '', 'location' => 'Tempat Liar']]))["meeting_{$mon[2]}_location"] ?? '', 'belum ada di master'));
+check('jadwal: satu baris salah membatalkan seluruh simpanan (semua-atau-tidak-sama-sekali)',
+    violation(fn () => PeriodService::saveMeetings(req(), $head, $perId, [$mon[3] => ['date' => '2023-04-05', 'location' => 'Balai Warga'], $mon[4] => ['date' => '2020-01-01', 'location' => '']])) !== null
+    && $meet($mon[3]) === ['meeting_date' => null, 'location' => null] && audits('PERIOD_MEETING_UPDATED') === $before + 1);
+check('jadwal: dikosongkan kembali menjadi NULL', PeriodService::saveMeetings(req(), $head, $perId, [$mon[0] => ['date' => '', 'location' => '']]) === 1 && $meet($mon[0]) === ['meeting_date' => null, 'location' => null]);
+PeriodService::saveMeetings(req(), $head, $perId, [$mon[0] => ['date' => '2023-01-08', 'location' => 'Balai Warga']]);
+check('lokasi: yang sudah dipakai jadwal terkunci (tidak bisa ganti nama atau hapus)', isset(violation(fn () => MasterOptionService::rename(req(), $head, $l2['id'], 'Balai Baru'))['name']) && isset(violation(fn () => MasterOptionService::delete(req(), $head, $l2['id']))['_form']));
+MasterOptionService::setActive(req(), $head, $l2['id'], false);
+check('jadwal: lokasi nonaktif tidak bisa dipilih untuk bulan lain, tapi data lama yang sama tetap lolos',
+    isset(violation(fn () => PeriodService::saveMeetings(req(), $head, $perId, [$mon[5] => ['date' => '', 'location' => 'Balai Warga']]))["meeting_{$mon[5]}_location"])
+    && PeriodService::saveMeetings(req(), $head, $perId, [$mon[0] => ['date' => '2023-01-08', 'location' => 'Balai Warga']]) === 0);
+check('jadwal: periode yang sudah ditutup tidak bisa diubah', str_contains(violation(fn () => PeriodService::saveMeetings(req(), $head, (int) $p1['id'], [$p1['first_month_id'] => ['date' => '2024-01-05', 'location' => '']]))['_form'] ?? '', 'ditutup'));
+check('jadwal: Admin tanpa izin ditolak dan periode tak ditemukan ditolak', str_contains(violation(fn () => PeriodService::saveMeetings(req(), $admin2, $perId, [$mon[5] => ['date' => '2023-06-01', 'location' => '']]))['_form'] ?? '', 'tidak berhak')
+    && $meet($mon[5]) === ['meeting_date' => null, 'location' => null] && isset(violation(fn () => PeriodService::saveMeetings(req(), $head, 987654, []))['_form']));
+
+// ---------------- Master Data (halaman induk) ----------------
+$cardsHead = array_column(MasterHub::cards($head), 'label');
+$cardsKetua = array_column(MasterHub::cards($admin2), 'label');
+check('hub: Superadmin melihat semua kartu master', $cardsHead === ['Data Ketua Regu', 'Data Anggota', 'Data Pengguna', 'Periode dan Bulan', 'Komponen Bunga', 'Kategori Biaya', 'Blok / Alamat', 'Lokasi Pertemuan']);
+check('hub: Ketua Regu hanya melihat Data Anggota (kartu mengikuti izin)', $cardsKetua === ['Data Anggota'] && MasterHub::cards(null) === []);
+check('hub: tautan kartu pilihan membawa jenisnya', in_array('/master/pilihan?jenis=LOKASI', array_column(MasterHub::cards($head), 'url'), true));
+$statsHead = array_column(MasterHub::stats($head), 'value', 'label');
+check('hub: angka ringkasan cocok dengan data', $statsHead['Periode'] === (int) one('SELECT COUNT(*) FROM periods') && $statsHead['Regu'] === (int) one('SELECT COUNT(*) FROM team_leaders WHERE is_active = 1') && $statsHead['Pengguna'] === (int) one('SELECT COUNT(*) FROM users WHERE is_active = 1 AND deleted_at IS NULL') && $statsHead['Anggota'] === (int) one("SELECT COUNT(*) FROM members WHERE status='AKTIF' AND deleted_at IS NULL")
+    && $statsHead['Pilihan Master'] === (int) one('SELECT COUNT(*) FROM master_options WHERE is_active = 1'));
+check('hub: Ketua Regu tidak mendapat angka (tidak membocorkan jumlah di luar cakupan)', MasterHub::stats($admin2) === []);
 
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";
 exit($failed === [] ? 0 : 1);
