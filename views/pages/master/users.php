@@ -1,3 +1,8 @@
+<?php
+/** Data Pengguna per kelompok. Parameter: $groups (kode => label, hint, role, users), $selected ('' = semua), $total, $labels, $me, $secret. */
+$shown = $selected === '' ? $groups : [$selected => $groups[$selected]];
+$addUrl = '/master/pengguna/baru' . ($selected !== '' ? '?kelompok=' . rawurlencode($selected) : '');
+?>
 <?php if (!empty($secret)): ?>
 <section class="card card--secret" aria-live="polite">
     <h2 class="card__title">Kata sandi awal untuk <strong><?= e($secret['username']) ?></strong> (<?= e($secret['action']) ?>)</h2>
@@ -8,15 +13,36 @@
 
 <section class="card">
     <div class="card__head">
-        <h2 class="card__title">Pengguna <span class="muted">· <?= count($users) ?></span></h2>
-        <a class="btn btn--primary" href="<?= e(url('/master/pengguna/baru')) ?>">Tambah pengguna</a>
+        <h2 class="card__title">Pengguna <span class="muted">· <?= (int) $total ?></span></h2>
+        <a class="btn btn--primary" href="<?= e(url($addUrl)) ?>">Tambah pengguna</a>
     </div>
 
+    <div class="chips" role="tablist" aria-label="Kelompok pengguna">
+        <a class="chip<?= $selected === '' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $selected === '' ? 'true' : 'false' ?>" href="<?= e(url('/master/pengguna')) ?>">Semua · <?= (int) $total ?></a>
+        <?php foreach ($groups as $code => $g): ?>
+            <a class="chip<?= $code === $selected ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $code === $selected ? 'true' : 'false' ?>" href="<?= e(url('/master/pengguna?kelompok=' . rawurlencode($code))) ?>"><?= e($g['label']) ?> · <?= count($g['users']) ?></a>
+        <?php endforeach; ?>
+    </div>
+</section>
+
+<?php foreach ($shown as $code => $g): ?>
+<section class="card" id="kelompok-<?= e($code) ?>">
+    <div class="card__head">
+        <div>
+            <h3 class="card__title"><?= e($g['label']) ?> <span class="muted">· <?= count($g['users']) ?></span></h3>
+            <p class="muted"><?= e($g['hint']) ?></p>
+        </div>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/master/pengguna/baru?kelompok=' . rawurlencode($code))) ?>">Tambah <?= e(mb_strtolower($g['label'])) ?></a>
+    </div>
+
+    <?php if ($g['users'] === []): ?>
+        <p class="muted">Belum ada akun di kelompok ini.</p>
+    <?php else: ?>
     <div class="table-wrap">
         <table class="table table--stack">
             <thead><tr><th>Pengguna</th><th>Peran</th><th>Anggota</th><th>Terakhir masuk</th><th>Status</th><th></th></tr></thead>
             <tbody>
-            <?php foreach ($users as $u): ?>
+            <?php foreach ($g['users'] as $u): ?>
                 <?php $roles = array_filter(explode(',', (string) $u['role_codes'])); $self = (int) $u['id'] === (int) $me; ?>
                 <tr>
                     <td data-label="Pengguna"><strong><?= e($u['name']) ?></strong><br><span class="muted"><?= e($u['username']) ?></span><?= $self ? ' <span class="tag">Anda</span>' : '' ?></td>
@@ -53,4 +79,6 @@
             </tbody>
         </table>
     </div>
+    <?php endif; ?>
 </section>
+<?php endforeach; ?>

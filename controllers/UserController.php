@@ -16,18 +16,52 @@ final class UserController extends BaseController
     /** @param array<string,string> $params */
     public function index(Request $request, array $params = []): Response
     {
+        $users  = User::all();
+        $groups = self::GROUPS;
+        foreach ($groups as $code => $g) {
+            $groups[$code]['users'] = [];
+        }
+        foreach ($users as $u) {
+            $groups[self::groupOf((string) $u['role_codes'])]['users'][] = $u;
+        }
+
+        $selected = $request->str('kelompok');
+        if (!isset($groups[$selected])) {
+            $selected = '';   // '' = semua kelompok
+        }
+
         return $this->view($request, 'master/users', [
-            'title'  => 'Data Pengguna',
-            'users'  => User::all(),
-            'labels' => (array) Config::get('permissions.labels', []),
-            'me'     => Auth::user()['id'],
+            'title'    => 'Data Pengguna',
+            'total'    => count($users),
+            'groups'   => $groups,
+            'selected' => $selected,
+            'labels'   => (array) Config::get('permissions.labels', []),
+            'me'       => Auth::user()['id'],
         ]);
+    }
+
+    /** Kelompok pengguna di halaman Data Pengguna, berurutan sesuai tampilan. 'role' = peran yang diisi saat Tambah dari kelompok itu. */
+    private const GROUPS = [
+        'ketua-regu' => ['label' => 'Ketua Regu', 'hint' => 'Akun admin regu; tertaut ke anggota yang memimpin regu aktif.', 'role' => 'KETUA_REGU'],
+        'anggota'    => ['label' => 'Anggota', 'hint' => 'Akun anggota koperasi; hanya melihat data miliknya.', 'role' => 'ANGGOTA'],
+        'superadmin' => ['label' => 'Superadmin', 'hint' => 'Pengelola sistem dengan akses penuh.', 'role' => 'HEAD'],
+    ];
+
+    /** Satu pengguna masuk satu kelompok: Superadmin lebih dulu, lalu Ketua Regu, selebihnya Anggota. */
+    private static function groupOf(string $roleCodes): string
+    {
+        $roles = explode(',', $roleCodes);
+        if (in_array('HEAD', $roles, true)) {
+            return 'superadmin';
+        }
+        return in_array('KETUA_REGU', $roles, true) ? 'ketua-regu' : 'anggota';
     }
 
     /** @param array<string,string> $params */
     public function create(Request $request, array $params = []): Response
     {
-        return $this->form($request, null, ['username' => '', 'name' => '', 'roles' => [], 'member_no' => '']);
+        $preset = self::GROUPS[$request->str('kelompok')]['role'] ?? null;   // "Tambah" dari satu kelompok mengisi perannya
+        return $this->form($request, null, ['username' => '', 'name' => '', 'roles' => $preset === null ? [] : [$preset], 'member_no' => '']);
     }
 
     /** @param array<string,string> $params */

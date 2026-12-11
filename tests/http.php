@@ -539,6 +539,21 @@ check('master/pengguna: baris akun orang lain punya tombol reset dan nonaktif', 
     return false;
 })());
 check('master/pengguna: daftar tidak membocorkan hash', !$has($ul, '$2y$'));
+// Kelompok: Ketua Regu, Anggota, Superadmin; satu akun hanya di satu kelompok.
+$section = static function (array $page, string $code): string {
+    $parts = explode('id="kelompok-' . $code . '"', $page['body']);
+    return count($parts) < 2 ? '' : explode('</section>', $parts[1])[0];
+};
+check('master/pengguna: tiga kelompok tampil dengan hitungan di chip', $has($ul, 'Ketua Regu · ') && $has($ul, 'Anggota · ') && $has($ul, 'Superadmin · ') && $has($ul, 'Semua · '));
+check('master/pengguna: akun kepala di Superadmin, ketua alfa di Ketua Regu, bukan sebaliknya', str_contains($section($ul, 'superadmin'), '>kepala<') && str_contains($section($ul, 'ketua-regu'), '>alfa<')
+    && !str_contains($section($ul, 'ketua-regu'), '>kepala<') && !str_contains($section($ul, 'anggota'), '>alfa<'));
+$ulKetua = $hd->get('/master/pengguna?kelompok=ketua-regu');
+check('master/pengguna: saringan kelompok hanya menampilkan satu kelompok', $ulKetua['status'] === 200 && $section($ulKetua, 'ketua-regu') !== '' && $section($ulKetua, 'anggota') === '' && $section($ulKetua, 'superadmin') === '');
+check('master/pengguna: kelompok tak dikenal jatuh ke semua kelompok', $section($hd->get('/master/pengguna?kelompok=ngawur'), 'anggota') !== '');
+check('master/pengguna: Tambah dari kelompok Ketua Regu mengisi peran Admin', (function () use ($hd): bool {
+    $f = $hd->get('/master/pengguna/baru?kelompok=ketua-regu')['body'];
+    return (bool) preg_match('/value="KETUA_REGU"[^>]*checked/', $f) || (bool) preg_match('/checked[^>]*value="KETUA_REGU"/', $f);
+})());
 $hd->get('/master/pengguna/baru');
 $bothRoles = $hd->post('/master/pengguna', ['username' => 'dobel', 'name' => 'Dobel', 'roles' => ['HEAD', 'PEMERIKSA'], 'member_no' => '']);
 check('master/pengguna: peran Pemeriksa yang sudah dihapus ditolak (peran tidak dikenal)', $bothRoles['status'] === 302 && $has($hd->get('/master/pengguna/baru'), 'Peran tidak dikenal') && $count("SELECT COUNT(*) FROM users WHERE username = 'dobel'") === 0);
