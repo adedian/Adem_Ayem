@@ -245,7 +245,7 @@ $user = Auth::user();
 check('sandi: kata sandi saat ini salah ditolak', isset(Auth::changePassword(req(), $user, 'bukan-sandi-saya1', 'KataBaru-2026x')['current_password']));
 check('sandi: sama dengan yang lama ditolak', isset(Auth::changePassword(req(), $user, $head['password'], $head['password'])['password']));
 check('sandi: lemah ditolak', isset(Auth::changePassword(req(), $user, $head['password'], '12345678')['password']));
-check('sandi: mengandung username ditolak', isset(Auth::changePassword(req(), $user, $head['password'], 'purwati-2026')['password']));
+check('sandi: mengandung username kini diperbolehkan (bebas)', PasswordPolicy::check('purwati-2026', 'purwati') === []);
 check('sandi: belum ada yang berubah setelah penolakan', password_verify($head['password'], (string) one("SELECT password_hash FROM users WHERE username='purwati'")));
 check('sandi: kegagalan tercatat di audit (1 baru + yang dibuat tes pembatasan di atas)', audits('PASSWORD_CHANGE_FAILED') === 1 + $throttleFails);
 

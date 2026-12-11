@@ -274,11 +274,10 @@ check('validator: aturan tak dikenal melempar', (function (): bool {
     }
     return false;
 })());
-check('sandi: pendek ditolak', PasswordPolicy::check('abc123') !== []);
-check('sandi: tanpa angka ditolak', PasswordPolicy::check('hanyahuruf') !== []);
-check('sandi: tanpa huruf ditolak', PasswordPolicy::check('1234567890') !== []);
+check('sandi: pendek diterima (tanpa batas minimal panjang)', PasswordPolicy::check('abc123') === [] && PasswordPolicy::check('a1') === []);
+check('sandi: hanya huruf atau hanya angka diterima (bebas)', PasswordPolicy::check('hanyahuruf') === [] && PasswordPolicy::check('90817') === []);
 check('sandi: umum ditolak', PasswordPolicy::check('password123') !== []);
-check('sandi: mengandung username ditolak', PasswordPolicy::check('purwati2026x', 'purwati') !== []);
+check('sandi: mengandung username diterima (bebas)', PasswordPolicy::check('purwati2026x', 'purwati') === []);
 check('sandi: > 72 byte ditolak (batas bcrypt)', PasswordPolicy::check(str_repeat('a1', 37)) !== []);
 check('sandi: valid diterima', PasswordPolicy::check('kopi-susu-47') === []);
 check('sandi: hash bcrypt cost 12 dan verifikasi', (function (): bool {

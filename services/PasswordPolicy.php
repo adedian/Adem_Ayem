@@ -9,7 +9,7 @@ namespace App\Services;
  */
 final class PasswordPolicy
 {
-    public const MIN_LENGTH = 8;
+    public const MIN_LENGTH = 1;   // bebas: tidak ada batas minimal panjang (yang penting tidak kosong)
     public const MAX_BYTES  = 72;
 
     private const COMMON = [
@@ -28,13 +28,7 @@ final class PasswordPolicy
         if (strlen($password) > self::MAX_BYTES) {
             $problems[] = 'Terlalu panjang (maksimal ' . self::MAX_BYTES . ' byte).';
         }
-        if (preg_match('/\pL/u', $password) !== 1 || preg_match('/\d/', $password) !== 1) {
-            $problems[] = 'Harus mengandung huruf dan angka.';
-        }
         $lower = mb_strtolower($password);
-        if ($username !== '' && str_contains($lower, mb_strtolower($username))) {
-            $problems[] = 'Tidak boleh mengandung nama pengguna.';
-        }
         if (in_array($lower, self::COMMON, true)) {
             $problems[] = 'Terlalu umum, pilih yang lain.';
         }
@@ -57,7 +51,7 @@ final class PasswordPolicy
     /**
      * Kata sandi awal akun baru / hasil setel ulang: nama pengguna + "123" (mis. ade -> ade123).
      * Sengaja tidak melalui check(): kebijakan melarang nama pengguna di dalam kata sandi, dan kata sandi
-     * ini bisa kurang dari 8 karakter. Kebijakan tetap berlaku penuh saat pengguna memilih kata sandinya sendiri.
+     * ini bisa pendek. Kebijakan tetap berlaku penuh saat pengguna memilih kata sandinya sendiri.
      */
     public static function defaultFor(string $username): string
     {

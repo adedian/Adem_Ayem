@@ -348,7 +348,7 @@ check('sandi-sukarela: kata sandi saat ini salah ditolak', str_contains($n->get(
 $n->post('/profil/password', ['current_password' => PASS, 'password' => 'Kopi-Susu-47x', 'password_confirmation' => 'beda-beda-123']);
 check('sandi-sukarela: konfirmasi tidak sama ditolak', str_contains($n->get('/profil/password')['body'], 'tidak sama'));
 $n->post('/profil/password', ['current_password' => PASS, 'password' => '12345678', 'password_confirmation' => '12345678']);
-check('sandi-sukarela: kata sandi lemah ditolak', str_contains($n->get('/profil/password')['body'], 'huruf dan angka') || str_contains($n->last['body'], 'umum'));
+check('sandi-sukarela: kata sandi lemah ditolak', str_contains($n->get('/profil/password')['body'], 'umum') || str_contains($n->last['body'], 'umum'));
 $leak = $n->get('/profil/password')['body'];
 check('sandi-sukarela: kata sandi tidak dikembalikan ke formulir', !str_contains($leak, '12345678') && !str_contains($leak, PASS));
 $done = $n->post('/profil/password', ['current_password' => PASS, 'password' => 'Kopi-Susu-47x', 'password_confirmation' => 'Kopi-Susu-47x']);

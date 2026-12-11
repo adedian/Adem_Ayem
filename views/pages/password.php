@@ -11,8 +11,8 @@
 
     <div class="field<?= !empty($errors['password']) ? ' field--error' : '' ?>">
         <label for="password">Kata sandi baru</label>
-        <input id="password" class="input" type="password" name="password" autocomplete="new-password" minlength="8" required>
-        <small class="field__hint">Minimal 8 karakter, memuat huruf dan angka, tidak mengandung nama pengguna.</small>
+        <input id="password" class="input" type="password" name="password" autocomplete="new-password" required>
+        <small class="field__hint">Bebas: panjang dan isinya tidak dibatasi (hindari kata sandi yang terlalu umum).</small>
         <?php if (!empty($errors['password'])): ?><small class="field__error"><?= e($errors['password']) ?></small><?php endif; ?>
     </div>
 
