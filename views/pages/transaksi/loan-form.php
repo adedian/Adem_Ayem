@@ -1,12 +1,12 @@
 <?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
     <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat pinjaman' ?></h2>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Bunga <strong><?= e(number_format((float) $rate, 2, ',', '.')) ?>% per bulan</strong> flat, dibayar di muka sebagai bagian cicilan.
         Tenor <?= (int) $tenorMin ?>–<?= (int) $tenorMax ?> bulan<?= $ceiling > 0 ? ', maksimum ' . e(money($ceiling)) . ' per pencairan' : '' ?>.
         Cicilan pertama jatuh tempo bulan setelah bulan pencairan. Jadwal dihitung otomatis dan tampil setelah disimpan;
         <a href="<?= e(url('/transaksi/pinjaman/simulasi')) ?>">coba simulasi dulu</a>.
-    </p>
+    </p><?php endif; ?>
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
@@ -23,7 +23,7 @@
         </div>
 
         <div class="form__row">
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'principal', 'label' => 'Jumlah pinjaman (pokok)', 'value' => $v('principal'), 'error' => $errors['principal'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'maxlength' => 15, 'placeholder' => '5.000.000', 'suffix' => 'Rupiah',
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'principal', 'label' => 'Jumlah pinjaman (pokok)', 'value' => $v('principal'), 'error' => $errors['principal'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'money' => true, 'maxlength' => 15, 'placeholder' => '5.000.000', 'suffix' => 'Rupiah',
                 'hint' => 'Angka bulat tanpa desimal.']]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'tenor', 'label' => 'Tenor', 'value' => $v('tenor'), 'error' => $errors['tenor'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'maxlength' => 2, 'suffix' => 'bulan']]) ?>
         </div>

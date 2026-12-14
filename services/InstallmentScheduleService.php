@@ -366,7 +366,7 @@ final class InstallmentScheduleService
             'key' => 'jadwal', 'title' => 'Jadwal Cicilan' . ($f['view'] === 'cicilan' ? ' (per cicilan)' : ''),
             'subtitle' => 'Per ' . date_id(date('Y-m-d')) . ($desc === [] ? '' : ' · ' . implode(', ', $desc)) . ' · rupiah',
             'columns' => $columns, 'rows' => $out, 'totals' => $totals,
-            'note' => 'Dibayar dan sisa hanya dari pembayaran yang sudah disetujui. Jatuh tempo = tanggal pinjaman disetujui + n bulan (pinjaman lama: akhir bulan jatuh tempo). Tidak ada denda.',
+            'note' => 'Dibayar dan sisa hanya dari pembayaran yang sudah disetujui. Jatuh tempo = hari dan minggu yang diatur Superadmin (bawaan Minggu pertama) di bulan ke-n sesudah pinjaman disetujui (pinjaman lama tanpa tanggal: akhir bulan jatuh tempo). Tidak ada denda.',
         ];
     }
 }

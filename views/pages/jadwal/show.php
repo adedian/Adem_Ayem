@@ -53,7 +53,7 @@ $done  = count(array_filter($loan['items'], static fn (array $i): bool => $i['st
             </tr></tfoot>
         </table>
     </div>
-    <p class="muted">Pembayaran dibagi ke cicilan paling tua dulu. Pembayaran sebagian mengurangi sisa cicilan yang sedang berjalan; pelunasan lebih awal menutup cicilan berikutnya sehingga pinjaman Lunas.</p>
+    <?php if (is_head()): ?><p class="muted">Pembayaran dibagi ke cicilan paling tua dulu. Pembayaran sebagian mengurangi sisa cicilan yang sedang berjalan; pelunasan lebih awal menutup cicilan berikutnya sehingga pinjaman Lunas.</p><?php endif; ?>
 </section>
 
 <section class="card">

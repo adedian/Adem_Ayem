@@ -6,11 +6,11 @@
         <h2 class="card__title">Tunggakan Pinjaman <span class="muted">· <?= (int) $summary['installments'] ?> angsuran</span></h2>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran/tagihan')) ?>">Tagihan angsuran</a>
     </div>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Cicilan yang tanggal jatuh temponya sudah lewat dan masih ada sisanya, per <strong><?= e(date_id($filters['asof'] !== '' ? $filters['asof'] : date('Y-m-d'))) ?></strong><?= $filters['asof'] !== '' ? ' (tanggal pemeriksaan)' : '' ?>.
-        Jatuh tempo hari ini belum menunggak. Tanggal jatuh tempo = tanggal pinjaman disetujui ditambah n bulan; pinjaman lama memakai akhir bulan jatuh tempo.
+        Jatuh tempo hari ini belum menunggak. Tanggal jatuh tempo mengikuti hari dan minggu di Pengaturan (bawaan Minggu pertama) pada bulan ke-n sesudah pinjaman disetujui; pinjaman lama tanpa tanggal memakai akhir bulan jatuh tempo.
         Pembayaran yang masih menunggu validasi belum mengurangi tunggakan. Tidak ada denda.
-    </p>
+    </p><?php endif; ?>
 
     <form class="toolbar no-print" method="get" action="<?= e(url('/transaksi/angsuran/tunggakan')) ?>">
         <?= \App\Core\View::include('partials/member-filter', ['p' => ['value' => (int) $filters['anggota']]]) ?>

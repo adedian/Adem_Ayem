@@ -856,7 +856,7 @@ check('pinjaman/simulasi: tidak menyimpan apa pun', $count('SELECT COUNT(*) FROM
 
 // formulir
 $f = $sa->get('/transaksi/pinjaman/baru');
-check('pinjaman/formulir: tampil dengan token, tarif, rentang tenor, dan kotak pilih anggota', $f['status'] === 200 && $tokenOf($f) !== '' && $has($f, '2,00% per bulan') && $has($f, 'Tenor 1–5 bulan') && $has($f, 'data-context="catat"') && !$has($f, 'Anggota Alfa Dua') && !$has($f, 'Anggota Beta Dua'));
+check('pinjaman/formulir: tampil dengan token, tarif, rentang tenor, dan kotak pilih anggota', $f['status'] === 200 && $tokenOf($f) !== '' && $has($sh->get('/transaksi/pinjaman/baru'), '2,00% per bulan') && $has($sh->last, 'Tenor 1–5 bulan') && !$has($f, '2,00% per bulan') && $has($f, 'data-context="catat"') && !$has($f, 'Anggota Alfa Dua') && !$has($f, 'Anggota Beta Dua'));
 
 // simpan draft
 $r = $putLoan($sa, ['description' => 'Modal <b>warung</b>']);
@@ -864,7 +864,7 @@ $lid = $count("SELECT MAX(id) FROM transactions WHERE type = 'PENCAIRAN_PINJAMAN
 check('pinjaman/draft: berhasil, dialihkan ke detail, status DRAFT, atas nama pembuat', $r['status'] === 302 && $loc($r) === '/transaksi/' . $lid && $loanCount() === 1 && $str('SELECT status FROM transactions WHERE id = ?', [$lid]) === 'DRAFT' && $count('SELECT created_by FROM transactions WHERE id = ?', [$lid]) === $count("SELECT id FROM users WHERE username = 'alfa'"));
 $d = $sa->get('/transaksi/' . $lid);
 check('pinjaman/detail: pokok, tenor, tarif, bunga di muka, total tagihan tampil', $d['status'] === 200 && $has($d, 'PJM-' . date('Y') . '-000001') && $has($d, 'Pencairan pinjaman') && $has($d, 'Rp 5.000.000') && $has($d, '3 bulan') && $has($d, '2,00% per bulan') && $has($d, 'Rp 300.000') && $has($d, 'Rp 5.300.000'));
-check('pinjaman/detail: jadwal 3 cicilan dengan bulan jatuh tempo (April-Juni 2026), dan catatan belum berlaku', $has($d, 'Jadwal cicilan') && $has($d, 'April 2026') && $has($d, 'Mei 2026') && $has($d, 'Juni 2026') && $has($d, 'Rp 1.766.668') && $has($d, 'baru berlaku setelah pencairan disetujui'));
+check('pinjaman/detail: jadwal 3 cicilan dengan bulan jatuh tempo (April-Juni 2026), dan catatan belum berlaku', $has($d, 'Jadwal cicilan') && $has($d, 'April 2026') && $has($d, 'Mei 2026') && $has($d, 'Juni 2026') && $has($d, 'Rp 1.766.668') && $has($sh->get('/transaksi/' . $lid), 'baru berlaku setelah pencairan disetujui') && !$has($d, 'baru berlaku setelah pencairan disetujui'));
 check('pinjaman/detail: keterangan ber-HTML tampil sebagai teks', $has($d, '&lt;b&gt;warung&lt;/b&gt;') && !$has($d, '<b>warung'));
 check('pinjaman/detail: draft belum memengaruhi saldo, piutang, dan kas', $has($d, 'Belum memengaruhi saldo') && $count('SELECT piutang_beredar FROM v_global_summary') === 0 && $count('SELECT kas_tersedia FROM v_global_summary') === 10000000);
 check('pinjaman/detail: pembuat melihat Ubah (ke formulir pinjaman), Ajukan, Batalkan', $has($d, '/transaksi/pinjaman/' . $lid . '/ubah') && $has($d, 'Ajukan ke validasi') && $has($d, 'Batalkan transaksi'));
@@ -1206,7 +1206,7 @@ check('koreksi/akses: GET ke alamat koreksi tidak ada (hanya POST)', in_array($s
 
 // tampilan di transaksi yang sudah disetujui
 $d1 = $sa->get('/transaksi/' . $v1);
-check('koreksi/tampil: Ketua Regu pemilik melihat kartu Koreksi dengan formulir alasan', $has($d1, 'id="koreksi"') && $has($d1, '/transaksi/' . $v1 . '/koreksi') && $has($d1, 'Alasan koreksi') && $has($d1, 'transaksi pembalik'));
+check('koreksi/tampil: Ketua Regu pemilik melihat kartu Koreksi dengan formulir alasan', $has($d1, 'id="koreksi"') && $has($d1, '/transaksi/' . $v1 . '/koreksi') && $has($d1, 'Alasan koreksi') && $has($sh->get('/transaksi/' . $v1), 'transaksi pembalik'));
 check('koreksi/tampil: Superadmin (dua akun) melihat formulir koreksi untuk regu mana pun; Anggota tidak', $has($sh->get('/transaksi/' . $v1), '/koreksi') && $has($sp->get('/transaksi/' . $v1), '/koreksi') && !$has($sm->get('/transaksi/' . $v1), '/koreksi'));
 check('koreksi/tampil: transaksi yang belum disetujui (draft/menunggu/ditolak) tidak menawarkan koreksi', !$has($sb->get('/transaksi/' . $v2), '/koreksi'));
 
@@ -1697,7 +1697,8 @@ check('responsif/viewport: semua halaman aplikasi memuat meta viewport tanpa use
 $layoutsOk = true;
 foreach (['app', 'auth', 'guest'] as $layout) {
     $src = (string) file_get_contents(BASE_PATH . '/views/layouts/' . $layout . '.php');
-    $layoutsOk = $layoutsOk && str_contains($src, 'name="viewport" content="width=device-width, initial-scale=1"') && !preg_match('/user-scalable|maximum-scale/i', $src);
+    // layout aplikasi boleh menimpa viewport per halaman (kartu cetak memakai selebar tablet); bawaannya tetap lebar perangkat
+    $layoutsOk = $layoutsOk && (str_contains($src, 'name="viewport" content="width=device-width, initial-scale=1"') || str_contains($src, "name=\"viewport\" content=\"<?= e(\$viewport ?? 'width=device-width, initial-scale=1') ?>\"")) && !preg_match('/user-scalable|maximum-scale/i', $src);
 }
 check('responsif/viewport: ketiga layout (aplikasi, masuk, tamu) memuat viewport yang benar', $layoutsOk);
 check('responsif/tabel: setiap <table> berada di dalam .table-wrap (menggulir ke samping, tak melebarkan halaman)' . ($noWrap ? ' [' . implode(', ', $noWrap) . ']' : ''), $noWrap === []);
@@ -1754,7 +1755,7 @@ $serverError = static fn (array $r): bool => $r['status'] >= 500 || (bool) preg_
 
 // -- 13a. CSRF: setiap route pengubah-data menolak permintaan tanpa token, walau sesi sah
 preg_match_all("/\\\$r->(get|post)\\('([^']+)'/", (string) file_get_contents(BASE_PATH . '/config/routes.php'), $rm, PREG_SET_ORDER);
-$concrete = static fn (string $p): string => (string) preg_replace(['/\{id:\\\\d\+\}/', '/\{key:\[a-z\]\+\}/', '/\{key:catatan\|jadwal\}/', '/\{kind:pinjaman\|tabungan\}/'], ['1', 'simpanan', 'jadwal', 'pinjaman'], $p);
+$concrete = static fn (string $p): string => (string) preg_replace(['/\{id:\\\\d\+\}/', '/\{key:\[a-z\]\+\}/', '/\{key:catatan\|jadwal\|biaya\}/', '/\{kind:pinjaman\|tabungan\}/'], ['1', 'simpanan', 'jadwal', 'pinjaman'], $p);
 $routeList = [];
 foreach ($rm as [, $method, $pattern]) {
     $routeList[strtoupper($method)][] = $concrete($pattern);
@@ -2428,10 +2429,10 @@ $coopNow = App\Services\TeamFinance::cooperative();
 $posCoop = strpos($dsa['body'], 'id="ringkasan-ketua-regu"');
 check('dashboard/ketua regu: lima kartu ringkasan seluruh Ketua Regu ada, di atas Ringkasan Keuangan Regu dan grafik, dan di dalam wilayah pembaruan langsung',
     $posCoop !== false && $posCoop > strpos($dsa['body'], 'data-live-region') && $posCoop < strpos($dsa['body'], 'id="keuangan-regu"') && $posCoop < (strpos($dsa['body'], 'class="chart') ?: PHP_INT_MAX)
-    && $has($dsa, 'Saldo Tabungan Total Semua Ketua Regu') && $has($dsa, 'Total Sisa Pinjaman') && $has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Pengeluaran Kas SHU') && $has($dsa, 'Sisa Saldo Kas')
+    && $has($dsa, 'Saldo Tabungan Total Semua Ketua Regu') && $has($dsa, 'Total Sisa Pinjaman') && $has($dsa, 'Bunga Dibukukan') && !$has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Pengeluaran Kas SHU') && $has($dsa, 'Sisa Saldo Kas')
     && substr_count($dsa['body'], 'stat stat--coop') === 5);
 check('dashboard/ketua regu: kelima angka mencakup seluruh koperasi (bukan regu yang login): Alfa dan Beta melihat angka yang sama',
-    $has($dsa, $rp($coopNow['savings'])) && $has($dsa, $rp($coopNow['outstanding'])) && $has($dsa, $rp($coopNow['interest_received'])) && $has($dsa, $rp($coopNow['shu_expense'])) && $has($dsa, $rp($coopNow['cash']))
+    $has($dsa, $rp($coopNow['savings'])) && $has($dsa, $rp($coopNow['outstanding'])) && $has($dsa, $rp($coopNow['interest_booked'])) && $has($dsa, $rp($coopNow['shu_expense'])) && $has($dsa, $rp($coopNow['cash']))
     && $has($dsb, $rp($coopNow['savings'])) && $has($dsb, $rp($coopNow['cash'])) && $coopNow['savings'] >= $finA['savings'] + $finB['savings']);
 check('dashboard/ketua regu: Anggota tidak mendapat kartu ringkasan seluruh Ketua Regu', !$has($sm->get('/'), 'id="ringkasan-ketua-regu"'));
 $pageBefore = $sa->get('/')['body'];
@@ -2607,6 +2608,96 @@ $byCan = $post($sh, '/biaya/' . $byId2 . '/batal', ['note' => 'Salah catat', '_v
 check('biaya/batal: draft dibatalkan dengan alasan; tercatat di audit; id tak dikenal 404 untuk ajukan dan batal', $byCan['status'] === 302 && $str('SELECT status FROM transactions WHERE id = ?', [$byId2]) === 'DIBATALKAN' && $audits('EXPENSE_CANCELLED') === 1
     && $post($sh, '/biaya/99999/ajukan', ['_version' => 'x'])['status'] === 404 && $post($sh, '/biaya/99999/batal', ['note' => 'x', '_version' => 'x'])['status'] === 404);
 
+// -- revisi lanjutan: biaya dengan banyak uraian (formulir, rincian, cetak, total divalidasi server)
+$byForm3 = $sh->get('/biaya/baru');
+check('biaya/uraian: formulir punya baris uraian, tombol tambah, total otomatis, dan kolom nominal berpemisah ribuan',
+    $has($byForm3, 'data-line-add') && $has($byForm3, 'name="items[0][description]"') && $has($byForm3, 'name="items[0][amount]"') && $has($byForm3, 'data-lines-total') && $has($byForm3, 'data-money') && $has($byForm3, 'data-line-template') && $has($byForm3, 'expense-lines.js'));
+$mlBad = $post($sh, '/biaya', ['_form_id' => $tokenOf($byForm3), 'category' => 'Rapat uji', 'period_month_id' => $byMonth, 'trx_date' => $today, 'amount' => '99.000', 'action' => 'draft',
+    'items' => [['description' => 'Nasi', 'qty' => '2', 'unit' => 'dus', 'amount' => '10.000'], ['description' => 'Air', 'qty' => '', 'unit' => '', 'amount' => '5.000']]]);
+check('biaya/uraian: total kiriman yang tidak sama dengan jumlah uraian ditolak (tidak ada yang tersimpan), isian uraian dipulihkan', $mlBad['status'] === 302 && $loc($mlBad) === '/biaya/baru' && $has($sh->get('/biaya/baru'), 'tidak sama dengan jumlah uraian') && $has($sh->last, 'value="Nasi"')
+    && $count("SELECT COUNT(*) FROM transactions t JOIN expenses e ON e.transaction_id = t.id WHERE e.category = 'Rapat uji'") === 0);
+$mlBad2 = $post($sh, '/biaya', ['_form_id' => $tokenOf($sh->get('/biaya/baru')), 'category' => 'Rapat uji', 'period_month_id' => $byMonth, 'trx_date' => $today, 'action' => 'draft', 'items' => [['description' => '', 'qty' => '', 'unit' => '', 'amount' => '']]]);
+check('biaya/uraian: tanpa uraian ditolak dengan pesan', $mlBad2['status'] === 302 && $has($sh->get('/biaya/baru'), 'minimal satu uraian'));
+$mlOk = $post($sh, '/biaya', ['_form_id' => $tokenOf($sh->get('/biaya/baru')), 'category' => 'Rapat uji', 'period_month_id' => $byMonth, 'trx_date' => $today, 'description' => 'Rapat bulanan', 'amount' => '15.000', 'action' => 'draft',
+    'items' => [['description' => 'Nasi <i>kotak</i>', 'qty' => '2', 'unit' => 'dus', 'amount' => '10.000'], ['description' => 'Air', 'qty' => '', 'unit' => '', 'amount' => '5.000'], ['description' => '', 'qty' => '', 'unit' => '', 'amount' => '']]]);
+$mlId = $count("SELECT MAX(id) FROM transactions WHERE type = 'BIAYA' AND doc_no LIKE 'BYA-%'");
+check('biaya/uraian: dua uraian tersimpan dalam SATU transaksi, total 15.000, baris kosong diabaikan', $mlOk['status'] === 302 && $count('SELECT amount FROM transactions WHERE id = ?', [$mlId]) === 15000 && $count('SELECT COUNT(*) FROM expense_items WHERE transaction_id = ?', [$mlId]) === 2
+    && $count("SELECT COUNT(*) FROM transactions WHERE type = 'BIAYA' AND description = 'Rapat bulanan'") === 1);
+$mlShow = $sh->get('/biaya/' . $mlId);
+check('biaya/rincian: kepala (nomor bukti, kategori, keperluan), semua uraian, dan total tampil; HTML di uraian aman; ada tombol Cetak PDF/Excel',
+    $mlShow['status'] === 200 && $has($mlShow, 'Rapat uji') && $has($mlShow, 'Rapat bulanan') && $has($mlShow, 'Nasi &lt;i&gt;kotak') && !$has($mlShow, '<i>kotak') && $has($mlShow, 'Air') && $has($mlShow, 'Rp 15.000') && $has($mlShow, 'data-print-key="biaya"') && $has($mlShow, 'data-print-xlsx="'));
+$mlEdit = $sh->get('/biaya/' . $mlId . '/ubah');
+check('biaya/ubah: uraian lama terisi di formulir ubah (nominal berpemisah ribuan)', $mlEdit['status'] === 200 && $has($mlEdit, 'value="Air"') && $has($mlEdit, 'value="10.000"'));
+$mlUp = $post($sh, '/biaya/' . $mlId, ['_version' => $versionOf($mlEdit), 'category' => 'Rapat uji', 'period_month_id' => $byMonth, 'trx_date' => $today, 'description' => 'Rapat bulanan', 'amount' => '27.000', 'action' => 'draft',
+    'items' => [['description' => 'Nasi', 'qty' => '2', 'unit' => 'dus', 'amount' => '10.000'], ['description' => 'Air', 'qty' => '', 'unit' => '', 'amount' => '5.000'], ['description' => 'Sewa', 'qty' => '1', 'unit' => 'kali', 'amount' => '12.000']]]);
+check('biaya/ubah: tambah uraian ketiga, total berubah menjadi 27.000 dan uraian tersimpan 3 baris', $mlUp['status'] === 302 && $count('SELECT amount FROM transactions WHERE id = ?', [$mlId]) === 27000 && $count('SELECT COUNT(*) FROM expense_items WHERE transaction_id = ?', [$mlId]) === 3);
+$mlPv = $sh->get('/cetak/biaya/pratinjau?id=' . $mlId . '&format=pdf');
+$mlPdf = $sh->get('/cetak/biaya/pdf?id=' . $mlId);
+$mlXl = $sh->get('/cetak/biaya/excel?id=' . $mlId);
+check('biaya/cetak: pratinjau memuat kepala, semua uraian, dan total; PDF dan Excel sah', $mlPv['status'] === 200 && $has($mlPv, 'Sewa') && $has($mlPv, 'Rapat bulanan') && $has($mlPv, 'TOTAL') && $has($mlPv, '27.000') && $mlPdf['status'] === 200 && str_starts_with($mlPdf['body'], '%PDF') && $mlXl['status'] === 200 && str_starts_with($mlXl['body'], 'PK'));
+check('biaya/cetak+rincian: Admin dan Anggota 403 (rincian, pratinjau, PDF, Excel); biaya tak dikenal 404', $sa->get('/biaya/' . $mlId)['status'] === 403 && $sm->get('/biaya/' . $mlId)['status'] === 403 && $sa->get('/cetak/biaya/pdf?id=' . $mlId)['status'] === 403 && $sm->get('/cetak/biaya/pratinjau?id=' . $mlId)['status'] === 403
+    && $sa->get('/cetak/biaya/excel?id=' . $mlId)['status'] === 403 && $sh->get('/biaya/99999')['status'] === 404 && $sh->get('/cetak/biaya/pdf?id=99999')['status'] === 404);
+$kasBeforeMl = $count('SELECT kas_tersedia FROM v_global_summary');
+$post($sh, '/biaya/' . $mlId . '/ajukan', ['_version' => $versionOf($sh->get('/biaya/' . $mlId . '/ubah'))]);
+$post($sh, '/validasi/' . $mlId . '/setujui', ['_version' => $versionOf($sh->get('/transaksi/' . $mlId))]);
+check('biaya/uraian: disetujui, kas turun satu kali sebesar total 27.000 (bukan per uraian) dan pembukuan tetap seimbang', $str('SELECT status FROM transactions WHERE id = ?', [$mlId]) === 'DISETUJUI' && $count('SELECT kas_tersedia FROM v_global_summary') === $kasBeforeMl - 27000 && $count('SELECT selisih FROM v_global_summary') === 0);
+
+// -- revisi lanjutan: Catatan Internal (khusus Superadmin, terpisah dari Pusat Informasi)
+$cnIdx = $sh->get('/catatan-internal');
+check('catatan-internal/menu: Superadmin melihat halaman dan menunya; Admin dan Anggota tidak punya menu', $cnIdx['status'] === 200 && $has($cnIdx, 'Catatan baru') && $has($sh->get('/'), 'href="/catatan-internal"') && !$has($sa->get('/'), 'catatan-internal') && !$has($sm->get('/'), 'catatan-internal'));
+$cnForm = $sh->get('/catatan-internal/baru');
+$cnBad = $post($sh, '/catatan-internal', ['title' => '', 'body' => '']);
+check('catatan-internal/simpan: judul dan isi wajib, tidak ada yang tersimpan', $cnForm['status'] === 200 && $cnBad['status'] === 302 && $count('SELECT COUNT(*) FROM internal_notes') === 0);
+$cnOk = $post($sh, '/catatan-internal', ['title' => 'Rahasia <b>uji</b>', 'body' => "Baris satu\nBaris <script>dua</script>"]);
+$cnId = $count('SELECT MAX(id) FROM internal_notes');
+check('catatan-internal/simpan: tersimpan atas nama Superadmin dengan tanggal; tercatat di audit', $cnOk['status'] === 302 && $cnId > 0 && $count('SELECT created_by FROM internal_notes WHERE id = ?', [$cnId]) === $count("SELECT id FROM users WHERE username = 'kepala'") && $audits('INTERNAL_NOTE_CREATED') === 1);
+$cnShow = $sh->get('/catatan-internal/' . $cnId);
+check('catatan-internal/detail+daftar: isi tampil, HTML aman; muncul di daftar dan pencarian; TIDAK muncul di Pusat Informasi', $cnShow['status'] === 200 && $has($cnShow, 'Baris satu') && !$has($cnShow, '<script>dua') && $has($cnShow, 'Khusus Superadmin') && $has($sh->get('/catatan-internal?q=Rahasia'), 'Rahasia')
+    && !$has($sh->get('/informasi'), 'Rahasia') && !$has($sh->get('/'), 'Rahasia'));
+$cnEdit = $sh->get('/catatan-internal/' . $cnId . '/ubah');
+$cnUp = $post($sh, '/catatan-internal/' . $cnId, ['_version' => $versionOf($cnEdit), 'title' => 'Rahasia diubah', 'body' => 'Isi baru']);
+check('catatan-internal/ubah: berubah dan tercatat di audit', $cnEdit['status'] === 200 && $cnUp['status'] === 302 && $str('SELECT title FROM internal_notes WHERE id = ?', [$cnId]) === 'Rahasia diubah' && $audits('INTERNAL_NOTE_UPDATED') === 1);
+$cnSecret = ['/catatan-internal', '/catatan-internal/baru', '/catatan-internal/' . $cnId, '/catatan-internal/' . $cnId . '/ubah'];
+$cnDenied = true;
+foreach ([$sa, $sm] as $br) {
+    foreach ($cnSecret as $path) {
+        $cnDenied = $cnDenied && $br->get($path)['status'] === 403 && !$has($br->last, 'Isi baru') && !$has($br->last, 'Rahasia diubah');
+    }
+    $cnDenied = $cnDenied && $post($br, '/catatan-internal', ['title' => 'x', 'body' => 'y'])['status'] === 403 && $post($br, '/catatan-internal/' . $cnId, ['title' => 'x', 'body' => 'y', '_version' => 'x'])['status'] === 403 && $post($br, '/catatan-internal/' . $cnId . '/hapus', [])['status'] === 403;
+}
+$cnGuest = new Browser();
+check('catatan-internal/akses: Ketua Regu dan Anggota 403 di semua halaman dan aksi (URL langsung), isi tak bocor; tamu dialihkan ke login; tidak ada yang berubah', $cnDenied && $cnGuest->get('/catatan-internal')['status'] === 302
+    && $count('SELECT COUNT(*) FROM internal_notes') === 1 && $str('SELECT title FROM internal_notes WHERE id = ?', [$cnId]) === 'Rahasia diubah');
+$cnDel = $post($sh, '/catatan-internal/' . $cnId . '/hapus', []);
+check('catatan-internal/hapus: hilang dari daftar tetapi barisnya tetap di database (deleted_at); detail 404; audit', $cnDel['status'] === 302 && $sh->get('/catatan-internal/' . $cnId)['status'] === 404 && $count('SELECT COUNT(*) FROM internal_notes WHERE id = ' . $cnId) === 1 && $count('SELECT COUNT(*) FROM internal_notes WHERE deleted_at IS NOT NULL') === 1 && $audits('INTERNAL_NOTE_DELETED') === 1);
+
+// -- revisi lanjutan: catatan keterangan hanya untuk Superadmin (dirender di server, bukan disembunyikan CSS)
+$noteProbe = [
+    ['/transaksi/simpanan/baru', 'Simpanan baru belum memengaruhi saldo'], ['/jadwal-cicilan', 'Kewajiban pembayaran dari pinjaman yang sudah disetujui'],
+    ['/transaksi/angsuran/baru', 'paling tua dulu'], ['/laporan', 'Pilih laporan.'], ['/', 'Hanya transaksi yang sudah disetujui, hanya anggota regu Anda'],
+];
+$noteOk = true;
+foreach ($noteProbe as [$path, $text]) {
+    $noteOk = $noteOk && !$has($sa->get($path), $text) && !$has($sm->get($path), $text);
+}
+check('catatan: teks keterangan (Simpanan baru..., Kewajiban pembayaran..., dst.) TIDAK ada di HTML Admin dan Anggota', $noteOk);
+check('catatan: Superadmin tetap melihat teks keterangan', $has($sh->get('/transaksi/simpanan/baru'), 'Simpanan baru belum memengaruhi saldo') && $has($sh->get('/jadwal-cicilan'), 'Kewajiban pembayaran dari pinjaman yang sudah disetujui') && $has($sh->get('/laporan'), 'Pilih laporan.'));
+check('catatan: dashboard Superadmin memuat keterangan pembukuan; Admin tidak (dan tidak ada di HTML-nya sama sekali)', $has($sh->get('/'), 'Pembukuan seimbang') && !$has($sa->get('/'), 'Pembukuan seimbang') && !$has($sa->last, 'Angka ini mencakup seluruh Ketua Regu'));
+check('catatan: Pusat Informasi tidak berubah (pengumuman tetap tampil untuk semua peran yang berhak)', $sa->get('/informasi')['status'] === 200 && $sm->get('/informasi')['status'] === 200);
+
+// -- revisi lanjutan: input nominal berpemisah ribuan, kartu selebar tablet, aturan jatuh tempo di Pengaturan
+check('nominal: kolom nominal memakai pemisah ribuan otomatis (data-money) di simpanan, pinjaman, angsuran, simulasi, biaya, dan pengaturan',
+    $has($sh->get('/transaksi/simpanan/baru'), 'data-money') && $has($sh->get('/transaksi/pinjaman/baru'), 'data-money') && $has($sh->get('/transaksi/angsuran/baru'), 'data-money') && $has($sh->get('/transaksi/pinjaman/simulasi'), 'data-money')
+    && $has($sh->get('/biaya/baru'), 'data-money') && $has($sh->get('/sistem/pengaturan'), 'data-money') && $has($sa->get('/transaksi/simpanan/baru'), 'data-money') && $has($sh->get('/'), 'money-input.js'));
+check('nominal: tenor dan angka non-uang tidak diberi pemisah ribuan', !preg_match('/name="tenor"[^>]*data-money/', $sh->get('/transaksi/pinjaman/baru')['body']));
+$vpHead = $sh->get('/laporan/anggota/' . $mid(2) . '/pinjaman');
+check('kartu/ponsel: halaman kartu (Rekap Pinjaman, Tabungan, kartu anggota) memakai viewport selebar tablet agar tidak terpotong; halaman lain tetap lebar perangkat',
+    $has($vpHead, 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2) . '/tabungan'), 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=820"') && $has($sh->get('/transaksi/simpanan'), 'content="width=device-width, initial-scale=1"'));
+$setPage = $sh->get('/sistem/pengaturan');
+check('pengaturan: Superadmin mengatur hari dan minggu jatuh tempo (bawaan Minggu, minggu pertama); Admin 403', $has($setPage, 'name="s[due_weekday]"') && $has($setPage, 'name="s[due_week_of_month]"') && $has($setPage, 'Minggu pertama') && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_weekday'") === 7
+    && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_week_of_month'") === 1 && $sa->get('/sistem/pengaturan')['status'] === 403);
+check('dashboard/ketua regu: kartu seragam (lima kartu, kelas stats--five) dan Superadmin juga lima kartu seragam', $has($sa->get('/'), 'stats stats--five stats--coop') && $has($sh->get('/'), 'class="stats stats--five"'));
+
 $shuPage = $sh->get('/laporan/shu');
 check('shu/halaman: Superadmin melihat laporan: ringkasan Kas SHU, kolom per bulan, tombol cetak dan unduh; menu di Laporan', $shuPage['status'] === 200 && $has($shuPage, 'Jasa Pinjaman dan Kas SHU') && $has($shuPage, 'Sisa Kas SHU') && $has($shuPage, 'Untuk pengelola') && $has($shuPage, 'Saldo Kas SHU') && $has($shuPage, '/laporan/shu/unduh') && $has($shuPage, 'href="/laporan/shu"'));
 check('shu/cakupan: Admin dan Anggota 403 (angka seluruh koperasi), tanpa menu; tamu dialihkan ke login', $sa->get('/laporan/shu')['status'] === 403 && $sm->get('/laporan/shu')['status'] === 403 && !$has($sa->get('/'), 'href="/laporan/shu"') && (new Browser())->get('/laporan/shu')['status'] === 302);
@@ -2686,7 +2777,7 @@ check('pilihan/cepat regu: nama regu kembar = 422 dengan pesan', $td['status'] =
 $mf = $po->get('/master/anggota/baru');
 check('pilihan/formulir anggota: blok berupa dropdown dari master dengan tambah cepat; regu juga bisa ditambah cepat', $has($mf, 'name="address_block"') && $has($mf, 'data-quick-kind="BLOK"') && $has($mf, 'Z - 99') && $has($mf, 'data-quick-label="regu"') && $has($mf, 'Regu Cepat'));
 $bf = $po->get('/biaya/baru');
-check('pilihan/formulir biaya: keperluan berupa dropdown dari master dengan tambah cepat', $bf['status'] === 200 && $has($bf, 'data-quick-kind="BIAYA"') && $has($bf, 'Pilih keperluan') && $has($bf, '&lt;b&gt;Cetak&lt;/b&gt; laporan'));
+check('pilihan/formulir biaya: keperluan berupa dropdown dari master dengan tambah cepat', $bf['status'] === 200 && $has($bf, 'data-quick-kind="BIAYA"') && $has($bf, 'Pilih kategori') && $has($bf, '&lt;b&gt;Cetak&lt;/b&gt; laporan'));
 
 // ubah nama / nonaktif / hapus lewat halaman kelola
 $oid = (int) $count("SELECT id FROM master_options WHERE name = 'Z - 99'");

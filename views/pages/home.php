@@ -25,11 +25,11 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 <?php if ($hasTeam && !empty($team['coop'])): $co = $team['coop']; ?>
 <section class="section" id="ringkasan-ketua-regu" aria-labelledby="ringkasan-kr-title">
     <h2 class="section__title" id="ringkasan-kr-title">Ringkasan Seluruh Ketua Regu</h2>
-    <div class="stats stats--coop">
+    <div class="stats stats--five stats--coop">
         <?php foreach ([
             ['Saldo Tabungan Total Semua Ketua Regu', (int) $co['savings'], 'Seluruh anggota dari semua regu', 'savings'],
             ['Total Sisa Pinjaman', (int) $co['outstanding'], 'Belum dilunasi, seluruh anggota semua regu', 'loan'],
-            ['Bunga Diperoleh', (int) $co['interest_received'], 'Bunga dari angsuran yang sudah dibayar', 'interest'],
+            ['Bunga Dibukukan', (int) $co['interest_booked'], 'Dari pinjaman yang berlaku, sama dengan dashboard Superadmin', 'interest'],
             ['Pengeluaran Kas SHU', (int) $co['shu_expense'], 'Biaya operasional yang sudah disetujui', 'expense'],
             ['Sisa Saldo Kas', (int) $co['cash'], 'Kas koperasi setelah semua pemasukan dan pengeluaran', 'cash'],
         ] as [$label, $value, $hint, $kind]): ?>
@@ -40,7 +40,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             </div>
         <?php endforeach; ?>
     </div>
-    <p class="muted">Angka ini mencakup seluruh Ketua Regu, bukan hanya regu Anda. Hanya transaksi yang sudah disetujui; diperbarui otomatis saat ada transaksi, pembayaran, atau validasi.</p>
+    <?php if (is_head()): ?><p class="muted">Angka ini mencakup seluruh Ketua Regu, bukan hanya regu Anda. Hanya transaksi yang sudah disetujui; diperbarui otomatis saat ada transaksi, pembayaran, atau validasi.</p><?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -79,15 +79,15 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 <?php if ($isGlobal): ?>
 <section class="section" id="ringkasan">
     <h2 class="section__title">Ringkasan koperasi</h2>
-    <div class="stats">
+    <div class="stats stats--five">
         <?= $stat('Kas tersedia', $summary['kas_tersedia'], 'Siap dipinjamkan atau dikeluarkan', true) ?>
         <?= $stat('Saldo tabungan', $summary['saldo_tabungan'], 'Seluruh anggota') ?>
         <?= $stat('Piutang beredar', $summary['piutang_beredar'], 'Sisa tagihan pinjaman') ?>
         <?= $stat('Bunga dibukukan', $summary['bunga_dibukukan'], 'Dari pinjaman yang berlaku') ?>
         <?= $stat('Biaya', $summary['biaya'], 'Pengeluaran operasional') ?>
     </div>
-    <p class="muted">Pembukuan seimbang: kas + piutang = tabungan + bunga − biaya.
-        <?php if ($summary['selisih'] === 0): ?><span class="badge badge--disetujui">Selisih Rp 0</span><?php else: ?><span class="badge badge--ditolak">Selisih <?= e(money($summary['selisih'])) ?></span><?php endif; ?></p>
+    <?php if (is_head()): ?><p class="muted">Pembukuan seimbang: kas + piutang = tabungan + bunga − biaya.
+        <?php if ($summary['selisih'] === 0): ?><span class="badge badge--disetujui">Selisih Rp 0</span><?php else: ?><span class="badge badge--ditolak">Selisih <?= e(money($summary['selisih'])) ?></span><?php endif; ?></p><?php endif; ?>
     <?php if (\App\Services\TransactionFlow::canRecord($user)): ?>
     <div class="actions">
         <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat simpanan</a>
@@ -130,7 +130,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             </article>
         <?php endif; ?>
     </div>
-    <p class="muted">Total saldo semua regu <strong><?= e(money($sumSav + $unassigned)) ?></strong> sama dengan Saldo tabungan koperasi di atas<?= $unassigned !== 0 ? ' (termasuk anggota tanpa regu aktif)' : '' ?>. Tunggakan seluruh regu <?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?>. Cadangan <?= e(rtrim(rtrim(number_format((float) ($reserveTotal['pct'] ?? 5), 2, ',', '.'), '0'), ',')) ?>% per regu dijumlahkan dari kolom Cadangan di Report Pembagian Bunga (periode aktif, perhitungan langsung); jumlah seluruhnya <?= e(money((int) ($reserveTotal['total'] ?? 0))) ?><?= (int) ($reserveTotal['unassigned'] ?? 0) !== 0 ? ', termasuk ' . e(money((int) $reserveTotal['unassigned'])) . ' dari anggota tanpa regu aktif' : '' ?>.</p>
+    <?php if (is_head()): ?><p class="muted">Total saldo semua regu <strong><?= e(money($sumSav + $unassigned)) ?></strong> sama dengan Saldo tabungan koperasi di atas<?= $unassigned !== 0 ? ' (termasuk anggota tanpa regu aktif)' : '' ?>. Tunggakan seluruh regu <?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?>. Cadangan <?= e(rtrim(rtrim(number_format((float) ($reserveTotal['pct'] ?? 5), 2, ',', '.'), '0'), ',')) ?>% per regu dijumlahkan dari kolom Cadangan di Report Pembagian Bunga (periode aktif, perhitungan langsung); jumlah seluruhnya <?= e(money((int) ($reserveTotal['total'] ?? 0))) ?><?= (int) ($reserveTotal['unassigned'] ?? 0) !== 0 ? ', termasuk ' . e(money((int) $reserveTotal['unassigned'])) . ' dari anggota tanpa regu aktif' : '' ?>.</p><?php endif; ?>
     <?php endif; ?>
 </section>
 
@@ -158,7 +158,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             <?= $stat('Cadangan Bunga ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '%', (int) $rv['amount'], 'Dipotong dari bagi hasil anggota regu Anda (sama dengan Report Pembagian Bunga)') ?>
         <?php endif; ?>
     </div>
-    <p class="muted">Hanya transaksi yang sudah disetujui, hanya anggota regu Anda.</p>
+    <?php if (is_head()): ?><p class="muted">Hanya transaksi yang sudah disetujui, hanya anggota regu Anda.</p><?php endif; ?>
 </section>
 
 <section class="section" id="regu-saya">

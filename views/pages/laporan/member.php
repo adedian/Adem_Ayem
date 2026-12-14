@@ -82,5 +82,5 @@ $s = $card['summary'];
 <section class="card">
     <h2 class="card__title">Semua transaksi <span class="muted">· <?= count($card['transactions']['rows']) ?></span></h2>
     <?= View::include('partials/report-table', ['report' => $card['transactions']]) ?>
-    <p class="muted report__note"><?= e($card['transactions']['note']) ?> Termasuk transaksi yang belum disetujui; hanya yang disetujui masuk saldo.</p>
+    <?php if (is_head()): ?><p class="muted report__note"><?= e($card['transactions']['note']) ?> Termasuk transaksi yang belum disetujui; hanya yang disetujui masuk saldo.</p><?php endif; ?>
 </section>

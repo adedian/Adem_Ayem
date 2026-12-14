@@ -74,7 +74,7 @@ final class PrintController extends BaseController
         $report = $this->report($request, $user, $key);
         $bytes  = ReportWorkbook::build($report);
         AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $key, null, ['format' => 'xlsx', 'rows' => count($report['rows'])]);
-        $file = $key === 'jadwal' ? 'jadwal-cicilan' : 'catatan-pinjaman-simpanan';
+        $file = match ($key) { 'jadwal' => 'jadwal-cicilan', 'biaya' => 'bukti-biaya', default => 'catatan-pinjaman-simpanan' };
         return new Response($bytes, 200, [
             'Content-Type'           => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition'    => 'attachment; filename="' . $file . '-' . date('Y-m-d') . '.xlsx"',
@@ -85,14 +85,34 @@ final class PrintController extends BaseController
 
     // ------------------------------------------------------------------ bantu
 
-    /** @param array<string,mixed>|null $user @return array<string,mixed> */
+    /**
+     * Laporan untuk pratinjau, PDF, dan Excel. Catatan keterangan di bawah laporan hanya untuk Superadmin: bagi peran lain
+     * catatannya dikosongkan di sini, sebelum sampai ke tampilan, PDF, atau Excel.
+     * @param array<string,mixed>|null $user @return array<string,mixed>
+     */
     private function report(Request $request, ?array $user, string $key): array
+    {
+        $report = $this->buildReport($request, $user, $key);
+        if (!is_head()) {
+            $report['note'] = '';
+        }
+        return $report;
+    }
+
+    /** @param array<string,mixed>|null $user @return array<string,mixed> */
+    private function buildReport(Request $request, ?array $user, string $key): array
     {
         if ($key === 'jadwal') {   // izin dan cakupan sama dengan halaman Jadwal Cicilan (transaksi), ditegakkan di SQL
             if (!Gate::allows($user, 'transaction.view.all') && !Gate::allows($user, 'transaction.view.team') && !Gate::allows($user, 'transaction.view.self')) {
                 $this->abort(403);
             }
             return InstallmentScheduleService::report($user, InstallmentScheduleService::filters($request->query, $user));
+        }
+        if ($key === 'biaya') {   // bukti satu biaya (?id=): hanya yang berhak mencatat biaya (Superadmin)
+            if (!Gate::allows($user, 'expense.manage')) {
+                $this->abort(403);
+            }
+            return \App\Services\ExpenseService::report((int) ($request->query['id'] ?? 0)) ?? $this->abort(404);
         }
         if ($key === 'catatan') {
             if (!Gate::allows($user, 'transaction.view.all') && !Gate::allows($user, 'transaction.view.team')) {

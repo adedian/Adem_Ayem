@@ -14,7 +14,7 @@ use App\Helpers\Money;
  */
 final class SettingsService
 {
-    /** @var array<string,array{group:string,label:string,type:string,min?:int|float,max?:int|float,unit?:string,help?:string,money?:bool}> */
+    /** @var array<string,array{group:string,label:string,type:string,min?:int|float,max?:int|float,unit?:string,help?:string,money?:bool,options?:array<int,string>}> */
     public const DEFINITIONS = [
         'interest_rate_pct_month' => ['group' => 'Pinjaman', 'label' => 'Bunga per bulan', 'type' => 'decimal', 'min' => 0.01, 'max' => 10, 'unit' => '% per bulan',
             'help' => 'Berlaku untuk pinjaman baru. Pinjaman yang sudah ada tetap memakai tarif saat dicairkan.'],
@@ -25,6 +25,12 @@ final class SettingsService
             'help' => 'Maksimum per pencairan. 0 = tanpa batas. Nilai awal diambil dari pinjaman terbesar di Excel.'],
         'loan_max_active_per_member' => ['group' => 'Pinjaman', 'label' => 'Batas pinjaman aktif per anggota', 'type' => 'int', 'min' => 0, 'max' => 50,
             'help' => '0 = tidak dibatasi.'],
+        'due_week_of_month' => ['group' => 'Jadwal cicilan', 'label' => 'Minggu jatuh tempo dalam bulan', 'type' => 'choice',
+            'options' => [1 => 'Minggu pertama', 2 => 'Minggu kedua', 3 => 'Minggu ketiga', 4 => 'Minggu keempat'],
+            'help' => 'Bawaan: minggu pertama. Cicilan ke-n jatuh tempo pada hari dan minggu ini di bulan ke-n sesudah pinjaman disetujui.'],
+        'due_weekday' => ['group' => 'Jadwal cicilan', 'label' => 'Hari jatuh tempo', 'type' => 'choice',
+            'options' => [7 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu'],
+            'help' => 'Bawaan: Minggu. Bila diubah, tanggal cicilan yang BELUM dibayar ikut digeser; cicilan yang sudah ada pembayarannya dan seluruh riwayat pembayaran tidak berubah.'],
         'allow_negative_cash' => ['group' => 'Kas', 'label' => 'Izinkan pencairan melebihi kas tersedia', 'type' => 'bool',
             'help' => 'Disarankan mati: pinjaman hanya boleh dicairkan sebesar kas yang ada.'],
         'saving_pokok_amount' => ['group' => 'Simpanan', 'label' => 'Simpanan pokok', 'type' => 'int', 'min' => 0, 'max' => 100000000, 'money' => true,
@@ -38,6 +44,9 @@ final class SettingsService
         'shu_manager_pct' => ['group' => 'Pembagian SHU', 'label' => 'Untuk pengelola', 'type' => 'int', 'min' => 0, 'max' => 100, 'unit' => '%',
             'help' => 'Kedua bagian harus berjumlah tepat 100%.'],
     ];
+
+    /** @var array{installments:int,loans:int,unchanged:int}|null hasil penerapan jadwal pada save() terakhir (untuk pesan ke pengguna) */
+    public static ?array $lastReapply = null;
 
     /** @return array<string,string> kunci => nilai tersimpan */
     public static function values(): array
@@ -59,6 +68,7 @@ final class SettingsService
             'int'     => (int) $raw,
             'decimal' => (float) $raw,
             'bool'    => $raw === '1',
+            'choice'  => (int) $raw,
             default   => $raw,
         };
     }
@@ -79,6 +89,16 @@ final class SettingsService
             switch ($def['type']) {
                 case 'bool':
                     $clean[$key] = $raw;
+                    break;
+                case 'choice':
+                    if (!array_key_exists($key, $input)) {
+                        break;   // tidak dikirim: nilai yang berlaku tidak disentuh
+                    }
+                    if (preg_match('/^\d{1,2}$/', $raw) !== 1 || !array_key_exists((int) $raw, $def['options'])) {
+                        $errors[$key] = "{$label}: pilih salah satu pilihan yang tersedia.";
+                    } else {
+                        $clean[$key] = (string) (int) $raw;
+                    }
                     break;
                 case 'int':
                     $n = !empty($def['money']) ? Money::parse($raw) : (preg_match('/^\d{1,9}$/', $raw) === 1 ? (int) $raw : null);
@@ -146,6 +166,11 @@ final class SettingsService
                 $pdo->prepare('UPDATE settings SET setting_value = ?, updated_by = ? WHERE setting_key = ?')->execute([$clean[$key], $actor['id'], $key]);
                 AuditLog::record($request, $actor, 'SETTING_UPDATED', 'setting', null, $key, ['value' => $current[$key]], ['value' => $clean[$key]], $pdo);
                 $changed[] = $key;
+            }
+            // Hari atau minggu jatuh tempo berubah: geser cicilan yang belum dibayar (satu transaksi dengan perubahan pengaturannya).
+            if (array_intersect($changed, ['due_week_of_month', 'due_weekday']) !== []) {
+                $result = DueSchedule::reapply($pdo, $request, $actor);
+                self::$lastReapply = $result;
             }
             return $changed;
         });

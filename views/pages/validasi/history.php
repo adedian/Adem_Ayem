@@ -3,7 +3,7 @@
         <h2 class="card__title">Riwayat validasi <span class="muted">· <?= (int) $pager['total'] ?></span></h2>
         <a class="btn btn--secondary" href="<?= e(url('/validasi')) ?>">Menunggu validasi</a>
     </div>
-    <p class="muted">Keputusan yang diambil lewat aplikasi. Data impor Excel tidak melalui validator, jadi tidak tampil di sini.</p>
+    <?php if (is_head()): ?><p class="muted">Keputusan yang diambil lewat aplikasi. Data impor Excel tidak melalui validator, jadi tidak tampil di sini.</p><?php endif; ?>
 
     <form class="toolbar" method="get" action="<?= e(url('/validasi/riwayat')) ?>">
         <?= \App\Core\View::include('partials/member-filter', ['p' => ['value' => (int) $filters['member']]]) ?>

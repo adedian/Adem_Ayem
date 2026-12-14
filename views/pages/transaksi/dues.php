@@ -3,11 +3,11 @@
         <h2 class="card__title">Tagihan angsuran <span class="muted">· <?= count($rows) ?> anggota</span></h2>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran')) ?>">Kembali ke daftar</a>
     </div>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Posisi per <strong><?= e($monthName) ?></strong>, dari pinjaman yang sudah disetujui dan pembayaran yang sudah disetujui.
         <em>Jatuh tempo</em> = cicilan sampai bulan ini yang belum lunas; <em>Tunggakan</em> = yang jatuh temponya sebelum bulan ini.
         Pembayaran yang masih menunggu validasi belum mengurangi tagihan. Tidak ada denda.
-    </p>
+    </p><?php endif; ?>
 
     <div class="stats">
         <div class="stat"><span class="stat__label">Sisa seluruh pinjaman</span><strong class="stat__value"><?= e(money($total['outstanding'])) ?></strong></div>

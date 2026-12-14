@@ -111,6 +111,16 @@ function clean_text(mixed $value): string
     return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 }
 
+/**
+ * Pengguna yang sedang masuk adalah Superadmin? Catatan keterangan (teks penjelas di bawah halaman, komponen, dan laporan)
+ * hanya DIRENDER untuk Superadmin: bagi peran lain teksnya tidak pernah dibuat, jadi tidak ikut terkirim ke peramban.
+ */
+function is_head(): bool
+{
+    $user = \App\Services\Auth::user();
+    return $user !== null && in_array('HEAD', (array) ($user['roles'] ?? []), true);
+}
+
 /** Tanggal gaya formulir Excel: "2026-03-07" -> "7-Mar-26" (singkatan bulan tetap, tidak bergantung locale). */
 function sheet_date(?string $date): string
 {

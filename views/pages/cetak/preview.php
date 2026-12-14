@@ -11,5 +11,5 @@
         <p class="pv__stamp">Dicetak <?= e($printedAt) ?> oleh <?= e($printedBy) ?> · <?= e(config('app.name')) ?> · <?= count($report['rows']) ?> baris</p>
     </header>
     <?= \App\Core\View::include('partials/report-table', ['report' => $report, 'plain' => true]) ?>
-    <?php if (!empty($report['note'])): ?><p class="pv__note"><?= e($report['note']) ?></p><?php endif; ?>
+    <?php if (!empty($report['note']) && is_head()): ?><p class="pv__note"><?= e($report['note']) ?></p><?php endif; ?>
 </div>

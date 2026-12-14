@@ -1,14 +1,14 @@
 <section class="card">
     <h2 class="card__title">Simulasi pinjaman</h2>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Hanya perhitungan, tidak menyimpan apa pun. Bunga <strong><?= e(number_format((float) $rate, 2, ',', '.')) ?>% per bulan</strong> flat
         (pokok × tarif × tenor), dibayar bersama cicilan. Tenor <?= (int) $tenorMin ?>–<?= (int) $tenorMax ?> bulan<?= $ceiling > 0 ? ', plafon ' . e(money($ceiling)) : '' ?>.
         Cicilan terakhir menyerap sisa pembulatan.
-    </p>
+    </p><?php endif; ?>
 
     <form class="form form--wide" method="get" action="<?= e(url('/transaksi/pinjaman/simulasi')) ?>" novalidate>
         <div class="form__row">
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'pokok', 'label' => 'Jumlah pinjaman', 'value' => $values['pokok'], 'error' => $simErrors['pokok'] ?? null, 'inputmode' => 'numeric', 'maxlength' => 15, 'placeholder' => '5.000.000', 'suffix' => 'Rupiah']]) ?>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'pokok', 'label' => 'Jumlah pinjaman', 'value' => $values['pokok'], 'error' => $simErrors['pokok'] ?? null, 'inputmode' => 'numeric', 'money' => true, 'maxlength' => 15, 'placeholder' => '5.000.000', 'suffix' => 'Rupiah']]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'tenor', 'label' => 'Tenor', 'value' => $values['tenor'], 'error' => $simErrors['tenor'] ?? null, 'inputmode' => 'numeric', 'maxlength' => 2, 'suffix' => 'bulan']]) ?>
         </div>
         <div class="actions">

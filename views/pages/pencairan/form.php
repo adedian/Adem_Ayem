@@ -66,8 +66,8 @@ $errKeys = array_filter(array_keys($errors), static fn ($k): bool => $k !== '_fo
                         <td data-label="Tabungan" class="num"><?= e(money($r['savings'])) ?></td>
                         <td data-label="Bagi hasil" class="num"><?= e(money($r['saver'] + $r['borrower'])) ?></td>
                         <td data-label="Sisa pinjaman" class="num"><?= $r['loan'] === 0 ? '<span class="muted">-</span>' : e(money($r['loan'])) ?></td>
-                        <td data-label="Potongan arisan"><input class="input input--num" type="text" inputmode="numeric" maxlength="15" name="d[<?= (int) $id ?>][arisan]" value="<?= e((string) ($o['arisan'] ?? '')) ?>" placeholder="0" aria-label="Potongan arisan <?= e($r['name']) ?>"></td>
-                        <td data-label="Potongan lain"><input class="input input--num" type="text" inputmode="numeric" maxlength="15" name="d[<?= (int) $id ?>][other]" value="<?= e((string) ($o['other'] ?? '')) ?>" placeholder="0" aria-label="Potongan lain <?= e($r['name']) ?>"></td>
+                        <td data-label="Potongan arisan"><input class="input input--num" type="text" inputmode="numeric" data-money maxlength="15" name="d[<?= (int) $id ?>][arisan]" value="<?= e((string) ($o['arisan'] ?? '')) ?>" placeholder="0" aria-label="Potongan arisan <?= e($r['name']) ?>"></td>
+                        <td data-label="Potongan lain"><input class="input input--num" type="text" inputmode="numeric" data-money maxlength="15" name="d[<?= (int) $id ?>][other]" value="<?= e((string) ($o['other'] ?? '')) ?>" placeholder="0" aria-label="Potongan lain <?= e($r['name']) ?>"></td>
                         <td data-label="Keterangan"><input class="input" type="text" maxlength="255" name="d[<?= (int) $id ?>][note]" value="<?= e((string) ($o['note'] ?? '')) ?>" placeholder="wajib bila ada potongan" aria-label="Keterangan potongan <?= e($r['name']) ?>"></td>
                         <td data-label="Diterima (perkiraan)" class="num"><?= $est['shortfall'] > 0 ? '<span class="muted">0 (kurang ' . e(money($est['shortfall'])) . ')</span>' : e(money($est['net'])) ?></td>
                     </tr>

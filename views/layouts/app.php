@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="<?= e($viewport ?? 'width=device-width, initial-scale=1') ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e(($title ?? '') !== '' ? $title . ' · ' . config('app.short') : config('app.name')) ?></title>
@@ -13,6 +13,8 @@
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
     <script src="<?= e(asset('js/member-picker.js')) ?>" defer></script>
     <script src="<?= e(asset('js/revisi.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/money-input.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/expense-lines.js')) ?>" defer></script>
     <?php foreach ((array) ($scripts ?? []) as $extraScript): ?>
         <script src="<?= e(asset($extraScript)) ?>" defer></script>
     <?php endforeach; ?>

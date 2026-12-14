@@ -63,6 +63,7 @@ $sqlReviewed = [
     'services/MemberSheet.php' => ['$scope', '$in'],      // $scope dari ReportService::memberCondition (potongan tetap + parameter ?); $in = deretan "?,?" dari jumlah id
     // Revisi: $in/$where/implode = deretan "?" atau potongan tetap berparameter; $limit/$pager = bilangan bulat hasil penjepitan; $from/$cond/$sql = potongan SQL tetap yang disusun server (nilai pengguna selalu lewat parameter ?); self = konstanta SQL
     'services/AnnouncementService.php' => ['implode', '$from', '$pager', '$cond', '$limit', '$in', '$sql'],
+    'services/InternalNoteService.php' => ['implode', '$from', '$pager'],   // $from = potongan tetap (kondisi berparameter "?"); LIMIT/OFFSET = bilangan bulat hasil penjepitan
     'services/NoteService.php' => ['implode', '$from', '$pager', '$limit'],
     'services/NotificationService.php' => ['$where', '$pager', '$limit'],
     'services/DueNotificationService.php' => ['self'],
@@ -313,6 +314,7 @@ $viewReviewed = [
     'field.php' => ['$attrs'],                        // $attrs disusun dari e() dan (int) di atas berkas
     'sidebar.php' => ['$count'],                      // (int)
     'loan-simulation.php' => ['$i + 1'],              // bilangan bulat
+    'form.php' => ['$row('],                          // biaya/form.php: $row meng-escape setiap nilai dan pesan galat dengan e()
 ];
 $viewLeft = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/views', FilesystemIterator::SKIP_DOTS)) as $f) {

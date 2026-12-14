@@ -194,6 +194,9 @@ check('pribadi: anggota tanpa pinjaman: kosong dan tanpa cicilan berikutnya', $m
 \App\Services\DueSchedule::pretendApprovalDate(date('Y-m-t', strtotime($m2)));   // pinjaman lama: jatuh tempo mengikuti tanggal disetujui (akhir m2 -> akhir m1, akhir m0)
 ok($head, LoanService::create(req(), $beta, $d, true));
 \App\Services\DueSchedule::pretendApprovalDate(null);
+// Jatuh tempo diatur eksplisit agar tes tidak bergantung pada tanggal hari ini (aturan Minggu pertama): cicilan 1 jatuh tempo akhir bulan lalu (menunggak), cicilan 2 akhir bulan ini
+$pdo->exec("UPDATE loan_installments SET due_date = '" . date('Y-m-t', strtotime($m1)) . "' WHERE seq = 1 AND loan_id = (SELECT id FROM loans WHERE member_id = 5 AND principal = 300000 ORDER BY id DESC LIMIT 1)");
+$pdo->exec("UPDATE loan_installments SET due_date = '" . date('Y-m-t', strtotime($m0)) . "' WHERE seq = 2 AND loan_id = (SELECT id FROM loans WHERE member_id = 5 AND principal = 300000 ORDER BY id DESC LIMIT 1)");
 check('tunggakan: cicilan yang jatuh tempo sebelum bulan ini belum dibayar tampil sebagai tunggakan', Dashboard::member(5)['overdue'] === 156000 && Dashboard::teams()[1]['overdue'] === 156000 && array_column(Dashboard::teamMembers(2), null, 'name')['Anggota Beta 2']['overdue'] === 156000);
 
 // ======================= transaksi terbaru dan pekerjaan sendiri =======================

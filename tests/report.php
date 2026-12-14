@@ -230,6 +230,9 @@ check('angsuran: per bulan anggota 4 (520.000 di bulan ini), 5 (204.000 di bulan
 \App\Services\DueSchedule::pretendApprovalDate(date('Y-m-t', strtotime($m2)));   // jatuh tempo mengikuti tanggal disetujui (akhir m2 -> akhir m1 menunggak, akhir m0 belum)
 ok($periksa, LoanService::create(req(), $purwati, $d, true));
 \App\Services\DueSchedule::pretendApprovalDate(null);
+// Jatuh tempo diatur eksplisit agar tes tidak bergantung pada tanggal hari ini (aturan Minggu pertama): cicilan 1 jatuh tempo akhir bulan lalu (menunggak), cicilan 2 akhir bulan ini
+$pdo->exec("UPDATE loan_installments SET due_date = '" . date('Y-m-t', strtotime($m1)) . "' WHERE seq = 1 AND loan_id = (SELECT id FROM loans WHERE member_id = 2 AND principal = 300000 ORDER BY id DESC LIMIT 1)");
+$pdo->exec("UPDATE loan_installments SET due_date = '" . date('Y-m-t', strtotime($m0)) . "' WHERE seq = 2 AND loan_id = (SELECT id FROM loans WHERE member_id = 2 AND principal = 300000 ORDER BY id DESC LIMIT 1)");
 $ang2 = ReportService::build('angsuran', $head, f());
 check('angsuran: tunggakan cicilan yang jatuh tempo sebelum bulan ini tampil (156.000)', row($ang2, 'no', 'AGT-002')['overdue'] === 156000 && $ang2['totals']['overdue'] === 156000);
 

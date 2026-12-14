@@ -55,21 +55,18 @@ final class TeamFinance
      *
      *   savings            Saldo tabungan semua anggota (v_global_summary.saldo_tabungan)
      *   outstanding        Sisa pinjaman semua anggota: pokok + bunga dikurangi angsuran yang sudah masuk (piutang_beredar)
-     *   interest_received  Bunga yang SUDAH diperoleh: bagian bunga dari angsuran yang benar-benar terbayar (pro rata, definisi yang
-     *                      sama dengan interest_received per regu). Bukan bunga dibukukan di muka dan bukan cadangan bunga.
+     *   interest_booked    Bunga dibukukan: SAMA PERSIS dengan kartu "Bunga dibukukan" dashboard Superadmin (v_global_summary.bunga_dibukukan).
+     *                      Bukan bunga yang sudah terbayar dan bukan cadangan bunga 5% per regu.
      *   shu_expense        Pengeluaran Kas SHU: biaya operasional disetujui (pembalik mengurangi); tidak dihitung dua kali
      *   cash               Sisa saldo kas koperasi (kas_tersedia) = seluruh pemasukan - pengeluaran kas dari transaksi disetujui
      *
-     * @return array{savings:int,outstanding:int,interest_received:int,shu_expense:int,cash:int}
+     * @return array{savings:int,outstanding:int,interest_booked:int,shu_expense:int,cash:int}
      */
     public static function cooperative(): array
     {
-        $g = Database::select('SELECT saldo_tabungan, kas_tersedia, piutang_beredar, biaya FROM v_global_summary')[0];
-        $received = (int) Database::select(
-            'SELECT COALESCE(SUM(ROUND(total_interest * paid / total_due)), 0) AS v FROM v_loan_balances WHERE total_due > 0'
-        )[0]['v'];
+        $g = Database::select('SELECT saldo_tabungan, kas_tersedia, piutang_beredar, bunga_dibukukan, biaya FROM v_global_summary')[0];
         return [
-            'savings' => (int) $g['saldo_tabungan'], 'outstanding' => (int) $g['piutang_beredar'], 'interest_received' => $received,
+            'savings' => (int) $g['saldo_tabungan'], 'outstanding' => (int) $g['piutang_beredar'], 'interest_booked' => (int) $g['bunga_dibukukan'],
             'shu_expense' => (int) $g['biaya'], 'cash' => (int) $g['kas_tersedia'],
         ];
     }

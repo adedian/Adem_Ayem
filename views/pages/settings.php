@@ -9,13 +9,15 @@
                 $raw = $values[$key] ?? '';
                 if ($def['type'] === 'bool') {
                     $f = ['name' => "s[{$key}]", 'type' => 'checkbox', 'label' => $def['label'], 'value' => $fromOld ? !empty($raw) : $raw === '1', 'hint' => $def['help'] ?? null, 'error' => $errors[$key] ?? null];
+                } elseif ($def['type'] === 'choice') {
+                    $f = ['name' => "s[{$key}]", 'type' => 'select', 'label' => $def['label'], 'options' => $def['options'], 'value' => (string) $raw, 'hint' => $def['help'] ?? null, 'error' => $errors[$key] ?? null];
                 } else {
                     $shown = $raw;
                     if (!$fromOld && !empty($def['money'])) {
                         $shown = number_format((int) $raw, 0, ',', '.');
                     }
                     $f = ['name' => "s[{$key}]", 'label' => $def['label'], 'value' => $shown, 'hint' => $def['help'] ?? null, 'error' => $errors[$key] ?? null,
-                        'inputmode' => $def['type'] === 'decimal' ? 'decimal' : 'numeric', 'suffix' => $def['unit'] ?? (!empty($def['money']) ? 'Rp' : null), 'maxlength' => 14];
+                        'inputmode' => $def['type'] === 'decimal' ? 'decimal' : 'numeric', 'suffix' => $def['unit'] ?? (!empty($def['money']) ? 'Rp' : null), 'maxlength' => 14, 'money' => !empty($def['money'])];
                 }
                 ?>
                 <?= \App\Core\View::include('partials/field', ['f' => $f]) ?>

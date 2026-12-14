@@ -65,5 +65,5 @@ $rp  = static fn (float|int $v): string => e(\App\Helpers\Money::format((int) ro
             <?php endif; ?>
         </table>
     </div>
-    <p class="muted report__note"><?= e($d['rule']) ?> Bagian = porsi x (bunga bulan itu x persentase pool). Porsi = nilai anggota / jumlah seluruh anggota pada bulan itu<?= $d['global'] ? '' : ' (jumlah seluruh koperasi hanya terlihat oleh Superadmin)' ?>.</p>
+    <?php if (is_head()): ?><p class="muted report__note"><?= e($d['rule']) ?> Bagian = porsi x (bunga bulan itu x persentase pool). Porsi = nilai anggota / jumlah seluruh anggota pada bulan itu<?= $d['global'] ? '' : ' (jumlah seluruh koperasi hanya terlihat oleh Superadmin)' ?>.</p><?php endif; ?>
 </section>

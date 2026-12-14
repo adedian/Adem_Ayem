@@ -19,13 +19,13 @@
     <?php else: ?>
     <div class="table-wrap">
         <table class="table table--stack">
-            <thead><tr><th>Tanggal</th><th>Dokumen</th><th>Keperluan</th><th class="num">Nominal</th><th>Status</th><th>Dicatat oleh</th><th></th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Dokumen</th><th>Kategori / keperluan</th><th class="num">Nominal</th><th>Status</th><th>Dicatat oleh</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): $mine = (int) $r['created_by'] === $me && $r['source'] === 'APLIKASI'; ?>
                 <tr>
                     <td data-label="Tanggal"><?= e(date_id((string) $r['trx_date'])) ?></td>
-                    <td data-label="Dokumen"><a href="<?= e(url('/transaksi/' . (int) $r['id'])) ?>"><?= e($r['doc_no']) ?></a></td>
-                    <td data-label="Keperluan"><strong><?= e($r['category']) ?></strong><?= $r['description'] !== null && $r['description'] !== '' && $r['description'] !== $r['category'] ? '<br><span class="muted">' . e((string) $r['description']) . '</span>' : '' ?></td>
+                    <td data-label="Dokumen"><a href="<?= e(url('/biaya/' . (int) $r['id'])) ?>"><?= e($r['doc_no']) ?></a></td>
+                    <td data-label="Keperluan"><strong><?= e($r['category']) ?></strong><?= $r['description'] !== null && $r['description'] !== '' && $r['description'] !== $r['category'] ? '<br><span class="muted">' . e((string) $r['description']) . '</span>' : '' ?><?= (int) $r['n_items'] > 1 ? '<br><span class="muted">' . (int) $r['n_items'] . ' uraian</span>' : '' ?></td>
                     <td data-label="Nominal" class="num"><?= e(money((int) $r['amount'])) ?></td>
                     <td data-label="Status"><?= status_badge((string) $r['status']) ?></td>
                     <td data-label="Dicatat oleh"><?= $r['creator_name'] !== null ? e((string) $r['creator_name']) : '<span class="muted">' . ($r['source'] === 'IMPOR_EXCEL' ? 'impor Excel' : '-') . '</span>' ?></td>

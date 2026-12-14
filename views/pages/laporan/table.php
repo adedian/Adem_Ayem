@@ -63,7 +63,7 @@ $exportQuery = http_build_query($query);
     <?php endif; ?>
 
     <?= View::include('partials/report-table', ['report' => $report]) ?>
-    <?php if ($report['note'] !== ''): ?><p class="muted report__note"><?= e($report['note']) ?></p><?php endif; ?>
+    <?php if ($report['note'] !== ''): ?><?php if (is_head()): ?><p class="muted report__note"><?= e($report['note']) ?></p><?php endif; ?><?php endif; ?>
     <?php if (!empty($report['pager'])): ?>
         <div class="no-print"><?= View::include('partials/pagination', ['pager' => $report['pager'], 'query' => $query, 'basePath' => $basePath]) ?></div>
     <?php endif; ?>

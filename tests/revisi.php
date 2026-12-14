@@ -652,12 +652,8 @@ check('ringkasan ketua regu: saldo tabungan dan sisa pinjaman = angka global kop
     $co['savings'] === (int) $gs['saldo_tabungan'] && $co['outstanding'] === (int) $gs['piutang_beredar'] && $co['savings'] >= $sumTeams && $co['outstanding'] >= $sumOut);
 check('ringkasan ketua regu: pengeluaran Kas SHU = biaya disetujui; sisa kas = kas tersedia global',
     $co['shu_expense'] === (int) $gs['biaya'] && $co['cash'] === (int) $gs['kas_tersedia']);
-$recvOracle = 0;
-foreach (Database::select('SELECT total_interest, paid, total_due FROM v_loan_balances') as $lb) {
-    $recvOracle += (int) round((int) $lb['total_interest'] * (int) $lb['paid'] / (int) $lb['total_due']);
-}
-check('ringkasan ketua regu: bunga diperoleh = bagian bunga dari angsuran yang sudah dibayar (bukan bunga dibukukan di muka), tidak melebihi bunga dibukukan',
-    abs($co['interest_received'] - $recvOracle) <= 1 && $co['interest_received'] <= (int) $gs['bunga_dibukukan']);
+check('ringkasan ketua regu: Bunga Dibukukan = bunga dibukukan dashboard Superadmin (v_global_summary), bukan bunga terbayar dan bukan cadangan',
+    $co['interest_booked'] === (int) $gs['bunga_dibukukan'] && !array_key_exists('interest_received', $co));
 $before = $co;
 $tsum = App\Services\TeamFinance::summary(1);
 check('ringkasan ketua regu: tidak bergantung pada regu pengguna (angka regu tetap sebagian dari total) dan hanya membaca (tidak mengubah apa pun)',

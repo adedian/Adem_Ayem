@@ -59,6 +59,16 @@ function req(): Request
     return new Request('POST', '/x', [], [], ['REMOTE_ADDR' => '10.1.1.4', 'HTTP_USER_AGENT' => 'tes-biaya']);
 }
 /** @return array<string,string>|null */
+function sqlFailsBy(callable $fn): bool
+{
+    try {
+        $fn();
+    } catch (PDOException $e) {
+        return true;
+    }
+    return false;
+}
+/** @return array<string,string>|null */
 function violation(callable $fn): ?array
 {
     try {
@@ -233,6 +243,53 @@ $rep2 = ShuReport::build($head, $f);
 check('shu: biaya kedua yang disetujui menambah biaya (54.000) dan menggeser saldo (-30.000); bunga tak berubah', $rep2['totals']['expense'] === 54000 && $rep2['totals']['balance'] === -30000 && $rep2['totals']['interest'] === 120000);
 check('shu: cakupan: Admin dan Anggota mendapat laporan kosong (tanpa angka koperasi); tamu juga', ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] === [] && ShuReport::build($anggota, ReportService::filters([], $anggota))['rows'] === [] && ShuReport::build(null, $f)['rows'] === []);
 check('shu: Excel sah dari struktur yang sama', str_starts_with(ReportWorkbook::build($rep2), 'PK'));
+
+// ======================= biaya dengan banyak uraian (migrasi 020) =======================
+$ml = static fn (array $items, array $over = []): array => $over + [
+    'category' => 'Rapat bulanan', 'period_month_id' => $mo[$now - 2], 'trx_date' => $md[$now - 2], 'description' => 'Konsumsi dan perlengkapan rapat', 'items' => $items, 'confirm_duplicate' => '1',
+];
+$L = static fn (string $d, string $a, string $q = '', string $u = ''): array => ['description' => $d, 'qty' => $q, 'unit' => $u, 'amount' => $a];
+[$e, $m1] = ExpenseService::parse($ml([$L('Nasi kotak', '150.000', '10', 'dus'), $L('Air mineral', '30.000', '2,5', 'kardus'), $L('Kertas', '12.500')]));
+check('uraian: tiga baris valid; total otomatis = jumlah uraian (192.500), qty koma jadi desimal, qty dan satuan opsional', $e === [] && $m1['amount'] === 192500 && count($m1['items']) === 3 && $m1['items'][1]['qty'] === '2.5' && $m1['items'][2]['qty'] === null && $m1['items'][2]['unit'] === null);
+check('uraian: baris kosong diabaikan dan penomoran berlanjut', ExpenseService::parse($ml([$L('', ''), $L('A', '1.000'), $L('', ''), $L('B', '2.000')]))[1]['items'][1]['line_no'] === 2);
+check('uraian: tanpa uraian sama sekali ditolak', isset(ExpenseService::parse($ml([$L('', '')]))[0]['items']) && isset(ExpenseService::parse($ml([]))[0]['items']));
+check('uraian: nama kosong, nominal kosong, nol, desimal, dan huruf ditolak per baris',
+    isset(ExpenseService::parse($ml([$L('', '1.000')]))[0]['items.0.description']) && isset(ExpenseService::parse($ml([$L('A', '')]))[0]['items.0.amount'])
+    && isset(ExpenseService::parse($ml([$L('A', '0')]))[0]['items.0.amount']) && isset(ExpenseService::parse($ml([$L('A', '12,5')]))[0]['items.0.amount']) && isset(ExpenseService::parse($ml([$L('A', 'abc')]))[0]['items.0.amount']));
+check('uraian: jumlah dan satuan tidak valid ditolak', isset(ExpenseService::parse($ml([$L('A', '1.000', '-1')]))[0]['items.0.qty']) && isset(ExpenseService::parse($ml([$L('A', '1.000', '1.234')]))[0]['items.0.qty']) && isset(ExpenseService::parse($ml([$L('A', '1.000', '1', str_repeat('x', 21))]))[0]['items.0.unit']));
+check('uraian: total kiriman layar yang beda dari jumlah uraian ditolak; yang sama diterima',
+    isset(ExpenseService::parse($ml([$L('A', '1.000'), $L('B', '2.000')], ['amount' => '3.500']))[0]['amount']) && !isset(ExpenseService::parse($ml([$L('A', '1.000'), $L('B', '2.000')], ['amount' => '3.000']))[0]['amount']));
+check('uraian: total di atas batas wajar ditolak', isset(ExpenseService::parse($ml([$L('A', '30.000.000'), $L('B', '30.000.000')]))[0]['amount']));
+$kasBefore = $kas();
+$biayaBefore = $biayaApproved();
+$mid = ExpenseService::create(req(), $head, $m1, false);
+check('simpan: satu transaksi BIAYA total 192.500 dengan 3 uraian berurutan; kas belum berubah (draft)',
+    (int) one('SELECT amount FROM transactions WHERE id = ?', [$mid]) === 192500 && (int) one('SELECT COUNT(*) FROM expense_items WHERE transaction_id = ?', [$mid]) === 3
+    && (int) one('SELECT SUM(amount) FROM expense_items WHERE transaction_id = ?', [$mid]) === 192500 && $kas() === $kasBefore && $biayaApproved() === $biayaBefore);
+check('baca: items() mengembalikan urutan dan isi; laporan cetak memuat kepala, semua baris, dan total',
+    array_column(ExpenseService::items($mid), 'description') === ['Nasi kotak', 'Air mineral', 'Kertas'] && ($rp = ExpenseService::report($mid)) !== null && count($rp['rows']) === 3 && $rp['totals']['amount'] === 192500
+    && str_contains($rp['subtitle'], 'Rapat bulanan') && str_contains($rp['subtitle'], 'Konsumsi dan perlengkapan rapat') && str_contains($rp['title'], (string) one('SELECT doc_no FROM transactions WHERE id = ?', [$mid])));
+check('cetak: PDF dan Excel sah dari laporan satu biaya', str_starts_with(\App\Services\ReportPdf::build($rp, ['org' => 'X', 'printed_by' => 'T', 'printed_at' => 'sekarang']), '%PDF') && str_starts_with(ReportWorkbook::build($rp), 'PK'));
+// ubah draft: uraian diganti seluruhnya, total ikut
+[$e, $m2] = ExpenseService::parse($ml([$L('Nasi kotak', '100.000', '10', 'dus'), $L('Fotokopi', '5.000')]));
+ExpenseService::update(req(), $head, $mid, $m2, ver($mid), false);
+check('ubah: uraian diganti (2 baris), total transaksi menjadi 105.000, tidak ada baris ganda',
+    (int) one('SELECT amount FROM transactions WHERE id = ?', [$mid]) === 105000 && (int) one('SELECT COUNT(*) FROM expense_items WHERE transaction_id = ?', [$mid]) === 2 && (int) one('SELECT SUM(amount) FROM expense_items WHERE transaction_id = ?', [$mid]) === 105000);
+$au = Database::select("SELECT after_data FROM audit_logs WHERE action = 'EXPENSE_UPDATED' ORDER BY id DESC LIMIT 1")[0] ?? null;
+check('ubah: audit memuat uraian baru', $au !== null && str_contains((string) $au['after_data'], 'Fotokopi'));
+ExpenseService::submit(req(), $head, $mid, ver($mid));
+check('ajukan: belum memengaruhi kas', $kas() === $kasBefore && $biayaApproved() === $biayaBefore);
+check('menunggu validasi: uraian tak bisa diubah lewat SQL (trigger) dan lewat layanan', sqlFailsBy(fn () => $pdo->exec("UPDATE expense_items SET amount = 1 WHERE transaction_id = {$mid}")) && sqlFailsBy(fn () => $pdo->exec("DELETE FROM expense_items WHERE transaction_id = {$mid}"))
+    && violation(fn () => ExpenseService::update(req(), $head, $mid, $m2, ver($mid), false)) !== null);
+ValidationService::approve(req(), $head, $mid, ver($mid), null);
+check('disetujui: kas turun SATU kali sebesar total (105.000), biaya naik 105.000, bukan per uraian', $kas() === $kasBefore - 105000 && $biayaApproved() === $biayaBefore + 105000);
+check('disetujui: tidak ada transaksi BIAYA lain tercipta untuk uraian (satu transaksi, dua uraian)', (int) one("SELECT COUNT(*) FROM transactions WHERE type = 'BIAYA' AND description = ? AND period_month_id = ?", ['Konsumsi dan perlengkapan rapat', $mo[$now - 2]]) === 1);
+// biaya lama satu angka tanpa uraian: tampil sebagai satu baris
+[$e, $oldData] = ExpenseService::parse(data(['category' => 'Lama', 'amount' => '9.000', 'period_month_id' => $mo[$now - 3], 'trx_date' => $md[$now - 3], 'description' => '']));
+$old = ExpenseService::create(req(), $head, $oldData, false);
+$pdo->exec("DELETE FROM expense_items WHERE transaction_id = {$old}");
+check('biaya lama tanpa baris uraian: tampil satu baris (kategori + nominal), total sama', ($li = ExpenseService::items($old)) !== [] && count($li) === 1 && $li[0]['amount'] === 9000 && $li[0]['description'] === 'Lama');
+check('biaya lama dua isian: parse tanpa items tetap membuat satu uraian dari nominal', count(ExpenseService::parse(data(['period_month_id' => $mo[$now], 'trx_date' => $today]))[1]['items']) === 1);
 
 echo "\n" . ($failed === [] ? "Semua {$passed} pemeriksaan lulus.\n" : count($failed) . " GAGAL dari " . ($passed + count($failed)) . ".\n");
 exit($failed === [] ? 0 : 1);

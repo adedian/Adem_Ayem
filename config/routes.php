@@ -8,6 +8,7 @@ use App\Controllers\AuthController;
 use App\Controllers\BiayaController;
 use App\Controllers\HealthController;
 use App\Controllers\HomeController;
+use App\Controllers\InternalNoteController;
 use App\Controllers\LiveController;
 use App\Controllers\MasterController;
 use App\Controllers\MemberController;
@@ -131,6 +132,15 @@ return static function (Router $r): void {
     $r->post('/notifikasi/{id:\d+}/baca', [NotificationController::class, 'read'], ['auth']);
     $r->post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'], ['auth']);
     // Pusat Informasi. Siapa melihat/mengubah apa ditegakkan di AnnouncementService (404 bila bukan penerima atau bukan pemilik).
+    // Catatan Internal: HANYA Superadmin (izin internal_note.manage), terpisah dari Pusat Informasi.
+    $r->get('/catatan-internal', [InternalNoteController::class, 'index'], ['auth', 'can:internal_note.manage']);
+    $r->get('/catatan-internal/baru', [InternalNoteController::class, 'create'], ['auth', 'can:internal_note.manage']);
+    $r->post('/catatan-internal', [InternalNoteController::class, 'store'], ['auth', 'can:internal_note.manage']);
+    $r->get('/catatan-internal/{id:\d+}', [InternalNoteController::class, 'show'], ['auth', 'can:internal_note.manage']);
+    $r->get('/catatan-internal/{id:\d+}/ubah', [InternalNoteController::class, 'edit'], ['auth', 'can:internal_note.manage']);
+    $r->post('/catatan-internal/{id:\d+}', [InternalNoteController::class, 'update'], ['auth', 'can:internal_note.manage']);
+    $r->post('/catatan-internal/{id:\d+}/hapus', [InternalNoteController::class, 'destroy'], ['auth', 'can:internal_note.manage']);
+
     $r->get('/informasi', [AnnouncementController::class, 'index'], ['auth', 'can:announcement.view']);
     $r->get('/informasi/baru', [AnnouncementController::class, 'create'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
     $r->post('/informasi', [AnnouncementController::class, 'store'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
@@ -170,13 +180,14 @@ return static function (Router $r): void {
     $r->get('/laporan/anggota/cetak/{kind:pinjaman|tabungan}', [ReportController::class, 'sheets'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/{key:[a-z]+}/unduh', [ReportController::class, 'download'], ['auth', 'can:report.export']);
     // Alur cetak (PDF/Excel dengan pratinjau): izin sama dengan halaman laporannya, dicek ulang di PrintController.
-    $r->get('/cetak/{key:catatan|jadwal}/excel', [PrintController::class, 'excel'], ['auth', 'can:report.export']);
+    $r->get('/cetak/{key:catatan|jadwal|biaya}/excel', [PrintController::class, 'excel'], ['auth', 'can:report.export']);
     $r->get('/cetak/{key:[a-z]+}/pratinjau', [PrintController::class, 'preview'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team|transaction.view.self']);
     $r->get('/cetak/{key:[a-z]+}/pdf', [PrintController::class, 'pdf'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team|transaction.view.self']);
 
     // Biaya operasional (Superadmin), dibebankan ke Kas SHU. Validasi tetap lewat /validasi.
     $r->get('/biaya', [BiayaController::class, 'index'], ['auth', 'can:expense.manage']);
     $r->get('/biaya/baru', [BiayaController::class, 'create'], ['auth', 'can:expense.manage']);
+    $r->get('/biaya/{id:\d+}', [BiayaController::class, 'show'], ['auth', 'can:expense.manage']);
     $r->post('/biaya', [BiayaController::class, 'store'], ['auth', 'can:expense.manage']);
     $r->get('/biaya/{id:\d+}/ubah', [BiayaController::class, 'edit'], ['auth', 'can:expense.manage']);
     $r->post('/biaya/{id:\d+}', [BiayaController::class, 'update'], ['auth', 'can:expense.manage']);

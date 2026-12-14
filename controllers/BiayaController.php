@@ -38,12 +38,29 @@ final class BiayaController extends BaseController
         ]);
     }
 
+    /** Rincian satu biaya: kepala, semua uraian, total, dan tombol cetak (PDF/Excel dengan pratinjau). @param array<string,string> $params */
+    public function show(Request $request, array $params = []): Response
+    {
+        $trx = ExpenseService::find((int) $params['id']);
+        if ($trx === null) {
+            $this->abort(404);
+        }
+        return $this->view($request, 'biaya/show', [
+            'title' => 'Biaya ' . $trx['doc_no'],
+            'trx'   => $trx,
+            'items' => ExpenseService::items((int) $trx['id']),
+            'me'    => (int) (Auth::user()['id'] ?? 0),
+            'canExport' => \App\Core\Gate::allows(Auth::user(), 'report.export'),
+        ]);
+    }
+
     /** @param array<string,string> $params */
     public function create(Request $request, array $params = []): Response
     {
         $months = Transaction::recordableMonths();
         return $this->form($request, null, [
             'category' => '', 'period_month_id' => (string) ($months[0]['id'] ?? ''), 'amount' => '', 'trx_date' => date('Y-m-d'), 'description' => '',
+            'items' => [['description' => '', 'qty' => '', 'unit' => '', 'amount' => '']],
         ]);
     }
 
@@ -85,6 +102,9 @@ final class BiayaController extends BaseController
         return $this->form($request, $trx, [
             'category' => (string) $trx['category'], 'period_month_id' => (string) $trx['period_month_id'], 'amount' => number_format((int) $trx['amount'], 0, ',', '.'),
             'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
+            'items' => array_map(static fn (array $i): array => [
+                'description' => $i['description'], 'qty' => (string) ($i['qty'] ?? ''), 'unit' => (string) ($i['unit'] ?? ''), 'amount' => number_format((int) $i['amount'], 0, ',', '.'),
+            ], ExpenseService::items((int) $trx['id'])),
         ]);
     }
 

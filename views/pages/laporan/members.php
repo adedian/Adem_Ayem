@@ -8,7 +8,7 @@
             <?php if ($canExport): ?><a class="btn btn--primary btn--sm" href="<?= e(url('/laporan/anggota/unduh' . ($keep !== '' ? '?' . $keep : ''))) ?>">Unduh Excel semua formulir</a><?php endif; ?>
         </div>
     </div>
-    <p class="muted">Pilih anggota untuk membuka kartu anggota: tabungan per bulan, pinjaman beserta jadwal cicilan, dan seluruh transaksinya. Siap dicetak.</p>
+    <?php if (is_head()): ?><p class="muted">Pilih anggota untuk membuka kartu anggota: tabungan per bulan, pinjaman beserta jadwal cicilan, dan seluruh transaksinya. Siap dicetak.</p><?php endif; ?>
 
     <form class="toolbar" method="get" action="<?= e(url('/laporan/anggota')) ?>">
         <?= \App\Core\View::include('partials/member-filter', ['p' => ['value' => (int) $filters['anggota']]]) ?>

@@ -80,6 +80,29 @@ final class MemberSheet
             $net[(int) $r['member_id']][(int) $r['period_month_id']][(string) $r['type']] = (int) $r['a'];
         }
 
+        // Tanggal riil transaksi per anggota, bulan, dan kartu: tanggal PERSETUJUAN (validasi) transaksi yang disetujui; transaksi
+        // impor Excel tidak punya validasi sungguhan (tanggal validasinya = tanggal impor), jadi memakai tanggal transaksinya.
+        // Bila sebulan ada beberapa transaksi, baris bulan itu memakai tanggal yang paling akhir. DATE() dari DATETIME zona
+        // +07:00 (sama dengan zona aplikasi), jadi tidak ada pergeseran hari.
+        $dates = ['save' => [], 'loan' => []];
+        foreach (Database::select(
+            "SELECT t.member_id, t.period_month_id, t.type,
+                    MAX(CASE WHEN t.source = 'APLIKASI' AND v.approved_at IS NOT NULL THEN DATE(v.approved_at) ELSE t.trx_date END) AS d
+             FROM transactions t
+             JOIN period_months pm ON pm.id = t.period_month_id
+             LEFT JOIN (SELECT transaction_id, MAX(created_at) AS approved_at FROM transaction_validations WHERE to_status = 'DISETUJUI' GROUP BY transaction_id) v ON v.transaction_id = t.id
+             WHERE pm.period_id = ? AND t.member_id IN ({$in}) AND t.status = 'DISETUJUI' AND t.deleted_at IS NULL AND t.reverses_id IS NULL
+               AND t.type IN ('SIMPANAN','PENARIKAN','PENCAIRAN_PINJAMAN','ANGSURAN')
+             GROUP BY t.member_id, t.period_month_id, t.type",
+            array_merge([$periodId], $ids)
+        ) as $r) {
+            $card = in_array($r['type'], ['SIMPANAN', 'PENARIKAN'], true) ? 'save' : 'loan';
+            $key  = (int) $r['member_id'] . ':' . (int) $r['period_month_id'];
+            if (!isset($dates[$card][$key]) || (string) $r['d'] > $dates[$card][$key]) {
+                $dates[$card][$key] = (string) $r['d'];
+            }
+        }
+
         // Bunga dan tenor pinjaman efektif per bulan pencairan.
         $loans = [];
         foreach (Database::select(
@@ -132,13 +155,15 @@ final class MemberSheet
             $disbursed = 0;
             foreach ($months as $i => $pm) {
                 $pid  = (int) $pm['id'];
-                $date = (string) ($pm['meeting_date'] ?? $pm['month_date']);
+                $date = (string) ($pm['meeting_date'] ?? $pm['month_date']);   // bulan tanpa transaksi: tanggal pertemuan, atau tanggal 1
+                $dSave = $dates['save'][$id . ':' . $pid] ?? $date;
+                $dLoan = $dates['loan'][$id . ':' . $pid] ?? $date;
                 $t    = $net[$id][$pid] ?? [];
 
                 $in_  = (int) ($t['SIMPANAN'] ?? 0);
                 $outg = (int) ($t['PENARIKAN'] ?? 0);
                 $total += $in_ - $outg;
-                $saveRows[] = ['no' => $i + 1, 'date' => $date, 'in' => $in_, 'out' => $outg, 'total' => $total];
+                $saveRows[] = ['no' => $i + 1, 'date' => $dSave, 'in' => $in_, 'out' => $outg, 'total' => $total];
 
                 $pokok = (int) ($t['PENCAIRAN_PINJAMAN'] ?? 0);
                 $bunga = (int) ($loans[$id][$pid]['interest'] ?? 0);
@@ -156,7 +181,7 @@ final class MemberSheet
                         ? 'Cicilan ke-' . $fmt(reset($groups)['items'])
                         : implode('; ', array_map(static fn (array $g): string => 'Pinj. ' . \App\Helpers\Money::format($g['p'], false) . ': cicilan ke-' . $fmt($g['items']), $groups));
                 }
-                $loanRows[] = ['no' => $i + 1, 'date' => $date, 'pokok' => $pokok, 'bunga' => $bunga, 'bayar' => $bayar, 'sisa' => $remain, 'note' => implode('; ', $notes)];
+                $loanRows[] = ['no' => $i + 1, 'date' => $dLoan, 'pokok' => $pokok, 'bunga' => $bunga, 'bayar' => $bayar, 'sisa' => $remain, 'note' => implode('; ', $notes)];
             }
 
             $s = $share['members'][$id] ?? ['saver' => 0, 'borrower' => 0];
@@ -168,9 +193,9 @@ final class MemberSheet
                 ],
                 'period' => (string) $period['name'],
                 'as_of'  => $share['as_of'],
-                'note'   => $share['excel']
+                'note'   => !is_head() ? '' : ($share['excel']
                     ? 'Bagi hasil adalah perkiraan mengikuti perhitungan Excel koperasi: cicilan dianggap dibayar sesuai jadwal. Belum dikurangi sisa pinjaman.'
-                    : 'Bagi hasil adalah perkiraan' . ($share['as_of'] !== null ? ' per data ' . month_label((string) $share['as_of']) : '') . '; cicilan yang belum dibayar dihitung sesuai jadwal. Belum dikurangi sisa pinjaman.',
+                    : 'Bagi hasil adalah perkiraan' . ($share['as_of'] !== null ? ' per data ' . month_label((string) $share['as_of']) : '') . '; cicilan yang belum dibayar dihitung sesuai jadwal. Belum dikurangi sisa pinjaman.'),
                 'loan'   => ['rows' => $loanRows, 'remaining' => $remain],
                 'saving' => [
                     'rows' => $saveRows, 'total' => $total, 'saver_share' => (int) $s['saver'], 'loan_total' => $disbursed,

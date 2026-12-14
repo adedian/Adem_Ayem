@@ -75,11 +75,20 @@ function sqlFails(callable $fn): bool
 }
 
 // ======================= aturan tanggal (murni) =======================
-check('tanggal: terima 15 Jan -> 15 Feb, 15 Mar, 15 Apr', DueSchedule::dates('2026-01-15', 3) === ['2026-02-15', '2026-03-15', '2026-04-15']);
-check('tanggal: 31 Jan -> akhir Feb, lalu 31 Mar, 30 Apr, 31 Mei (tidak terseret ke tanggal 28)', DueSchedule::dates('2026-01-31', 4) === ['2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
-check('tanggal: tahun kabisat memakai 29 Feb', DueSchedule::dates('2028-01-31', 1) === ['2028-02-29'] && DueSchedule::dates('2028-01-30', 1) === ['2028-02-29']);
-check('tanggal: pergantian tahun (31 Des -> 31 Jan, 28 Feb)', DueSchedule::dates('2026-12-31', 2) === ['2027-01-31', '2027-02-28']);
-check('tanggal: 30 Nov -> 30 Des, 30 Jan', DueSchedule::dates('2026-11-30', 2) === ['2026-12-30', '2027-01-30']);
+check('tanggal: bawaan = Minggu pertama (minggu 1, hari 7) dari pengaturan', DueSchedule::rule() === ['week' => 1, 'weekday' => 7]);
+check('tanggal: terima 15 Jan 2026 -> Minggu pertama Feb, Mar, Apr (1 Feb, 1 Mar, 5 Apr)', DueSchedule::dates('2026-01-15', 3) === ['2026-02-01', '2026-03-01', '2026-04-05']);
+check('tanggal: hari persetujuan tidak berpengaruh, hanya bulannya (31 Jan = 1 Jan)', DueSchedule::dates('2026-01-31', 3) === DueSchedule::dates('2026-01-01', 3));
+check('tanggal: pergantian tahun (31 Des 2026 -> 3 Jan 2027, 7 Feb 2027)', DueSchedule::dates('2026-12-31', 2) === ['2027-01-03', '2027-02-07']);
+check('tanggal: Feb kabisat 2028 -> 6 Feb (hari Minggu)', DueSchedule::dates('2028-01-10', 1) === ['2028-02-06']);
+check('tanggal: semua hasil hari Minggu dan di minggu pertama (tanggal 1-7)', (function (): bool {
+    foreach (DueSchedule::dates('2026-01-01', 12) as $d) {
+        if ((int) date('N', strtotime($d)) !== 7 || (int) date('j', strtotime($d)) > 7) {
+            return false;
+        }
+    }
+    return true;
+})());
+check('tanggal: aturan lain (Sabtu minggu kedua) dihitung benar: Jan 2027 -> 9 Jan', DueSchedule::dates('2026-12-05', 1, ['week' => 2, 'weekday' => 6]) === ['2027-01-09']);
 check('tanggal: tenor 1 menghasilkan satu tanggal', count(DueSchedule::dates('2026-05-10', 1)) === 1);
 $bad = false;
 try {
@@ -137,12 +146,12 @@ check('menunggu: jadwal tetap tak bisa diubah lewat SQL (trigger lama tetap berl
 ValidationService::approve(req(), $head, $loanTrx, ver($loanTrx), null);
 $expect = DueSchedule::dates($todayDate, 3);
 $got    = array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date');
-check('disetujui: due_date = tanggal disetujui + n bulan untuk tiap cicilan', $got === $expect);
+check('disetujui: due_date = Minggu pertama bulan ke-n sesudah bulan disetujui untuk tiap cicilan', $got === $expect);
 $a = Database::select("SELECT * FROM audit_logs WHERE action = 'LOAN_SCHEDULE_DATED' ORDER BY id DESC LIMIT 1")[0] ?? null;
 $after = $a === null ? [] : (array) json_decode((string) $a['after_data'], true);
 check('disetujui: audit LOAN_SCHEDULE_DATED memuat tanggal disetujui, jatuh tempo pertama dan terakhir', $a !== null && ($after['approved_on'] ?? '') === $todayDate && ($after['first_due'] ?? '') === $expect[0] && ($after['last_due'] ?? '') === $expect[2]);
 check('disetujui: due_month_id (bulan siklus) tidak berubah', (int) one('SELECT COUNT(*) FROM loan_installments WHERE loan_id = ? AND due_month_id IS NOT NULL', [$loanId]) === 3);
-check('disetujui: tanggal sekali terisi tidak bisa diubah lagi', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET due_date = '2030-01-01' WHERE loan_id = {$loanId}")));
+check('disetujui: tanggal tidak boleh dikosongkan lagi (NULL ditolak)', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET due_date = NULL WHERE loan_id = {$loanId}")));
 check('disetujui: nominal cicilan tetap terkunci', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET amount_due = amount_due + 1 WHERE loan_id = {$loanId}")));
 check('disetujui: stamp kedua tidak menimpa dan tidak mengisi ulang', DueSchedule::stamp($pdo, $loanTrx, '2031-01-01') === [] && array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $expect);
 check('view status: due_date efektif = tanggal nyata', array_column(Database::select('SELECT due_date FROM v_installment_status WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $expect);
@@ -238,6 +247,58 @@ check('hari ini: panel dashboard membawa ringkasan hari ini', OverdueService::pa
 // dashboard anggota: cicilan berikutnya memakai tanggal nyata
 $card = Dashboard::member(2);
 check('dashboard anggota: cicilan berikutnya membawa due_date', isset($card['next']['due_date']) && $card['next']['due_date'] === $todayDate);
+
+// ======================= aturan hari/minggu bisa diubah Superadmin; cicilan belum dibayar ikut bergeser =======================
+$saveRule = static function (int $week, int $weekday) use ($head): array {
+    $in = \App\Services\SettingsService::values();
+    $in['due_week_of_month'] = (string) $week;
+    $in['due_weekday'] = (string) $weekday;
+    [$errs, $clean] = \App\Services\SettingsService::validate($in);
+    if ($errs !== []) {
+        return ['errors' => $errs];
+    }
+    \App\Services\SettingsService::$lastReapply = null;
+    $changed = \App\Services\SettingsService::save(req(), $head, $clean);
+    return ['changed' => $changed, 'reapply' => \App\Services\SettingsService::$lastReapply];
+};
+$dueOf  = static fn (int $loan): array => array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loan]), 'due_date');
+$amtOf  = static fn (int $loan): array => array_column(Database::select('SELECT amount_due FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loan]), 'amount_due');
+$sunday = $dueOf($loanId);   // pinjaman yang disetujui di atas: Minggu pertama
+$amtBefore = $amtOf($loanId);
+// cicilan ke-1 pinjaman itu dibayar (ada riwayat pembayaran) => terkunci
+$payFirst = $tid('ANGSURAN', 4, 2, 100000, $todayDate);
+$firstInst = (int) one('SELECT id FROM loan_installments WHERE loan_id = ? AND seq = 1', [$loanId]);
+$pdo->prepare('INSERT INTO installment_payments (transaction_id, installment_id, amount) VALUES (?,?,?)')->execute([$payFirst, $firstInst, 100000]);
+$pdo->exec("UPDATE transactions SET status = 'MENUNGGU_VALIDASI' WHERE id = {$payFirst}");
+$pdo->exec("UPDATE transactions SET status = 'DISETUJUI' WHERE id = {$payFirst}");
+check('aturan: SQL langsung menggeser cicilan yang SUDAH ada pembayarannya ditolak trigger', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET due_date = '2030-01-01' WHERE id = {$firstInst}")));
+$nl = $mkLoan(3, 2, [null, null], [$mid1, $mid0]);   // pinjaman lama tanpa tanggal, belum dibayar
+$r = $saveRule(2, 6);   // minggu kedua, Sabtu
+check('aturan: simpan pengaturan hari/minggu berhasil dan menghasilkan ringkasan penerapan', isset($r['changed']) && in_array('due_weekday', $r['changed'], true) && in_array('due_week_of_month', $r['changed'], true) && is_array($r['reapply']));
+$now = $dueOf($loanId);
+check('aturan: cicilan yang SUDAH dibayar tidak berubah tanggalnya', $now[0] === $sunday[0]);
+$sat = static function (string $ref): string {
+    return DueSchedule::weekdayOfMonth((int) substr($ref, 0, 4), (int) substr($ref, 5, 2), 2, 6);
+};
+check('aturan: cicilan belum dibayar pindah ke Sabtu minggu kedua di BULAN YANG SAMA', $now[1] === $sat($sunday[1]) && $now[2] === $sat($sunday[2]) && substr($now[1], 0, 7) === substr($sunday[1], 0, 7));
+check('aturan: nominal tagihan dan riwayat pembayaran tidak berubah, tidak ada pembayaran ganda', $amtOf($loanId) === $amtBefore && (int) one('SELECT COUNT(*) FROM installment_payments WHERE installment_id = ?', [$firstInst]) === 1 && (int) one('SELECT SUM(amount) FROM installment_payments WHERE installment_id = ?', [$firstInst]) === 100000);
+$nlDue = $dueOf($nl['loan']);
+check('aturan: pinjaman lama tanpa tanggal mendapat tanggal aturan baru di bulan jatuh temponya', $nlDue === [$sat($m1 . '-01'), $sat($m0 . '-01')] || $nlDue === [$sat(date('Y-m-01', strtotime($m1))), $sat(date('Y-m-01', strtotime($m0)))]);
+check('aturan: status view memakai tanggal baru', array_column(Database::select('SELECT due_date FROM v_installment_status WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $now);
+$ra = Database::select("SELECT * FROM audit_logs WHERE action = 'LOAN_SCHEDULE_REAPPLIED' ORDER BY id DESC LIMIT 1")[0] ?? null;
+check('aturan: audit LOAN_SCHEDULE_REAPPLIED mencatat jumlah cicilan dan aturan', $ra !== null && (int) (json_decode((string) $ra['after_data'], true)['installments'] ?? -1) >= 3 && (int) (json_decode((string) $ra['after_data'], true)['weekday'] ?? 0) === 6);
+$again = $saveRule(2, 6);
+check('aturan: menyimpan tanpa perubahan tidak menggeser apa pun (idempoten)', $again['changed'] === [] && $again['reapply'] === null && $dueOf($loanId) === $now);
+$bad = $saveRule(9, 7);
+check('aturan: nilai di luar pilihan ditolak', isset($bad['errors']['due_week_of_month']));
+// pinjaman baru disetujui memakai aturan yang berlaku saat itu
+DueSchedule::pretendApprovalDate('2026-12-05');
+check('aturan: pinjaman baru memakai aturan yang berlaku (Sabtu minggu kedua Jan 2027 = 9 Jan)', DueSchedule::dates(DueSchedule::approvalDate(), 1) === ['2027-01-09']);
+DueSchedule::pretendApprovalDate(null);
+$back = $saveRule(1, 7);
+$restored = $dueOf($loanId);
+check('aturan: dikembalikan ke Minggu pertama menggeser cicilan belum dibayar kembali; yang sudah dibayar tetap', $restored === $sunday && $dueOf($nl['loan']) !== $nlDue && (int) $back['reapply']['installments'] >= 3);
+check('aturan: tanggal baru tetap menghasilkan status terlambat/belum sesuai tanggal', DueSchedule::status($restored[1], 1, date('Y-m-d', strtotime($restored[1] . ' +1 day')))['key'] === 'TERLAMBAT' && DueSchedule::status($restored[1], 1, $restored[1])['key'] === 'HARI_INI');
 
 echo "\n";
 if ($failed === []) {

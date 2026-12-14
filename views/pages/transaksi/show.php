@@ -95,14 +95,14 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
             </tbody>
         </table>
     </div>
-    <?php if (!$isCounted): ?><p class="muted">Jadwal ini baru berlaku setelah pencairan disetujui. Tanggal jatuh tempo ditetapkan saat itu: tanggal disetujui ditambah n bulan (hari yang sama tiap bulan); kolom di atas masih menampilkan bulan siklus.</p><?php endif; ?>
+    <?php if (!$isCounted): ?><?php if (is_head()): ?><p class="muted">Jadwal ini baru berlaku setelah pencairan disetujui. Tanggal jatuh tempo ditetapkan saat itu: hari dan minggu jatuh tempo di Pengaturan (bawaan Minggu pertama) pada bulan ke-n sesudah disetujui; kolom di atas masih menampilkan bulan siklus.</p><?php endif; ?><?php endif; ?>
 </section>
 
 <?php endif; ?>
 <?php if ($isPayment): ?>
 <section class="card">
     <h2 class="card__title">Pembagian ke cicilan</h2>
-    <p class="muted">Dibagikan otomatis ke cicilan paling tua dulu, tanpa denda. Boleh sebagian dan boleh melunasi lebih awal.<?= $trx['status'] === 'DRAFT' ? ' Pembagian dihitung ulang saat diajukan, memakai keadaan terbaru.' : '' ?></p>
+    <?php if (is_head()): ?><p class="muted">Dibagikan otomatis ke cicilan paling tua dulu, tanpa denda. Boleh sebagian dan boleh melunasi lebih awal.<?= $trx['status'] === 'DRAFT' ? ' Pembagian dihitung ulang saat diajukan, memakai keadaan terbaru.' : '' ?></p><?php endif; ?>
     <?php if ($allocations === []): ?>
         <p class="empty">Tidak ada pembagian.</p>
     <?php else: ?>
@@ -153,7 +153,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
     <?php if (!$vd['eligible']): ?>
         <div class="alert alert--warning" role="note">Anda tidak bisa memvalidasi transaksi ini. <?= e((string) $vd['reason']) ?></div>
     <?php else: ?>
-        <p class="muted">Periksa isi transaksi di atas. Setelah <strong>disetujui</strong>, transaksi langsung dihitung dalam saldo dan tidak bisa diubah. Yang <strong>ditolak</strong> final; pembuatnya harus mencatat ulang.</p>
+        <?php if (is_head()): ?><p class="muted">Periksa isi transaksi di atas. Setelah <strong>disetujui</strong>, transaksi langsung dihitung dalam saldo dan tidak bisa diubah. Yang <strong>ditolak</strong> final; pembuatnya harus mencatat ulang.</p><?php endif; ?>
         <div class="actions">
             <form class="inline" method="post" action="<?= e(url('/validasi/' . (int) $trx['id'] . '/setujui')) ?>">
                 <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($trx['updated_at']) ?>">
@@ -189,7 +189,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
     <?php if ($reversal['blocked'] !== null): ?>
         <div class="alert alert--warning" role="note">Koreksi belum bisa diajukan. <?= e($reversal['blocked']) ?></div>
     <?php elseif ($reversal['can']): $imp = \App\Services\ReversalService::impact((string) $trx['type'], (int) $trx['amount']); ?>
-        <p class="muted">Transaksi yang sudah disetujui tidak bisa diubah atau dihapus. Salah catat dikoreksi dengan <strong>transaksi pembalik</strong>: nominalnya sama persis dan harus disetujui validator. Bila disetujui, kas <strong><?= $imp['cash_delta'] >= 0 ? 'bertambah' : 'berkurang' ?> <?= e(money(abs($imp['cash_delta']))) ?></strong><?= $imp['savings_delta'] !== 0 ? ' dan saldo tabungan anggota <strong>' . ($imp['savings_delta'] > 0 ? 'bertambah ' : 'berkurang ') . e(money(abs($imp['savings_delta']))) . '</strong>' : '' ?>. Untuk koreksi sebagian: balik, lalu catat ulang dengan nominal yang benar.</p>
+        <?php if (is_head()): ?><p class="muted">Transaksi yang sudah disetujui tidak bisa diubah atau dihapus. Salah catat dikoreksi dengan <strong>transaksi pembalik</strong>: nominalnya sama persis dan harus disetujui validator. Bila disetujui, kas <strong><?= $imp['cash_delta'] >= 0 ? 'bertambah' : 'berkurang' ?> <?= e(money(abs($imp['cash_delta']))) ?></strong><?= $imp['savings_delta'] !== 0 ? ' dan saldo tabungan anggota <strong>' . ($imp['savings_delta'] > 0 ? 'bertambah ' : 'berkurang ') . e(money(abs($imp['savings_delta']))) . '</strong>' : '' ?>. Untuk koreksi sebagian: balik, lalu catat ulang dengan nominal yang benar.</p><?php endif; ?>
         <details class="disclosure">
             <summary class="btn btn--secondary">Ajukan koreksi (pembalik)</summary>
             <form class="disclosure__body" method="post" action="<?= e(url('/transaksi/' . (int) $trx['id'] . '/koreksi')) ?>">

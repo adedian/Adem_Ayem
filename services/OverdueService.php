@@ -12,7 +12,7 @@ use App\Core\Database;
  *   - cicilan dari pinjaman yang berlaku (pencairan DISETUJUI dan belum dibalik);
  *   - masih ada sisa (jadwal - pembayaran DISETUJUI > 0). Pembayaran yang masih MENUNGGU VALIDASI belum mengurangi;
  *   - bulan jatuh tempo sudah LEWAT (kurang dari bulan berjalan).
- * Tanggal jatuh tempo = due_date cicilan (pinjaman disetujui sejak migrasi 012: tanggal persetujuan + n bulan); pinjaman
+ * Tanggal jatuh tempo = due_date cicilan (pinjaman disetujui sejak migrasi 012: Minggu pertama bulan ke-n sesudah disetujui, atau aturan di Pengaturan); pinjaman
  * lama tanpa tanggal memakai akhir bulan jatuh tempo. Hari keterlambatan dihitung dari tanggal itu sampai hari ini (zona
  * waktu aplikasi: koneksi database diset +07:00, sama dengan PHP). Jatuh tempo HARI INI belum menunggak. Cicilan yang
  * belum jatuh tempo TIDAK dihitung. Pembayaran sebagian hanya menyisakan sisa kewajiban cicilan itu.

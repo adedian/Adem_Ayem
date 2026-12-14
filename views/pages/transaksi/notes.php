@@ -9,7 +9,7 @@ $filterActive = $filters['type'] !== '' || $filters['status'] !== '' || $filters
         <h2 class="card__title">Catatan Pinjaman &amp; Simpanan <span class="muted">· <?= (int) $pager['total'] ?></span></h2>
         <?= \App\Core\View::include('partials/print-button', ['key' => 'catatan', 'canExport' => \App\Core\Gate::allows($user, 'report.export'), 'excelPath' => '/cetak/catatan/excel']) ?>
     </div>
-    <p class="muted">Catatan ini dibuat otomatis dari transaksi simpanan, penarikan, pinjaman, dan angsuran, lalu ikut berubah bila transaksinya divalidasi, ditolak, dibatalkan, dikoreksi, atau dihapus. Satu transaksi = satu catatan.</p>
+    <?php if (is_head()): ?><p class="muted">Catatan ini dibuat otomatis dari transaksi simpanan, penarikan, pinjaman, dan angsuran, lalu ikut berubah bila transaksinya divalidasi, ditolak, dibatalkan, dikoreksi, atau dihapus. Satu transaksi = satu catatan.</p><?php endif; ?>
 
     <div class="stats">
         <div class="stat"><span class="stat__label">Jumlah catatan</span><strong class="stat__value"><?= (int) $totals['n'] ?></strong><span class="stat__hint">sesuai saringan</span></div>

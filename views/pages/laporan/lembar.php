@@ -26,7 +26,7 @@ $other   = $kind === 'pinjaman' ? 'tabungan' : 'pinjaman';
             <button type="button" class="btn btn--primary" data-print>Cetak</button>
         </div>
     </div>
-    <p class="muted">Ukuran A4 tegak. Pada kotak cetak peramban, matikan "Header dan footer" dan nyalakan "Background graphics" agar warna kepala tabel ikut tercetak.</p>
+    <?php if (is_head()): ?><p class="muted">Ukuran A4 tegak. Pada kotak cetak peramban, matikan "Header dan footer" dan nyalakan "Background graphics" agar warna kepala tabel ikut tercetak.</p><?php endif; ?>
     <?php if ($single === null): ?>
     <form class="toolbar" method="get" action="<?= e(url('/laporan/anggota/cetak/' . $kind)) ?>">
         <?= \App\Core\View::include('partials/member-filter', ['p' => ['value' => (int) $filters['anggota']]]) ?>

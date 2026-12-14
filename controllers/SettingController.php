@@ -35,8 +35,14 @@ final class SettingController extends BaseController
         if ($errors !== []) {
             return $this->backWithErrors('/sistem/pengaturan', $errors, ['s' => $input]);
         }
+        SettingsService::$lastReapply = null;
         $changed = SettingsService::save($request, Auth::user(), $clean);
-        Session::flash('success', $changed === [] ? 'Tidak ada perubahan.' : count($changed) . ' pengaturan disimpan.');
+        $msg = $changed === [] ? 'Tidak ada perubahan.' : count($changed) . ' pengaturan disimpan.';
+        if (SettingsService::$lastReapply !== null) {
+            $r = SettingsService::$lastReapply;
+            $msg .= ' Jatuh tempo ' . $r['installments'] . ' cicilan yang belum dibayar (' . $r['loans'] . ' pinjaman) digeser ke aturan baru; yang sudah ada pembayarannya tidak diubah.';
+        }
+        Session::flash('success', $msg);
         return $this->redirect('/sistem/pengaturan');
     }
 }

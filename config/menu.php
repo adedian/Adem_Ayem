@@ -26,6 +26,7 @@ return [
 
     ['label' => 'Informasi', 'items' => [
         ['label' => 'Pusat Informasi', 'path' => '/informasi', 'icon' => 'info', 'can' => ['announcement.view'], 'phase' => 23, 'available' => true],
+        ['label' => 'Catatan Internal', 'path' => '/catatan-internal', 'icon' => 'shield', 'can' => ['internal_note.manage'], 'phase' => 25, 'available' => true],
     ]],
 
     ['label' => 'Validasi', 'items' => [

@@ -26,6 +26,81 @@ final class ExpenseService
     public const MAX_AMOUNT = 50000000;
     public const FUND = 'SHU';
 
+    public const MAX_LINES = 50;
+
+    /**
+     * Uraian biaya dari isian. Baris yang kosong semua diabaikan. Tanpa kunci 'items' (isian lama: satu nominal) dibuat satu baris
+     * dari keperluan dan nominalnya, jadi pemanggil lama tetap jalan.
+     * @param array<string,mixed> $in
+     * @return array{0:array<string,string>,1:array<int,array{line_no:int,description:string,qty:?string,unit:?string,amount:int}>} [galat per kolom, baris bersih]
+     */
+    public static function parseItems(array $in): array
+    {
+        $errors = [];
+        $items  = [];
+        if (!isset($in['items'])) {
+            $raw = trim((string) ($in['amount'] ?? ''));
+            $n   = Money::parse($raw);
+            if ($raw === '') {
+                $errors['amount'] = 'Nominal wajib diisi.';
+            } elseif ($n === null) {
+                $errors['amount'] = 'Nominal: isi dengan angka bulat rupiah tanpa desimal, mis. 45.000.';
+            } elseif ($n <= 0) {
+                $errors['amount'] = 'Nominal harus lebih dari nol.';
+            } else {
+                $items[] = ['line_no' => 1, 'description' => clean_text($in['category'] ?? ''), 'qty' => null, 'unit' => null, 'amount' => $n];
+            }
+            return [$errors, $items];
+        }
+        $rows = is_array($in['items']) ? array_values($in['items']) : [];
+        foreach ($rows as $i => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $desc = clean_text($row['description'] ?? '');
+            $qty  = trim((string) ($row['qty'] ?? ''));
+            $unit = clean_text($row['unit'] ?? '');
+            $amt  = trim((string) ($row['amount'] ?? ''));
+            if ($desc === '' && $qty === '' && $unit === '' && $amt === '') {
+                continue;   // baris kosong
+            }
+            $no = count($items) + 1;
+            $key = "items.{$i}";
+            if ($desc === '') {
+                $errors["{$key}.description"] = "Uraian {$no}: nama uraian wajib diisi.";
+            } elseif (mb_strlen($desc) > 160) {
+                $errors["{$key}.description"] = "Uraian {$no}: nama uraian maksimal 160 karakter.";
+            }
+            $qtyClean = null;
+            if ($qty !== '') {
+                $q = str_replace(',', '.', $qty);
+                if (preg_match('/^\d{1,10}(\.\d{1,2})?$/', $q) !== 1 || (float) $q <= 0) {
+                    $errors["{$key}.qty"] = "Uraian {$no}: jumlah harus angka lebih dari nol (maksimal 2 desimal).";
+                } else {
+                    $qtyClean = $q;
+                }
+            }
+            if (mb_strlen($unit) > 20) {
+                $errors["{$key}.unit"] = "Uraian {$no}: satuan maksimal 20 karakter.";
+            }
+            $n = Money::parse($amt);
+            if ($amt === '') {
+                $errors["{$key}.amount"] = "Uraian {$no}: nominal wajib diisi.";
+            } elseif ($n === null) {
+                $errors["{$key}.amount"] = "Uraian {$no}: nominal harus angka bulat rupiah tanpa desimal.";
+            } elseif ($n <= 0) {
+                $errors["{$key}.amount"] = "Uraian {$no}: nominal harus lebih dari nol.";
+            }
+            $items[] = ['line_no' => $no, 'description' => $desc, 'qty' => $qtyClean, 'unit' => $unit === '' ? null : $unit, 'amount' => $n ?? 0];
+        }
+        if ($items === []) {
+            $errors['items'] = 'Tambahkan minimal satu uraian biaya.';
+        } elseif (count($items) > self::MAX_LINES) {
+            $errors['items'] = 'Uraian terlalu banyak (maksimal ' . self::MAX_LINES . ' baris).';
+        }
+        return [$errors, $items];
+    }
+
     /**
      * @param array<string,mixed> $in
      * @return array{0:array<string,string>,1:array<string,mixed>} [galat, data bersih]
@@ -34,11 +109,13 @@ final class ExpenseService
     {
         $category   = clean_text($in['category'] ?? '');
         $description = clean_text($in['description'] ?? '');
-        $amountRaw  = trim((string) ($in['amount'] ?? ''));
+        [$itemErrors, $items] = self::parseItems($in);
+        $total = (int) array_sum(array_column($items, 'amount'));
         $data = [
             'category'          => $category,
             'period_month_id'   => (int) ($in['period_month_id'] ?? 0),
-            'amount'            => Money::parse($amountRaw) ?? 0,
+            'amount'            => $total,   // total = jumlah seluruh uraian (dihitung server; satu-satunya angka yang mengurangi kas)
+            'items'             => $items,
             'trx_date'          => trim((string) ($in['trx_date'] ?? '')),
             'description'       => $description === '' ? null : $description,
             'confirm_duplicate' => !empty($in['confirm_duplicate']),
@@ -52,14 +129,16 @@ final class ExpenseService
         if ($data['period_month_id'] <= 0) {
             $errors['period_month_id'] = 'Bulan wajib dipilih.';
         }
-        if ($amountRaw === '') {
-            $errors['amount'] = 'Nominal wajib diisi.';
-        } elseif (Money::parse($amountRaw) === null) {
-            $errors['amount'] = 'Nominal: isi dengan angka bulat rupiah tanpa desimal, mis. 45.000.';
-        } elseif ($data['amount'] <= 0) {
-            $errors['amount'] = 'Nominal harus lebih dari nol.';
-        } elseif ($data['amount'] > self::MAX_AMOUNT) {
-            $errors['amount'] = 'Nominal terlalu besar (maksimum ' . Money::format(self::MAX_AMOUNT) . ' per biaya). Periksa kembali jumlah nolnya.';
+        $errors += $itemErrors;
+        // Total yang dikirim formulir (hitungan di layar) harus sama dengan jumlah uraian; selisih berarti ada yang salah ketik.
+        if (isset($in['items']) && trim((string) ($in['amount'] ?? '')) !== '' && $itemErrors === []) {
+            $posted = Money::parse(trim((string) $in['amount']));
+            if ($posted === null || $posted !== $total) {
+                $errors['amount'] = 'Total (' . Money::format($posted ?? 0) . ') tidak sama dengan jumlah uraian (' . Money::format($total) . '). Periksa kembali nominal tiap uraian.';
+            }
+        }
+        if ($itemErrors === [] && $total > self::MAX_AMOUNT) {
+            $errors['amount'] = 'Total terlalu besar (maksimum ' . Money::format(self::MAX_AMOUNT) . ' per biaya). Periksa kembali jumlah nolnya.';
         }
         $date = \DateTime::createFromFormat('!Y-m-d', $data['trx_date']);
         if ($date === false || $date->format('Y-m-d') !== $data['trx_date']) {
@@ -86,6 +165,7 @@ final class ExpenseService
                 ->execute([$num['trx_no'], $num['doc_no'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $actor['id']]);
             $id = (int) $pdo->lastInsertId();
             $pdo->prepare('INSERT INTO expenses (transaction_id, category, fund_source) VALUES (?, ?, ?)')->execute([$id, $data['category'], self::FUND]);
+            self::writeItems($pdo, $id, $data['items']);
 
             AuditLog::record($request, $actor, 'EXPENSE_CREATED', 'transaction', $id, $num['doc_no'], null, self::snapshot($data), $pdo);
             if ($submit) {
@@ -110,13 +190,15 @@ final class ExpenseService
             }
             self::assertRecordable($pdo, $actor, $data, $id);
 
-            $before = self::snapshot(self::rowData($trx));
+            $before = self::snapshot(self::rowData($trx) + ['items' => self::loadItems($pdo, $id)]);
             $after  = self::snapshot($data);
             $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
             if ($changed !== []) {
                 $pdo->prepare('UPDATE transactions SET period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
                     ->execute([$data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
                 $pdo->prepare('UPDATE expenses SET category = ? WHERE transaction_id = ?')->execute([$data['category'], $id]);
+                $pdo->prepare('DELETE FROM expense_items WHERE transaction_id = ?')->execute([$id]);   // draft: uraian diganti seluruhnya, dalam transaksi yang sama
+                self::writeItems($pdo, $id, $data['items']);
                 AuditLog::record($request, $actor, 'EXPENSE_UPDATED', 'transaction', $id, (string) $trx['doc_no'],
                     array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
             }
@@ -137,6 +219,7 @@ final class ExpenseService
             if ($trx['status'] !== 'DRAFT') {
                 throw RuleViolation::field('_form', 'Biaya ini sudah ' . TransactionFlow::statusPhrase((string) $trx['status']) . ', tidak bisa diajukan lagi.');
             }
+            self::assertTotalMatches($pdo, $id, (int) $trx['amount']);
             self::assertRecordable($pdo, $actor, self::rowData($trx) + ['confirm_duplicate' => true], $id);
             TransactionFlow::move($pdo, $request, $actor, $trx, 'MENUNGGU_VALIDASI', null, 'EXPENSE_SUBMITTED');
         });
@@ -173,7 +256,8 @@ final class ExpenseService
     public static function listAll(int $limit = 300): array
     {
         return Database::select(
-            "SELECT t.id, t.doc_no, t.trx_date, t.amount, t.status, t.description, t.updated_at, t.created_by, t.source, e.category, e.fund_source, pm.month_date, cu.name AS creator_name
+            "SELECT t.id, t.doc_no, t.trx_date, t.amount, t.status, t.description, t.updated_at, t.created_by, t.source, e.category, e.fund_source, pm.month_date, cu.name AS creator_name,
+                    (SELECT COUNT(*) FROM expense_items xi WHERE xi.transaction_id = t.id) AS n_items
              FROM transactions t
              JOIN expenses e ON e.transaction_id = t.id
              JOIN period_months pm ON pm.id = t.period_month_id
@@ -281,6 +365,85 @@ final class ExpenseService
         return [
             'category' => (string) $data['category'], 'period_month_id' => (int) $data['period_month_id'], 'amount' => (int) $data['amount'],
             'trx_date' => (string) $data['trx_date'], 'description' => $data['description'] ?? null, 'fund_source' => self::FUND,
+            'items' => json_encode(array_map(static fn (array $i): array => [(string) $i['description'], $i['qty'] === null ? null : (string) $i['qty'], $i['unit'], (int) $i['amount']], (array) ($data['items'] ?? [])), JSON_UNESCAPED_UNICODE),
+        ];
+    }
+
+    // ------------------------------------------------------------------ uraian
+
+    /**
+     * Uraian satu biaya berurutan. Biaya lama (sebelum migrasi 020) tidak punya baris: ditampilkan sebagai satu baris keperluan + nominal.
+     * @return array<int,array{line_no:int,description:string,qty:?string,unit:?string,amount:int}>
+     */
+    public static function items(int $id): array
+    {
+        return self::loadItems(Database::pdo(), $id, true);
+    }
+
+    /** @return array<int,array{line_no:int,description:string,qty:?string,unit:?string,amount:int}> */
+    private static function loadItems(\PDO $pdo, int $id, bool $legacyFallback = false): array
+    {
+        $stmt = $pdo->prepare('SELECT line_no, description, qty, unit, amount FROM expense_items WHERE transaction_id = ? ORDER BY line_no');
+        $stmt->execute([$id]);
+        $items = array_map(static fn (array $r): array => [
+            'line_no' => (int) $r['line_no'], 'description' => (string) $r['description'], 'qty' => $r['qty'] === null ? null : rtrim(rtrim((string) $r['qty'], '0'), '.'),
+            'unit' => $r['unit'] === null ? null : (string) $r['unit'], 'amount' => (int) $r['amount'],
+        ], $stmt->fetchAll());
+        if ($items === [] && $legacyFallback) {
+            $q = $pdo->prepare("SELECT t.amount, e.category, t.description FROM transactions t JOIN expenses e ON e.transaction_id = t.id WHERE t.id = ?");
+            $q->execute([$id]);
+            if (($r = $q->fetch()) !== false) {
+                $items[] = ['line_no' => 1, 'description' => (string) ($r['description'] ?: $r['category']), 'qty' => null, 'unit' => null, 'amount' => (int) $r['amount']];
+            }
+        }
+        return $items;
+    }
+
+    /** @param array<int,array{line_no:int,description:string,qty:?string,unit:?string,amount:int}> $items */
+    private static function writeItems(\PDO $pdo, int $id, array $items): void
+    {
+        $ins = $pdo->prepare('INSERT INTO expense_items (transaction_id, line_no, description, qty, unit, amount) VALUES (?,?,?,?,?,?)');
+        foreach (array_values($items) as $i => $it) {
+            $ins->execute([$id, $i + 1, $it['description'], $it['qty'], $it['unit'], $it['amount']]);
+        }
+    }
+
+    /** Penjaga terakhir sebelum diajukan: total transaksi harus sama dengan jumlah uraiannya (bila ada uraian). */
+    private static function assertTotalMatches(\PDO $pdo, int $id, int $total): void
+    {
+        $stmt = $pdo->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM expense_items WHERE transaction_id = ?');
+        $stmt->execute([$id]);
+        $r = $stmt->fetch();
+        if ((int) $r['n'] > 0 && (int) $r['s'] !== $total) {
+            throw RuleViolation::field('amount', 'Total biaya tidak sama dengan jumlah uraiannya. Muat ulang halaman, periksa, lalu simpan ulang.');
+        }
+    }
+
+    /**
+     * Laporan satu biaya untuk pratinjau, PDF, dan Excel: kepala (nomor bukti, tanggal, kategori, keperluan, status) di subjudul, lalu semua uraian dan total.
+     * @return array<string,mixed>|null null bila bukan biaya
+     */
+    public static function report(int $id): ?array
+    {
+        $t = self::find($id);
+        if ($t === null) {
+            return null;
+        }
+        $items = self::items($id);
+        $rows = [];
+        foreach ($items as $it) {
+            $rows[] = ['no' => (int) $it['line_no'], 'desc' => $it['description'], 'qty' => $it['qty'] ?? '', 'unit' => $it['unit'] ?? '', 'amount' => (int) $it['amount']];
+        }
+        $sub = 'No. bukti ' . $t['doc_no'] . ' · Tanggal ' . date_id((string) $t['trx_date']) . ' · Kategori ' . $t['category']
+            . (($t['description'] ?? '') !== '' ? ' · Keperluan: ' . $t['description'] : '') . ' · Status ' . (NoteService::STATUS_LABELS[$t['status']] ?? $t['status']) . ' · Dibebankan ke Kas SHU';
+        return [
+            'key' => 'biaya', 'title' => 'Bukti Biaya ' . $t['doc_no'], 'subtitle' => $sub,
+            'columns' => [
+                ['key' => 'no', 'label' => 'No', 'type' => 'int'], ['key' => 'desc', 'label' => 'Uraian', 'type' => 'text'],
+                ['key' => 'qty', 'label' => 'Jumlah', 'type' => 'text'], ['key' => 'unit', 'label' => 'Satuan', 'type' => 'text'],
+                ['key' => 'amount', 'label' => 'Nominal', 'type' => 'money'],
+            ],
+            'rows' => $rows, 'totals' => ['no' => null, 'desc' => 'TOTAL', 'qty' => '', 'unit' => '', 'amount' => (int) $t['amount']], 'note' => '',
         ];
     }
 }

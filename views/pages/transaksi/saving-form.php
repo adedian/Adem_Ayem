@@ -1,7 +1,7 @@
 <?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
     <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan' ?></h2>
-    <p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p>
+    <?php if (is_head()): ?><p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
@@ -18,7 +18,7 @@
         </div>
 
         <div class="form__row">
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'amount', 'label' => 'Nominal', 'value' => $v('amount'), 'error' => $errors['amount'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'maxlength' => 15, 'placeholder' => '50.000', 'suffix' => 'Rupiah',
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'amount', 'label' => 'Nominal', 'value' => $v('amount'), 'error' => $errors['amount'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'money' => true, 'maxlength' => 15, 'placeholder' => '50.000', 'suffix' => 'Rupiah',
                 'hint' => 'Angka bulat tanpa desimal. Titik pemisah ribuan boleh.']]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal setoran', 'type' => 'date', 'value' => $v('trx_date', $today), 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
         </div>

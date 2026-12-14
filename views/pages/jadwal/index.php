@@ -18,11 +18,11 @@ $statuses = $cicilan ? array_diff_key(S::LABELS, ['LUNAS' => 1]) : array_diff_ke
             <?= \App\Core\View::include('partials/print-button', ['key' => 'jadwal', 'canExport' => $canExport, 'excelPath' => '/cetak/jadwal/excel']) ?>
         </div>
     </div>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Kewajiban pembayaran dari pinjaman yang sudah disetujui, per <strong><?= e(date_id(date('Y-m-d'))) ?></strong>. Halaman ini hanya menampilkan: nominal cicilan dari jadwal pinjaman,
         dibayar dan sisa dari pembayaran angsuran yang <em>sudah disetujui</em> (pembayaran yang menunggu validasi, ditolak, dibatalkan, atau dihapus tidak mengurangi sisa).
-        Jatuh tempo = tanggal pinjaman disetujui + n bulan; <em>Segera jatuh tempo</em> = dalam <?= (int) S::WINDOW_DAYS ?> hari. Tidak ada denda.
-    </p>
+        Jatuh tempo = hari dan minggu yang diatur Superadmin di Pengaturan (bawaan: Minggu pertama) pada bulan ke-n sesudah pinjaman disetujui; <em>Segera jatuh tempo</em> = dalam <?= (int) S::WINDOW_DAYS ?> hari. Tidak ada denda.
+    </p><?php endif; ?>
 
     <div class="stats stats--report stats--jadwal">
         <div class="stat"><span class="stat__label">Total pinjaman aktif</span><strong class="stat__value"><?= e(number_format($summary['active'], 0, ',', '.')) ?></strong><span class="stat__hint">Tagihan <?= e(money($summary['active_total'])) ?></span></div>

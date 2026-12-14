@@ -1,11 +1,11 @@
 <?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
     <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat angsuran' ?></h2>
-    <p class="muted">
+    <?php if (is_head()): ?><p class="muted">
         Isi satu jumlah per anggota. Sistem membaginya ke cicilan <strong>paling tua dulu</strong>; boleh sebagian, boleh melunasi lebih awal, tanpa denda.
         Pinjaman yang dicairkan bulan ini baru bisa dibayar bulan berikutnya. Jumlah tidak boleh melebihi sisa tagihan.
         Lihat <a href="<?= e(url('/transaksi/angsuran/tagihan')) ?>">Tagihan</a> untuk jumlah yang jatuh tempo. Pembagian tampil setelah disimpan.
-    </p>
+    </p><?php endif; ?>
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
@@ -21,7 +21,7 @@
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal pembayaran', 'type' => 'date', 'value' => $v('trx_date', $today), 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
         </div>
 
-        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'amount', 'label' => 'Jumlah dibayar', 'value' => $v('amount'), 'error' => $errors['amount'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'maxlength' => 15, 'placeholder' => '1.100.000', 'suffix' => 'Rupiah',
+        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'amount', 'label' => 'Jumlah dibayar', 'value' => $v('amount'), 'error' => $errors['amount'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'money' => true, 'maxlength' => 15, 'placeholder' => '1.100.000', 'suffix' => 'Rupiah',
             'hint' => 'Angka bulat tanpa desimal.']]) ?>
 
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'description', 'label' => 'Keterangan', 'value' => $v('description'), 'error' => $errors['description'] ?? null, 'maxlength' => 255, 'hint' => 'Opsional.']]) ?>

@@ -3,12 +3,18 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Database;
+use App\Core\Request;
+
 /**
  * Aturan tanggal jatuh tempo angsuran (satu sumber; dipakai saat persetujuan dan oleh semua tampilan).
  *
- * Tanggal jatuh tempo cicilan ke-n = tanggal pinjaman DISETUJUI + n bulan, hari yang sama tiap bulan. Bila bulan tujuan
- * lebih pendek, dipakai hari terakhir bulan itu (31 Januari -> 28/29 Februari -> 31 Maret). Hitungan selalu dari tanggal
- * persetujuan asli, bukan berantai, jadi 31 Januari tidak "terseret" ke tanggal 28 untuk bulan-bulan berikutnya.
+ * Jatuh tempo cicilan ke-n = HARI TETAP pada MINGGU TETAP di bulan ke-n sesudah bulan pinjaman DISETUJUI. Bawaan: Minggu
+ * pertama (hari Minggu pertama) setiap bulan. Hari dan minggunya diatur Superadmin di Pengaturan (due_weekday: 1 Senin .. 7 Minggu;
+ * due_week_of_month: 1..4). Pinjaman disetujui 14 Des 2026 tenor 3 -> Minggu pertama Jan, Feb, Mar 2027 (3, 7, 7).
+ *
+ * Perubahan aturan hanya menggeser cicilan yang BELUM ada pembayarannya (reapply). Cicilan yang sudah ada pembayaran atau
+ * riwayatnya, dan riwayat pembayaran itu sendiri, tidak pernah diubah.
  *
  * Status ditentukan dari tanggal jatuh tempo, sisa kewajiban (hanya pembayaran DISETUJUI yang mengurangi), dan hari ini:
  *   sisa 0                    -> Lunas
@@ -35,27 +41,91 @@ final class DueSchedule
         self::$approvalDateOverride = $date;
     }
 
+    public const DEFAULT_WEEK = 1, DEFAULT_WEEKDAY = 7;   // Minggu pertama
+
     /**
+     * Aturan berlaku (dari tabel settings; bila barisnya belum ada, bawaan Minggu pertama).
+     * @return array{week:int,weekday:int}
+     */
+    public static function rule(): array
+    {
+        $rows = Database::select("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('due_week_of_month', 'due_weekday')");
+        $v = array_column($rows, 'setting_value', 'setting_key');
+        $week    = (int) ($v['due_week_of_month'] ?? self::DEFAULT_WEEK);
+        $weekday = (int) ($v['due_weekday'] ?? self::DEFAULT_WEEKDAY);
+        return [
+            'week'    => $week >= 1 && $week <= 4 ? $week : self::DEFAULT_WEEK,
+            'weekday' => $weekday >= 1 && $weekday <= 7 ? $weekday : self::DEFAULT_WEEKDAY,
+        ];
+    }
+
+    /** Tanggal hari ke-$weekday (ISO: 1 Senin .. 7 Minggu) pada minggu ke-$week bulan itu. Selalu masih di bulan yang sama (minggu 1..4). */
+    public static function weekdayOfMonth(int $year, int $month, int $week, int $weekday): string
+    {
+        $first  = new \DateTimeImmutable(sprintf('%04d-%02d-01', $year, $month));
+        $offset = ($weekday - (int) $first->format('N') + 7) % 7;
+        return $first->modify('+' . ($offset + 7 * ($week - 1)) . ' days')->format('Y-m-d');
+    }
+
+    /**
+     * @param array{week:int,weekday:int}|null $rule null = aturan berlaku
      * @return array<int,string> tanggal Y-m-d untuk cicilan 1..$tenor (indeks 0 = cicilan ke-1)
      */
-    public static function dates(string $approvedOn, int $tenor): array
+    public static function dates(string $approvedOn, int $tenor, ?array $rule = null): array
     {
         $base = \DateTimeImmutable::createFromFormat('!Y-m-d', $approvedOn);
         if ($base === false || $base->format('Y-m-d') !== $approvedOn) {
             throw new \InvalidArgumentException('Tanggal persetujuan tidak valid.');
         }
+        $rule ??= self::rule();
         $year = (int) $base->format('Y');
         $mon  = (int) $base->format('n');
-        $day  = (int) $base->format('j');
         $out  = [];
         for ($n = 1; $n <= $tenor; $n++) {
             $index = $mon - 1 + $n;
-            $y     = $year + intdiv($index, 12);
-            $m     = $index % 12 + 1;
-            $last  = (int) (new \DateTimeImmutable(sprintf('%04d-%02d-01', $y, $m)))->format('t');
-            $out[] = sprintf('%04d-%02d-%02d', $y, $m, min($day, $last));
+            $out[] = self::weekdayOfMonth($year + intdiv($index, 12), $index % 12 + 1, $rule['week'], $rule['weekday']);
         }
         return $out;
+    }
+
+    /**
+     * Terapkan aturan yang berlaku ke cicilan yang BELUM dibayar (belum ada satu pun baris pembayaran, disetujui maupun
+     * dibalik) milik pinjaman yang sudah DISETUJUI: tanggalnya dipindah ke hari/minggu aturan DI BULAN YANG SAMA dengan
+     * tanggal jatuh temponya sekarang (cicilan lama tanpa tanggal: bulan jatuh temponya). Cicilan yang sudah ada pembayaran
+     * dibiarkan; jumlah tagihan, urutan, dan bulan tidak berubah. Dipanggil di dalam transaksi database.
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @return array{installments:int,loans:int,unchanged:int}
+     */
+    public static function reapply(\PDO $pdo, Request $request, array $actor): array
+    {
+        $rule = self::rule();
+        $rows = $pdo->query(
+            "SELECT li.id, li.loan_id, li.seq, li.due_date, pm.month_date
+             FROM loan_installments li
+             JOIN loans l ON l.id = li.loan_id
+             JOIN transactions t ON t.id = l.transaction_id AND t.status = 'DISETUJUI' AND t.deleted_at IS NULL
+             JOIN period_months pm ON pm.id = li.due_month_id
+             WHERE NOT EXISTS (SELECT 1 FROM installment_payments ip WHERE ip.installment_id = li.id)
+             ORDER BY li.loan_id, li.seq"
+        )->fetchAll();
+        $upd = $pdo->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ?');
+        $changed = 0;
+        $unchanged = 0;
+        $loans = [];
+        foreach ($rows as $r) {
+            $ref = (string) ($r['due_date'] ?? $r['month_date']);
+            $new = self::weekdayOfMonth((int) substr($ref, 0, 4), (int) substr($ref, 5, 2), $rule['week'], $rule['weekday']);
+            if ($r['due_date'] === $new) {
+                $unchanged++;
+                continue;
+            }
+            $upd->execute([$new, (int) $r['id']]);
+            $changed++;
+            $loans[(int) $r['loan_id']] = true;
+        }
+        $result = ['installments' => $changed, 'loans' => count($loans), 'unchanged' => $unchanged];
+        AuditLog::record($request, $actor, 'LOAN_SCHEDULE_REAPPLIED', 'setting', null, 'due_rule', null, $result + ['week' => $rule['week'], 'weekday' => $rule['weekday']], $pdo);
+        return $result;
     }
 
     /**

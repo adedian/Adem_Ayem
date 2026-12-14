@@ -17,6 +17,7 @@ $attrs = ''
     . (!empty($f['placeholder']) ? ' placeholder="' . e($f['placeholder']) . '"' : '')
     . (!empty($f['autocomplete']) ? ' autocomplete="' . e($f['autocomplete']) . '"' : ' autocomplete="off"')
     . (!empty($f['inputmode']) ? ' inputmode="' . e($f['inputmode']) . '"' : '')
+    . (!empty($f['money']) ? ' data-money' : '')
     . ($error ? ' aria-invalid="true" aria-describedby="' . e($id) . '_err"' : '')
     // tambah cepat (select saja): lihat enhanceSelect() di app.js
     . (!empty($f['quick']['url']) ? ' data-quick-add="' . e($f['quick']['url']) . '" data-quick-label="' . e($f['quick']['label'] ?? 'pilihan') . '"'

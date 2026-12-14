@@ -6,7 +6,7 @@
             <form class="inline" method="post" action="<?= e(url('/notifikasi/baca-semua')) ?>"><?= csrf_field() ?><button type="submit" class="btn btn--secondary">Tandai semua dibaca</button></form>
         <?php endif; ?>
     </div>
-    <p class="muted">Pemberitahuan saat transaksi Anda sudah divalidasi (disetujui atau ditolak). Hanya Anda yang melihat notifikasi ini.</p>
+    <?php if (is_head()): ?><p class="muted">Pemberitahuan saat transaksi Anda sudah divalidasi (disetujui atau ditolak). Hanya Anda yang melihat notifikasi ini.</p><?php endif; ?>
     <div class="tabs" role="tablist">
         <a class="tabs__item<?= $unreadOnly ? '' : ' is-active' ?>" href="<?= e(url('/notifikasi')) ?>">Semua</a>
         <a class="tabs__item<?= $unreadOnly ? ' is-active' : '' ?>" href="<?= e(url('/notifikasi?tampil=belum')) ?>">Belum dibaca</a>

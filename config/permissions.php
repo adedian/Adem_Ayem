@@ -29,7 +29,7 @@ return [
             'team_leader.manage', 'member.view.all', 'member.view.self', 'member.manage', 'user.manage',
             'transaction.view.all', 'transaction.create', 'transaction.validate', 'transaction.delete',
             'report.view.global', 'report.export',
-            'settings.manage', 'audit.view', 'profit.snapshot', 'payout.manage', 'expense.manage', 'option.manage',
+            'settings.manage', 'audit.view', 'profit.snapshot', 'payout.manage', 'expense.manage', 'option.manage', 'internal_note.manage',
             'announcement.view', 'announcement.manage.all', 'due.notify',
         ],
         'KETUA_REGU' => [
