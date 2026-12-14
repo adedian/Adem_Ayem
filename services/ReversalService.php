@@ -168,6 +168,7 @@ final class ReversalService
                 ->execute([$num['trx_no'], $num['doc_no'], $orig['type'], $orig['member_id'], $teamId, $orig['period_month_id'], date('Y-m-d'), $orig['amount'], $originalId, $reason, $actor['id']]);
             $id = (int) $pdo->lastInsertId();
             self::copyDetails($pdo, (string) $orig['type'], $originalId, $id);
+            NoteService::sync($pdo, $id);
 
             AuditLog::record($request, $actor, 'REVERSAL_CREATED', 'transaction', $id, $num['doc_no'], null, [
                 'reverses_id' => $originalId, 'reverses_doc_no' => (string) $orig['doc_no'], 'type' => (string) $orig['type'],

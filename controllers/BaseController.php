@@ -26,6 +26,7 @@ abstract class BaseController
         'validasi/queue', 'validasi/history',
         'biaya/index', 'pencairan/index', 'pencairan/show', 'master/period',
         'laporan/index', 'laporan/table', 'laporan/members', 'laporan/member', 'laporan/lembar', 'laporan/bagihasil-member',
+        'informasi/index', 'informasi/show', 'transaksi/notes', 'transaksi/deleted', 'notifikasi/index',
         'sistem/audit', 'sistem/audit-show', 'settings',
     ];
 

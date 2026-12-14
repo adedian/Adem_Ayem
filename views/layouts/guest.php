@@ -6,9 +6,11 @@
     <meta name="robots" content="noindex, nofollow">
     <title><?= e(($title ?? '') !== '' ? $title . ' · ' . config('app.short') : config('app.name')) ?></title>
     <?= \App\Core\View::include('partials/head-icons', []) ?>
+    <script src="<?= e(asset('js/splash.js')) ?>"></script>
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 </head>
 <body class="guest">
+<?= \App\Core\View::include('partials/splash', []) ?>
 <main class="guest__wrap">
     <div class="guest__card">
         <?= \App\Core\View::include('partials/brand', []) ?>

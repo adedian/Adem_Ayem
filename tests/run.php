@@ -333,7 +333,7 @@ foreach ($guard->all() as $route) {
     if (!in_array('auth', $mw, true)) {
         $unprotected[] = $name;
     }
-    $needsPermission = str_contains($route['regex'], '/master/') || str_contains($route['regex'], '/sistem/') || $route['method'] !== 'GET' && !str_contains($route['regex'], '/logout') && !str_contains($route['regex'], '/profil');
+    $needsPermission = str_contains($route['regex'], '/master/') || str_contains($route['regex'], '/sistem/') || $route['method'] !== 'GET' && !str_contains($route['regex'], '/logout') && !str_contains($route['regex'], '/profil') && !str_contains($route['regex'], '/notifikasi');   // /notifikasi: milik pengguna sendiri (dibatasi pemilik di layanan), seperti /profil
     if ($needsPermission && count(array_filter($mw, static fn (string $m): bool => str_starts_with($m, 'can:'))) === 0) {
         $noPermission[] = $name;
     }
@@ -351,8 +351,13 @@ check('struktur: tidak ada route yang mengubah data dengan method GET', (functio
 
 // ---- Kebijakan route transaksi (Phase 6): tulis hanya untuk pencipta transaksi, baca untuk semua pemilik izin lihat ----
 $trxRoutes = [];
+$trxExtra = [];   // revisi: hapus transaksi (Superadmin), riwayat penghapusan, catatan otomatis: izin sendiri, diperiksa terpisah di bawah
 foreach ($guard->all() as $route) {
     if (str_starts_with($route['regex'], '#^/transaksi')) {
+        if (preg_match('#/(hapus|dihapus|catatan)#', $route['regex']) === 1) {
+            $trxExtra[] = $route;
+            continue;
+        }
         $trxRoutes[] = $route;
     }
 }
@@ -368,6 +373,23 @@ foreach ($trxRoutes as $route) {
 }
 check('struktur: ' . count($trxRoutes) . ' route transaksi; tulis/ubah HANYA can:transaction.create (Superadmin/Anggota tidak bisa)', count($trxRoutes) === 23 && $writeOk);
 check('struktur: route baca transaksi memakai izin lihat (all|team|self), tanpa izin tulis', $readOk);
+check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat penghapusan can:transaction.delete; catatan can:transaction.view.all|team (tanpa anggota)', (function () use ($trxExtra): bool {
+    $seen = 0;
+    foreach ($trxExtra as $route) {
+        $can = array_values(array_filter($route['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:')));
+        if (str_contains($route['regex'], '/hapus')) {
+            $seen++;
+            if ($route['method'] !== 'POST' || $can !== ['can:transaction.delete']) { return false; }
+        } elseif (str_contains($route['regex'], '/dihapus')) {
+            $seen++;
+            if ($route['method'] !== 'GET' || $can !== ['can:transaction.delete']) { return false; }
+        } elseif (str_contains($route['regex'], '/catatan')) {
+            $seen++;
+            if ($route['method'] !== 'GET' || $can !== ['can:transaction.view.all|transaction.view.team']) { return false; }
+        }
+    }
+    return $seen === 3;
+})());
 check('route: /transaksi/riwayat tidak tertelan oleh /transaksi/{id}', $guard->match('GET', '/transaksi/riwayat')['handler'][1] === 'history' && $guard->match('GET', '/transaksi/12')['params']['id'] === '12');
 check('route: /transaksi/pinjaman/simulasi dan /baru tidak tertelan rute lain', $guard->match('GET', '/transaksi/pinjaman/simulasi')['handler'][1] === 'loanSimulation' && $guard->match('GET', '/transaksi/pinjaman/baru')['handler'][1] === 'createLoan' && $guard->match('POST', '/transaksi/pinjaman/7')['handler'][1] === 'updateLoan');
 check('kalkulator: Rp 1.000.000 tenor 5 tarif 2% -> bunga 100.000, cicilan 220.000 x5 (contoh Excel)', LoanService::quote(1000000, 5, 200) === ['interest' => 100000, 'total' => 1100000, 'installments' => [220000, 220000, 220000, 220000, 220000]]);

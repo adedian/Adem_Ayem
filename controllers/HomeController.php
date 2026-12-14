@@ -42,6 +42,13 @@ final class HomeController extends BaseController
         if ($level === Scope::ALL || $level === Scope::TEAM) {
             $d['overdue'] = \App\Services\OverdueService::panel($user, 10);
         }
+        // Pengingat jatuh tempo: hanya Superadmin (dicek di layanan, bukan hanya di tampilan).
+        if (Gate::allows($user, 'due.notify')) {
+            $d['due'] = \App\Services\DueNotificationService::forUser($user);
+        }
+        if ($level !== Scope::NONE) {
+            $d['announcements'] = \App\Services\AnnouncementService::latestFor($user, 3);
+        }
 
         $flow = Dashboard::monthly($user);
         $d['flowCharts'] = $this->flowCharts($flow);
@@ -49,6 +56,12 @@ final class HomeController extends BaseController
         if ($level === Scope::ALL) {
             $d['summary'] = Dashboard::summary();
             $d['teams']   = Dashboard::teams();
+            $reserves = array_column(\App\Services\InterestReserveService::byTeam(null), null, 'team_id');
+            foreach ($d['teams'] as &$tm) {
+                $tm['reserve_pct']    = $reserves[$tm['id']]['pct'] ?? \App\Services\InterestReserveService::DEFAULT_PCT;
+                $tm['reserve_amount'] = $reserves[$tm['id']]['amount'] ?? 0;
+            }
+            unset($tm);
             $d['teamChart'] = $this->teamChart($d['teams']);
             $d['splitChart'] = $this->splitChart($d['summary']);
             if (Gate::allows($user, 'transaction.validate')) {
@@ -72,11 +85,13 @@ final class HomeController extends BaseController
                 'chart'       => $this->membersChart($members),
                 'work'        => Dashboard::ownWork((int) $user['id']),
                 'finance'     => \App\Services\TeamFinance::summary((int) $user['team_id']),
+                'reserve'     => \App\Services\InterestReserveService::byTeam((int) $user['team_id'])[0] ?? null,
             ];
         }
 
         if ($level === Scope::SELF && ($user['member_id'] ?? null) !== null) {
             $d['me'] = Dashboard::member((int) $user['member_id']);
+            $d['myTeam'] = Dashboard::memberTeamCard((int) $user['member_id']);
         }
 
         return $this->view($request, 'home', $d);

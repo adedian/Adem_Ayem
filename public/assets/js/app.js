@@ -52,7 +52,7 @@
     // ---- Cetak laporan: <button data-print> ----
     document.addEventListener('click', function (event) {
         var target = event.target;
-        if (target instanceof Element && target.closest('[data-print]')) { window.print(); }
+        if (!window.__printModal && target instanceof Element && target.closest('[data-print]')) { window.print(); }   // revisi.js menggantikan ini dengan jendela cetak (PDF/Excel + pratinjau)
     });
 
     // ---- Rentang cepat laporan: <select data-range-preset> mengisi <input data-range-from> dan <input data-range-to> ----

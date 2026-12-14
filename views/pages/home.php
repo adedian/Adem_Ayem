@@ -37,6 +37,21 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     </div>
 <?php endif; ?>
 
+<?php if (!empty($announcements)): ?>
+<section class="card card--tight" id="pengumuman">
+    <div class="card__head">
+        <h2 class="card__title">Pengumuman terbaru</h2>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/informasi')) ?>">Pusat Informasi</a>
+    </div>
+    <ul class="info-list info-list--compact">
+        <?php foreach ($announcements as $a): ?>
+            <li class="info-item"><a class="info-item__title" href="<?= e(url('/informasi/' . (int) $a['id'])) ?>"><?= e($a['title']) ?></a>
+                <span class="muted"> · <?= e($a['author']) ?> · <?= e(date_id(substr((string) $a['published_at'], 0, 10))) ?></span></li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+<?php endif; ?>
+
 <?php /* ---------- global: Superadmin ---------- */ ?>
 <?php if ($isGlobal): ?>
 <section class="section" id="ringkasan">
@@ -59,6 +74,47 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     <?php endif; ?>
 </section>
 
+<section class="section" id="saldo-regu">
+    <h2 class="section__title">Saldo per Ketua Regu</h2>
+    <?php if ($teams === []): ?>
+        <p class="empty">Belum ada regu.</p>
+    <?php else:
+        $sumSav = (int) array_sum(array_column($teams, 'savings'));
+        $unassigned = $summary['saldo_tabungan'] - $sumSav;
+    ?>
+    <div class="team-cards">
+        <?php foreach ($teams as $t): ?>
+            <article class="team-card">
+                <header class="team-card__head">
+                    <strong class="team-card__name"><?= e($t['name']) ?></strong>
+                    <span class="muted"><?= $t['leader'] !== null ? 'Ketua: ' . e($t['leader']) : 'Belum ada ketua' ?></span>
+                </header>
+                <p class="team-card__value"><?= e(money($t['savings'])) ?></p>
+                <p class="team-card__label muted">Saldo tabungan regu</p>
+                <dl class="team-card__rows">
+                    <div><dt>Anggota</dt><dd><?= (int) $t['members'] ?></dd></div>
+                    <div><dt>Sisa pinjaman</dt><dd><?= e(money($t['outstanding'])) ?></dd></div>
+                    <div><dt>Tunggakan</dt><dd><?= $t['overdue'] > 0 ? '<span class="badge badge--ditolak">' . e(money($t['overdue'])) . '</span>' : '<span class="muted">-</span>' ?></dd></div>
+                    <div><dt>Cadangan bunga <?= e(rtrim(rtrim(number_format((float) $t['reserve_pct'], 2, ',', '.'), '0'), ',')) ?>%</dt><dd><?= e(money((int) $t['reserve_amount'])) ?></dd></div>
+                </dl>
+            </article>
+        <?php endforeach; ?>
+        <?php if ($unassigned !== 0): ?>
+            <article class="team-card team-card--other">
+                <header class="team-card__head"><strong class="team-card__name">Tanpa regu aktif</strong><span class="muted">Anggota belum/tidak lagi di regu aktif</span></header>
+                <p class="team-card__value"><?= e(money($unassigned)) ?></p>
+                <p class="team-card__label muted">Saldo tabungan</p>
+            </article>
+        <?php endif; ?>
+    </div>
+    <p class="muted">Total saldo semua regu <strong><?= e(money($sumSav + $unassigned)) ?></strong> sama dengan Saldo tabungan koperasi di atas<?= $unassigned !== 0 ? ' (termasuk anggota tanpa regu aktif)' : '' ?>. Tunggakan seluruh regu <?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?>. Cadangan bunga: informasi terpisah (pokok pinjaman x persen regu), bukan pendapatan.</p>
+    <?php endif; ?>
+</section>
+
+<?php if (isset($due)): ?>
+    <?= \App\Core\View::include('partials/due-notice', ['due' => $due]) ?>
+<?php endif; ?>
+
 <section class="charts">
     <?= $chart($flowCharts['flow']) ?>
     <?= $chart($flowCharts['growth']) ?>
@@ -66,30 +122,6 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     <?= $chart($splitChart) ?>
 </section>
 
-<section class="card">
-    <h2 class="card__title">Per regu</h2>
-    <?php if ($teams === []): ?>
-        <p class="empty">Belum ada regu.</p>
-    <?php else: ?>
-    <div class="table-wrap">
-        <table class="table table--stack">
-            <thead><tr><th>Regu</th><th class="num">Anggota</th><th class="num">Tabungan</th><th class="num">Sisa pinjaman</th><th class="num">Tunggakan</th></tr></thead>
-            <tbody>
-            <?php foreach ($teams as $t): ?>
-                <tr>
-                    <td data-label="Regu"><?= e($t['name']) ?></td>
-                    <td data-label="Anggota" class="num"><?= (int) $t['members'] ?></td>
-                    <td data-label="Tabungan" class="num"><?= e(money($t['savings'])) ?></td>
-                    <td data-label="Sisa pinjaman" class="num"><?= e(money($t['outstanding'])) ?></td>
-                    <td data-label="Tunggakan" class="num"><?= $t['overdue'] > 0 ? '<span class="badge badge--ditolak">' . e(money($t['overdue'])) . '</span>' : '<span class="muted">-</span>' ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-            <tfoot><tr><th>Jumlah</th><td class="num"><?= (int) array_sum(array_column($teams, 'members')) ?></td><td class="num"><strong><?= e(money((int) array_sum(array_column($teams, 'savings')))) ?></strong></td><td class="num"><?= e(money((int) array_sum(array_column($teams, 'outstanding')))) ?></td><td class="num"><?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?></td></tr></tfoot>
-        </table>
-    </div>
-    <?php endif; ?>
-</section>
 <?php endif; ?>
 
 <?php /* ---------- regu saya: Ketua Regu (dan Purwati) ---------- */ ?>
@@ -99,6 +131,9 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     <div class="stats stats--fin">
         <?= $stat('Saldo Total', (int) $fin['savings'], 'Tabungan anggota regu Anda') ?>
         <?= $stat('Sisa Pinjaman', (int) $fin['outstanding'], 'Sisa tagihan pinjaman anggota regu Anda') ?>
+        <?php if (!empty($team['reserve'])): $rv = $team['reserve']; ?>
+            <?= $stat('Cadangan Bunga ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '%', (int) $rv['amount'], 'Pokok pinjaman berlaku x ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '% (informasi, bukan pendapatan)') ?>
+        <?php endif; ?>
     </div>
     <p class="muted">Hanya transaksi yang sudah disetujui, hanya anggota regu Anda.</p>
 </section>
@@ -155,6 +190,20 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 
 <?php /* ---------- saya: Anggota ---------- */ ?>
 <?php if ($hasMe): ?>
+<section class="card card--tight" id="regu-anggota">
+    <h2 class="card__title">Regu saya</h2>
+    <?php $na = '<span class="muted">Belum tersedia</span>'; ?>
+    <?php if (empty($myTeam['team'])): ?>
+        <p class="empty">Anda belum terdaftar di regu mana pun. Hubungi Superadmin koperasi.</p>
+    <?php else: ?>
+    <dl class="dl dl--contact">
+        <div><dt>Regu</dt><dd><?= e($myTeam['team']) ?></dd></div>
+        <div><dt>Ketua regu</dt><dd><?= $myTeam['leader'] !== null ? e($myTeam['leader']) : $na ?></dd></div>
+        <div><dt>Nomor HP</dt><dd><?= $myTeam['phone'] !== null ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $myTeam['phone'])) . '">' . e($myTeam['phone']) . '</a>' : $na ?></dd></div>
+        <div><dt>Nomor rekening</dt><dd><?= $myTeam['bank_account_no'] !== null ? e(trim(($myTeam['bank_name'] ?? '') . ' ' . $myTeam['bank_account_no'])) : $na ?></dd></div>
+    </dl>
+    <?php endif; ?>
+</section>
 <section class="section" id="saya">
     <h2 class="section__title">Tabungan dan pinjaman saya</h2>
     <div class="stats">

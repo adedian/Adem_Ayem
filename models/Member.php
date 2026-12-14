@@ -21,7 +21,7 @@ final class Member
     {
         [$where, $params] = Scope::memberCondition($user, 'm.id');
         $rows = Database::select(
-            "SELECT m.id, m.member_no, m.name, m.address_block, m.active_from, m.status, m.is_manager, m.reserve_exempt, m.notes, m.updated_at,
+            "SELECT m.id, m.member_no, m.name, m.address_block, m.active_from, m.status, m.is_manager, m.reserve_exempt, m.notes, m.updated_at, m.phone, m.bank_name, m.bank_account_no,
                     a.team_id, tl.name AS team_name,
                     COALESCE(s.savings_balance, 0) AS savings_balance
              FROM members m

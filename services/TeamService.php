@@ -20,9 +20,14 @@ final class TeamService
             'name'             => clean_text($in['name'] ?? ''),
             'leader_member_id' => (int) ($in['leader_member_id'] ?? 0),
             'is_active'        => array_key_exists('is_active', $in) ? (empty($in['is_active']) ? 0 : 1) : 1,
+            'reserve_pct'      => null,
         ];
+        [$pctError, $data['reserve_pct']] = InterestReserveService::parsePct($in['interest_reserve_pct'] ?? null);
         // Ketua boleh kosong: regu dibuat dulu, anggota menyusul, ketua dipilih belakangan.
         $errors = Validator::validate(['name' => $data['name']], ['name' => 'required|max:100'], ['name' => 'Nama regu']);
+        if ($pctError !== null) {
+            $errors['interest_reserve_pct'] = $pctError;
+        }
         return [$errors, $data];
     }
 
@@ -33,7 +38,8 @@ final class TeamService
             self::assertNameFree($pdo, $data['name'], null);
             $leader = (int) $data['leader_member_id'] > 0 ? self::assertLeaderEligible($pdo, (int) $data['leader_member_id']) : null;
 
-            $pdo->prepare('INSERT INTO team_leaders (name, leader_member_id) VALUES (?, ?)')->execute([$data['name'], $leader['id'] ?? null]);
+            $pct = $data['reserve_pct'] ?? InterestReserveService::DEFAULT_PCT;
+            $pdo->prepare('INSERT INTO team_leaders (name, leader_member_id, interest_reserve_pct) VALUES (?, ?, ?)')->execute([$data['name'], $leader['id'] ?? null, number_format($pct, 2, '.', '')]);
             $id = (int) $pdo->lastInsertId();
             // Ketua regu otomatis menjadi anggota regunya sendiri (sama seperti data Excel).
             if ($leader !== null) {
@@ -41,7 +47,7 @@ final class TeamService
             }
 
             AuditLog::record($request, $actor, 'TEAM_CREATED', 'team', $id, $data['name'], null,
-                ['name' => $data['name'], 'leader_member_id' => $leader['id'] ?? null, 'leader' => $leader['member_no'] ?? null], $pdo);
+                ['name' => $data['name'], 'leader_member_id' => $leader['id'] ?? null, 'leader' => $leader['member_no'] ?? null, 'interest_reserve_pct' => $pct], $pdo);
             return $id;
         });
     }
@@ -101,9 +107,16 @@ final class TeamService
                     $after[$field]  = $new;
                 }
             }
+            // Cadangan bunga: hanya berlaku untuk pinjaman yang dicatat SETELAH ini (snapshot lama tidak berubah).
+            $oldPct = round((float) ($row['interest_reserve_pct'] ?? InterestReserveService::DEFAULT_PCT), 2);
+            $newPct = $data['reserve_pct'] ?? $oldPct;
+            if ($newPct !== $oldPct) {
+                $before['interest_reserve_pct'] = $oldPct;
+                $after['interest_reserve_pct']  = $newPct;
+            }
             if ($after !== []) {
-                $pdo->prepare('UPDATE team_leaders SET name = ?, leader_member_id = ?, is_active = ? WHERE id = ?')
-                    ->execute([$data['name'], $newLeader, (int) $data['is_active'], $id]);
+                $pdo->prepare('UPDATE team_leaders SET name = ?, leader_member_id = ?, is_active = ?, interest_reserve_pct = ? WHERE id = ?')
+                    ->execute([$data['name'], $newLeader, (int) $data['is_active'], number_format($newPct, 2, '.', ''), $id]);
                 AuditLog::record($request, $actor, 'TEAM_UPDATED', 'team', $id, (string) $row['name'], $before, $after, $pdo);
             }
         });

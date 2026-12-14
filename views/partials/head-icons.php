@@ -3,7 +3,7 @@
     <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
     <?php /* use-credentials: Chrome mengambil manifest TANPA cookie secara bawaan, dan hosting gratis (InfinityFree) membalas permintaan tanpa cookie dengan halaman cek-bot, bukan JSON, sehingga PWA tidak dianggap bisa dipasang. */ ?>
     <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>" crossorigin="use-credentials">
-    <meta name="theme-color" content="#6d28d9">
+    <meta name="theme-color" content="#0066AE">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="<?= e(config('app.short')) ?>">

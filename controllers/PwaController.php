@@ -15,8 +15,8 @@ use App\Core\View;
  */
 final class PwaController
 {
-    private const THEME      = '#6d28d9';   // --brand-700
-    private const BACKGROUND = '#efeaf9';   // --bg
+    private const THEME      = '#0066AE';   // --brand-600 (Primary BCA)
+    private const BACKGROUND = '#F5F8FC';   // --bg
 
     /** @param array<string,string> $params */
     public function manifest(Request $request, array $params = []): Response

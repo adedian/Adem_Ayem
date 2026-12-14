@@ -33,18 +33,30 @@ final class MemberService
             'reserve_exempt' => empty($in['reserve_exempt']) ? 0 : 1,
             'notes'          => $notes === '' ? null : $notes,
             'team_id'        => (int) ($in['team_id'] ?? 0),
+            'phone'          => ($phone = clean_text($in['phone'] ?? '')) === '' ? null : $phone,
+            'bank_name'      => ($bank = clean_text($in['bank_name'] ?? '')) === '' ? null : $bank,
+            'bank_account_no' => ($acct = clean_text($in['bank_account_no'] ?? '')) === '' ? null : $acct,
         ];
         $errors = Validator::validate(
-            ['name' => $data['name'], 'address_block' => $address, 'active_from' => $data['active_from'], 'status' => $data['status'], 'notes' => $notes],
+            ['name' => $data['name'], 'address_block' => $address, 'active_from' => $data['active_from'], 'status' => $data['status'], 'notes' => $notes, 'phone' => $phone, 'bank_name' => $bank, 'bank_account_no' => $acct],
             [
                 'name'          => 'required|max:100',
                 'address_block' => 'max:40',
                 'active_from'   => 'required|regex:/^\d{4}-(0[1-9]|1[0-2])$/',
                 'status'        => 'required|in:' . implode(',', self::STATUSES),
                 'notes'         => 'max:255',
+                'phone'         => 'max:30',
+                'bank_name'     => 'max:40',
+                'bank_account_no' => 'max:40',
             ],
-            ['name' => 'Nama', 'address_block' => 'Blok / alamat', 'active_from' => 'Aktif sejak', 'status' => 'Status', 'notes' => 'Catatan'],
+            ['name' => 'Nama', 'address_block' => 'Blok / alamat', 'active_from' => 'Aktif sejak', 'status' => 'Status', 'notes' => 'Catatan', 'phone' => 'Nomor HP', 'bank_name' => 'Nama bank', 'bank_account_no' => 'Nomor rekening'],
         );
+        if ($phone !== '' && preg_match('/^\+?[0-9][0-9 \-]{5,28}$/', $phone) !== 1) {
+            $errors['phone'] = 'Nomor HP hanya boleh berisi angka, spasi, atau tanda hubung (mis. 0812-3456-7890).';
+        }
+        if ($acct !== '' && preg_match('/^[0-9][0-9 \-]{3,38}$/', $acct) !== 1) {
+            $errors['bank_account_no'] = 'Nomor rekening hanya boleh berisi angka (boleh dengan spasi atau tanda hubung).';
+        }
         // Regu boleh kosong saat anggota dibuat; dipilih belakangan lewat Ubah anggota.
         if (!isset($errors['active_from'])) {
             $data['active_from'] .= '-01';
@@ -62,8 +74,8 @@ final class MemberService
             self::assertNotDuplicate($pdo, $data, null);
 
             $memberNo = NumberSequence::nextMemberNo($pdo);
-            $pdo->prepare('INSERT INTO members (member_no, name, address_block, active_from, status, is_manager, reserve_exempt, notes) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([$memberNo, $data['name'], $data['address_block'], $data['active_from'], $data['status'], $data['is_manager'], $data['reserve_exempt'], $data['notes']]);
+            $pdo->prepare('INSERT INTO members (member_no, name, address_block, active_from, status, is_manager, reserve_exempt, notes, phone, bank_name, bank_account_no) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$memberNo, $data['name'], $data['address_block'], $data['active_from'], $data['status'], $data['is_manager'], $data['reserve_exempt'], $data['notes'], $data['phone'], $data['bank_name'], $data['bank_account_no']]);
             $id = (int) $pdo->lastInsertId();
             if ((int) $data['team_id'] > 0) {
                 $pdo->prepare('INSERT INTO member_team_assignments (member_id, team_id, valid_from) VALUES (?,?,?)')
@@ -118,15 +130,15 @@ final class MemberService
 
             $before = [];
             $after  = [];
-            foreach (['name', 'address_block', 'active_from', 'status', 'is_manager', 'reserve_exempt', 'notes'] as $field) {
+            foreach (['name', 'address_block', 'active_from', 'status', 'is_manager', 'reserve_exempt', 'notes', 'phone', 'bank_name', 'bank_account_no'] as $field) {
                 if ((string) ($row[$field] ?? '') !== (string) ($data[$field] ?? '')) {
                     $before[$field] = $row[$field];
                     $after[$field]  = $data[$field];
                 }
             }
             if ($after !== []) {
-                $pdo->prepare('UPDATE members SET name=?, address_block=?, active_from=?, status=?, is_manager=?, reserve_exempt=?, notes=? WHERE id=?')
-                    ->execute([$data['name'], $data['address_block'], $data['active_from'], $data['status'], $data['is_manager'], $data['reserve_exempt'], $data['notes'], $id]);
+                $pdo->prepare('UPDATE members SET name=?, address_block=?, active_from=?, status=?, is_manager=?, reserve_exempt=?, notes=?, phone=?, bank_name=?, bank_account_no=? WHERE id=?')
+                    ->execute([$data['name'], $data['address_block'], $data['active_from'], $data['status'], $data['is_manager'], $data['reserve_exempt'], $data['notes'], $data['phone'], $data['bank_name'], $data['bank_account_no'], $id]);
             }
             if ($after !== []) {
                 AuditLog::record($request, $actor, 'MEMBER_UPDATED', 'member', $id, (string) $row['member_no'], $before, $after, $pdo);

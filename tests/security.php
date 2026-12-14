@@ -61,6 +61,13 @@ $sqlReviewed = [
     'services/AsOf.php' => ['self', '$in'],            // self::PAID_PER_LOAN = konstanta SQL; $in = deretan id yang di-intval; tanggal lewat parameter ?
     'services/ReportService.php' => ['$column', '$mIn', '$pIn', '$in', '$from', '$w', '$scope', 'implode', '$mScope'],   // kolom divalidasi regex; IN() dari intval
     'services/MemberSheet.php' => ['$scope', '$in'],      // $scope dari ReportService::memberCondition (potongan tetap + parameter ?); $in = deretan "?,?" dari jumlah id
+    // Revisi: $in/$where/implode = deretan "?" atau potongan tetap berparameter; $limit/$pager = bilangan bulat hasil penjepitan; $from/$cond/$sql = potongan SQL tetap yang disusun server (nilai pengguna selalu lewat parameter ?); self = konstanta SQL
+    'services/AnnouncementService.php' => ['implode', '$from', '$pager', '$cond', '$limit', '$in', '$sql'],
+    'services/NoteService.php' => ['implode', '$from', '$pager', '$limit'],
+    'services/NotificationService.php' => ['$where', '$pager', '$limit'],
+    'services/DueNotificationService.php' => ['self'],
+    'services/InterestReserveService.php' => ['$where'],
+    'controllers/TransactionController.php' => ['$pager'],
     'services/Scope.php' => ['$memberColumn'],           // divalidasi regex ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$
 ];
 
@@ -298,7 +305,7 @@ $outputPart = static function (string $expr): string {
 };
 // Ekspresi mentah yang sudah ditinjau (berkas|ekspresi dengan spasi dirapatkan). Penutup: closure di bawah meng-escape sendiri.
 $viewReviewed = [
-    'home.php' => ['$stat(', '$chart(', '$count('],   // closure di awal home.php: e() pada label dan money() pada angka bulat; chart.php meng-escape sendiri
+    'home.php' => ['$stat(', '$chart(', '$count(', '$myTeam['],   // $myTeam[...]: percabangan; keluaran hanya e(...) atau $na (literal HTML tetap).   // closure di awal home.php: e() pada label dan money() pada angka bulat; chart.php meng-escape sendiri
     'report-table.php' => ['$cell(', '$cls('],        // $cell memakai e() pada setiap cabang; $cls hanya mengembalikan atribut class literal
     'audit-show.php' => ['$a === null ?'],           // percabangan: keluaran hanya e($a) atau literal; $b/$a hanya syarat
     'field.php' => ['$attrs'],                        // $attrs disusun dari e() dan (int) di atas berkas

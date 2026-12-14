@@ -86,6 +86,7 @@ final class InstallmentService
                 ->execute([$num['trx_no'], $num['doc_no'], $data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $actor['id']]);
             $id = (int) $pdo->lastInsertId();
             self::writeAllocations($pdo, $id, $plan['allocations']);
+            NoteService::sync($pdo, $id);
 
             AuditLog::record($request, $actor, 'PAYMENT_CREATED', 'transaction', $id, $num['doc_no'], null, self::snapshot($data, $plan), $pdo);
             if ($submit) {
@@ -118,6 +119,7 @@ final class InstallmentService
                 $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
                     ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
                 self::writeAllocations($pdo, $id, $plan['allocations']);
+                NoteService::sync($pdo, $id);
                 AuditLog::record($request, $actor, 'PAYMENT_UPDATED', 'transaction', $id, (string) $trx['doc_no'],
                     array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
             }

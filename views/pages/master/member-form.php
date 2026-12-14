@@ -29,6 +29,15 @@
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'reserve_exempt', 'type' => 'checkbox', 'label' => 'Dikecualikan dari potongan cadangan', 'value' => $values['reserve_exempt'] ?? 0, 'hint' => 'Hanya bila sudah disepakati. Perubahannya tercatat di audit.']]) ?>
         </fieldset>
 
+        <fieldset class="fieldset">
+            <legend>Kontak dan rekening</legend>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'phone', 'label' => 'Nomor HP', 'value' => $values['phone'] ?? '', 'error' => $errors['phone'] ?? null, 'maxlength' => 30, 'inputmode' => 'tel', 'hint' => 'Tampil di dashboard anggota satu regu bila anggota ini ketua regunya.']]) ?>
+            <div class="form__row">
+                <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'bank_name', 'label' => 'Nama bank', 'value' => $values['bank_name'] ?? '', 'error' => $errors['bank_name'] ?? null, 'maxlength' => 40, 'placeholder' => 'Mis. BCA']]) ?>
+                <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'bank_account_no', 'label' => 'Nomor rekening', 'value' => $values['bank_account_no'] ?? '', 'error' => $errors['bank_account_no'] ?? null, 'maxlength' => 40, 'inputmode' => 'numeric']]) ?>
+            </div>
+        </fieldset>
+
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'notes', 'label' => 'Catatan', 'type' => 'textarea', 'value' => $values['notes'] ?? '', 'error' => $errors['notes'] ?? null, 'maxlength' => 255]]) ?>
 
         <div class="actions">

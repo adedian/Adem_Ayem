@@ -459,6 +459,14 @@ final class ExcelImporter
                 $counts['transaksi']++;
             }
 
+            // Impor menulis langsung ke tabel (tidak lewat layanan transaksi): lengkapi catatan otomatis dan cadangan bunga (5% bawaan regu).
+            NoteService::backfill($pdo);
+            $pdo->exec(
+                'INSERT IGNORE INTO loan_interest_reserves (loan_id, team_id, pct, principal, amount)
+                 SELECT ln.id, t.team_id, COALESCE(tl.interest_reserve_pct, 5.00), ln.principal, ROUND(ln.principal * COALESCE(tl.interest_reserve_pct, 5.00) / 100)
+                 FROM loans ln JOIN transactions t ON t.id = ln.transaction_id LEFT JOIN team_leaders tl ON tl.id = t.team_id'
+            );
+
             $this->verifyDatabase($pdo, $memberId, (string) $plan['last_active']);
 
             $pdo->prepare('INSERT INTO audit_logs (action, entity_type, after_data) VALUES (?,?,?)')->execute([

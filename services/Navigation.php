@@ -59,6 +59,39 @@ final class Navigation
     }
 
     /**
+     * Menu bilah bawah di ponsel: empat menu terpenting yang boleh dibuka peran ini (urutan prioritas tetap), lalu "Lainnya"
+     * membuka seluruh menu (laci). Menyembunyikan menu BUKAN pengamanan; route tetap dilindungi middleware 'can:'.
+     *
+     * @param array<int,array{label:string,items:array<int,array<string,mixed>>}> $nav hasil forUser()
+     * @return array<int,array{label:string,path:string,icon:string,active:bool,badge:?string}>
+     */
+    public static function mobileBar(array $nav, ?array $user = null): array
+    {
+        $labels = ['/' => 'Beranda', '/validasi' => 'Validasi', '/transaksi/simpanan' => 'Simpanan', '/transaksi/riwayat' => 'Riwayat',
+            '/laporan' => 'Laporan', '/informasi' => 'Info', '/profil' => 'Profil'];   // urutan prioritas
+        $byPath = [];
+        foreach ($nav as $group) {
+            foreach ($group['items'] as $item) {
+                if ($item['available']) {
+                    $byPath[$item['path']] = $item;
+                }
+            }
+        }
+        $bar = [];
+        $canRecord = $user !== null && TransactionFlow::canRecord($user);
+        foreach ($labels as $path => $short) {
+            if ($path === '/transaksi/simpanan' && !$canRecord) {
+                continue;   // menu catat transaksi hanya untuk yang bisa mencatat; Superadmin dan Anggota mendapat Riwayat dan Laporan
+            }
+            if (isset($byPath[$path]) && count($bar) < 4) {
+                $i = $byPath[$path];
+                $bar[] = ['label' => $short, 'path' => $path, 'icon' => (string) $i['icon'], 'active' => (bool) $i['active'], 'badge' => $i['badge'] ?? null];
+            }
+        }
+        return $bar;
+    }
+
+    /**
      * Tujuan tombol "Kembali" di bilah atas, atau null di beranda.
      * 'parent' = true bila halaman ini anak (formulir, rincian): tombol menuju halaman induknya, bukan riwayat peramban,
      * supaya setelah menyimpan formulir "Kembali" tidak membuka formulir itu lagi. Halaman menu utama memakai riwayat

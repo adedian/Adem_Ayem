@@ -139,8 +139,12 @@ final class TransactionFlow
         $pdo->prepare('UPDATE transactions SET status = ?, status_changed_at = NOW() WHERE id = ? AND status = ?')->execute([$to, $id, $trx['status']]);
         $pdo->prepare('INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note) VALUES (?,?,?,?,?)')
             ->execute([$id, $trx['status'], $to, $actor['id'], $note]);
+        $validationId = (int) $pdo->lastInsertId();
         AuditLog::record($request, $actor, $auditAction, 'transaction', $id, (string) $trx['doc_no'],
             ['status' => $trx['status']], ['status' => $to] + ($note === null ? [] : ['note' => $note]), $pdo);
+        // Catatan Pinjaman & Simpanan dan notifikasi anggota ikut dalam transaksi database yang sama.
+        NoteService::sync($pdo, $id);
+        NotificationService::onStatusChange($pdo, $id, (string) $trx['status'], $to, $validationId, $note);
     }
 
     /**

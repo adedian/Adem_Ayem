@@ -19,6 +19,12 @@ return [
         ['label' => 'Angsuran', 'path' => '/transaksi/angsuran', 'icon' => 'card', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 8, 'available' => true],
         ['label' => 'Biaya', 'path' => '/biaya', 'icon' => 'upload', 'can' => ['expense.manage'], 'phase' => 20, 'available' => true],
         ['label' => 'Riwayat Transaksi', 'path' => '/transaksi/riwayat', 'icon' => 'clock', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
+        ['label' => 'Catatan Pinjaman & Simpanan', 'path' => '/transaksi/catatan', 'icon' => 'file', 'can' => ['transaction.view.all', 'transaction.view.team'], 'phase' => 23, 'available' => true],
+        ['label' => 'Riwayat Penghapusan', 'path' => '/transaksi/dihapus', 'icon' => 'shield', 'can' => ['transaction.delete'], 'phase' => 23, 'available' => true],
+    ]],
+
+    ['label' => 'Informasi', 'items' => [
+        ['label' => 'Pusat Informasi', 'path' => '/informasi', 'icon' => 'info', 'can' => ['announcement.view'], 'phase' => 23, 'available' => true],
     ]],
 
     ['label' => 'Validasi', 'items' => [

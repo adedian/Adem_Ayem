@@ -12,7 +12,7 @@ $exportQuery = http_build_query($query);
             <p class="muted report__stamp">Dicetak <?= e($printedAt) ?> oleh <?= e($printedBy) ?> · <?= e(config('app.name')) ?></p>
         </div>
         <div class="actions no-print">
-            <button type="button" class="btn btn--secondary" data-print>Cetak</button>
+            <?= \App\Core\View::include('partials/print-button', ['key' => (string) $report['key'], 'canExport' => $canExport, 'excelPath' => '/laporan/' . $report['key'] . '/unduh']) ?>
             <?php if ($canExport): ?>
                 <a class="btn btn--primary" href="<?= e(url('/laporan/' . $report['key'] . '/unduh' . ($exportQuery !== '' ? '?' . $exportQuery : ''))) ?>">Unduh Excel</a>
             <?php endif; ?>

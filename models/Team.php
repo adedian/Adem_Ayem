@@ -14,7 +14,7 @@ final class Team
     public static function all(): array
     {
         return Database::select(
-            "SELECT tl.id, tl.name, tl.is_active, tl.leader_member_id, lm.name AS leader_name, lm.member_no AS leader_no,
+            "SELECT tl.id, tl.name, tl.is_active, tl.interest_reserve_pct, tl.leader_member_id, lm.name AS leader_name, lm.member_no AS leader_no,
                     COUNT(DISTINCT a.member_id) AS member_count,
                     COALESCE(SUM(s.savings_balance), 0) AS savings_total,
                     COALESCE(SUM(lb.outstanding), 0) AS outstanding_total
@@ -23,7 +23,7 @@ final class Team
              LEFT JOIN member_team_assignments a ON a.team_id = tl.id AND a.valid_to IS NULL
              LEFT JOIN v_member_savings s ON s.member_id = a.member_id
              LEFT JOIN (SELECT member_id, SUM(outstanding) AS outstanding FROM v_loan_balances GROUP BY member_id) lb ON lb.member_id = a.member_id
-             GROUP BY tl.id, tl.name, tl.is_active, tl.leader_member_id, lm.name, lm.member_no
+             GROUP BY tl.id, tl.name, tl.is_active, tl.interest_reserve_pct, tl.leader_member_id, lm.name, lm.member_no
              ORDER BY tl.is_active DESC, tl.name"
         );
     }
@@ -31,7 +31,7 @@ final class Team
     /** @return array<string,mixed>|null */
     public static function find(int $id): ?array
     {
-        $rows = Database::select('SELECT id, name, leader_member_id, is_active, updated_at FROM team_leaders WHERE id = ?', [$id]);
+        $rows = Database::select('SELECT id, name, leader_member_id, is_active, interest_reserve_pct, updated_at FROM team_leaders WHERE id = ?', [$id]);
         return $rows[0] ?? null;
     }
 

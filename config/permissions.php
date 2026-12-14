@@ -27,21 +27,24 @@ return [
         'HEAD' => [
             'dashboard.view', 'profile.view',
             'team_leader.manage', 'member.view.all', 'member.view.self', 'member.manage', 'user.manage',
-            'transaction.view.all', 'transaction.create', 'transaction.validate',
+            'transaction.view.all', 'transaction.create', 'transaction.validate', 'transaction.delete',
             'report.view.global', 'report.export',
             'settings.manage', 'audit.view', 'profit.snapshot', 'payout.manage', 'expense.manage', 'option.manage',
+            'announcement.view', 'announcement.manage.all', 'due.notify',
         ],
         'KETUA_REGU' => [
             'dashboard.view', 'profile.view',
             'member.view.team', 'member.view.self',
             'transaction.view.team', 'transaction.create',
             'report.view.team',
+            'announcement.view', 'announcement.manage.team',
         ],
         'ANGGOTA' => [
             'dashboard.view', 'profile.view',
             'member.view.self',
             'transaction.view.self',
             'report.view.self',
+            'announcement.view',
         ],
     ],
 ];

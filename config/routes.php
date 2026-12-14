@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AnnouncementController;
 use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\BiayaController;
@@ -10,6 +11,9 @@ use App\Controllers\LiveController;
 use App\Controllers\MasterController;
 use App\Controllers\MemberController;
 use App\Controllers\MemberLookupController;
+use App\Controllers\NoteController;
+use App\Controllers\NotificationController;
+use App\Controllers\PrintController;
 use App\Controllers\OptionController;
 use App\Controllers\PeriodController;
 use App\Controllers\PayoutController;
@@ -97,6 +101,8 @@ return static function (Router $r): void {
     $r->post('/transaksi/{id:\d+}/ajukan', [TransactionController::class, 'submit'], ['auth', 'can:transaction.create']);
     $r->post('/transaksi/{id:\d+}/batal', [TransactionController::class, 'cancel'], ['auth', 'can:transaction.create']);
     $r->post('/transaksi/{id:\d+}/koreksi', [TransactionController::class, 'reverse'], ['auth', 'can:transaction.create']);
+    // Hapus transaksi: hanya Superadmin (izin dicek di rute DAN di DeletionService).
+    $r->post('/transaksi/{id:\d+}/hapus', [TransactionController::class, 'destroy'], ['auth', 'can:transaction.delete']);
     $r->get('/transaksi/pinjaman', [TransactionController::class, 'loans'], ['auth', $viewTrx]);
     $r->get('/transaksi/pinjaman/simulasi', [TransactionController::class, 'loanSimulation'], ['auth', $viewTrx]);
     $r->get('/transaksi/pinjaman/baru', [TransactionController::class, 'createLoan'], ['auth', 'can:transaction.create']);
@@ -111,6 +117,21 @@ return static function (Router $r): void {
     $r->get('/transaksi/angsuran/{id:\d+}/ubah', [TransactionController::class, 'editPayment'], ['auth', 'can:transaction.create']);
     $r->post('/transaksi/angsuran/{id:\d+}', [TransactionController::class, 'updatePayment'], ['auth', 'can:transaction.create']);
     $r->get('/transaksi/riwayat', [TransactionController::class, 'history'], ['auth', $viewTrx]);
+    // Notifikasi anggota (milik sendiri saja; dicek berdasarkan member_id akun di NotificationService/Controller).
+    $r->get('/notifikasi', [NotificationController::class, 'index'], ['auth']);
+    $r->get('/notifikasi/{id:\d+}/buka', [NotificationController::class, 'open'], ['auth']);
+    $r->post('/notifikasi/{id:\d+}/baca', [NotificationController::class, 'read'], ['auth']);
+    $r->post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'], ['auth']);
+    // Pusat Informasi. Siapa melihat/mengubah apa ditegakkan di AnnouncementService (404 bila bukan penerima atau bukan pemilik).
+    $r->get('/informasi', [AnnouncementController::class, 'index'], ['auth', 'can:announcement.view']);
+    $r->get('/informasi/baru', [AnnouncementController::class, 'create'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
+    $r->post('/informasi', [AnnouncementController::class, 'store'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
+    $r->get('/informasi/{id:\d+}', [AnnouncementController::class, 'show'], ['auth', 'can:announcement.view']);
+    $r->get('/informasi/{id:\d+}/ubah', [AnnouncementController::class, 'edit'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
+    $r->post('/informasi/{id:\d+}', [AnnouncementController::class, 'update'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
+    $r->post('/informasi/{id:\d+}/hapus', [AnnouncementController::class, 'destroy'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
+    $r->get('/transaksi/catatan', [NoteController::class, 'index'], ['auth', 'can:transaction.view.all|transaction.view.team']);
+    $r->get('/transaksi/dihapus', [TransactionController::class, 'deleted'], ['auth', 'can:transaction.delete']);
     $r->get('/transaksi/{id:\d+}', [TransactionController::class, 'show'], ['auth', $viewTrx]);
 
     // Validasi transaksi (Superadmin). Kewenangan per transaksi ditegakkan lagi di ValidationService.
@@ -140,6 +161,10 @@ return static function (Router $r): void {
     $r->get('/laporan/anggota/{id:\d+}/{kind:pinjaman|tabungan}', [ReportController::class, 'sheet'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/anggota/cetak/{kind:pinjaman|tabungan}', [ReportController::class, 'sheets'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/{key:[a-z]+}/unduh', [ReportController::class, 'download'], ['auth', 'can:report.export']);
+    // Alur cetak (PDF/Excel dengan pratinjau): izin sama dengan halaman laporannya, dicek ulang di PrintController.
+    $r->get('/cetak/catatan/excel', [PrintController::class, 'catatanExcel'], ['auth', 'can:report.export']);
+    $r->get('/cetak/{key:[a-z]+}/pratinjau', [PrintController::class, 'preview'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team']);
+    $r->get('/cetak/{key:[a-z]+}/pdf', [PrintController::class, 'pdf'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team']);
 
     // Biaya operasional (Superadmin), dibebankan ke Kas SHU. Validasi tetap lewat /validasi.
     $r->get('/biaya', [BiayaController::class, 'index'], ['auth', 'can:expense.manage']);

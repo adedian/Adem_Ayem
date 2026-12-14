@@ -66,7 +66,7 @@ final class TeamController extends BaseController
         if ($team === null) {
             $this->abort(404);
         }
-        return $this->form($request, $team, ['name' => $team['name'], 'leader_member_id' => (string) ($team['leader_member_id'] ?? ''), 'is_active' => (int) $team['is_active']]);
+        return $this->form($request, $team, ['name' => $team['name'], 'leader_member_id' => (string) ($team['leader_member_id'] ?? ''), 'is_active' => (int) $team['is_active'], 'interest_reserve_pct' => rtrim(rtrim(number_format((float) $team['interest_reserve_pct'], 2, ',', ''), '0'), ',')]);
     }
 
     /** @param array<string,string> $params */

@@ -113,23 +113,48 @@ final class Dashboard
     public static function teams(): array
     {
         $rows = Database::select(
-            "SELECT tl.id, tl.name, COUNT(m.id) AS members,
+            "SELECT tl.id, tl.name, lm.name AS leader_name, COUNT(m.id) AS members,
                     COALESCE(SUM(s.savings_balance), 0) AS savings,
                     COALESCE(SUM(lb.outstanding), 0) AS outstanding,
                     COALESCE(SUM(o.overdue), 0) AS overdue
              FROM team_leaders tl
+             LEFT JOIN members lm ON lm.id = tl.leader_member_id
              LEFT JOIN member_team_assignments a ON a.team_id = tl.id AND a.valid_to IS NULL
              LEFT JOIN members m ON m.id = a.member_id AND m.deleted_at IS NULL
              LEFT JOIN v_member_savings s ON s.member_id = m.id
              LEFT JOIN (SELECT member_id, SUM(outstanding) AS outstanding FROM v_loan_balances GROUP BY member_id) lb ON lb.member_id = m.id
              LEFT JOIN (SELECT member_id, SUM(remaining_amount) AS overdue FROM v_overdue_installments GROUP BY member_id) o ON o.member_id = m.id
              WHERE tl.is_active = 1
-             GROUP BY tl.id, tl.name ORDER BY tl.name"
+             GROUP BY tl.id, tl.name, lm.name ORDER BY tl.name"
         );
         return array_map(static fn (array $r): array => [
-            'id' => (int) $r['id'], 'name' => (string) $r['name'], 'members' => (int) $r['members'],
+            'id' => (int) $r['id'], 'name' => (string) $r['name'], 'leader' => $r['leader_name'] === null ? null : (string) $r['leader_name'], 'members' => (int) $r['members'],
             'savings' => (int) $r['savings'], 'outstanding' => (int) $r['outstanding'], 'overdue' => (int) $r['overdue'],
         ], $rows);
+    }
+
+    /**
+     * Kartu "Regu saya" untuk dashboard anggota: regu, ketua, dan kontaknya dari data master (bukan teks tetap).
+     * Hanya regu anggota ini sendiri. Kolom yang belum diisi bernilai null; tampilan menuliskan "belum tersedia".
+     * @return array{team:?string,leader:?string,phone:?string,bank_name:?string,bank_account_no:?string}
+     */
+    public static function memberTeamCard(int $memberId): array
+    {
+        $r = Database::select(
+            "SELECT tl.name AS team_name, lm.name AS leader_name, lm.phone, lm.bank_name, lm.bank_account_no
+             FROM member_team_assignments a
+             JOIN team_leaders tl ON tl.id = a.team_id
+             LEFT JOIN members lm ON lm.id = tl.leader_member_id AND lm.deleted_at IS NULL
+             WHERE a.member_id = ? AND a.valid_to IS NULL LIMIT 1",
+            [$memberId]
+        );
+        $r = $r[0] ?? null;
+        $nz = static fn (mixed $v): ?string => $v === null || trim((string) $v) === '' ? null : (string) $v;
+        return [
+            'team' => $r === null ? null : $nz($r['team_name']), 'leader' => $r === null ? null : $nz($r['leader_name']),
+            'phone' => $r === null ? null : $nz($r['phone']), 'bank_name' => $r === null ? null : $nz($r['bank_name']),
+            'bank_account_no' => $r === null ? null : $nz($r['bank_account_no']),
+        ];
     }
 
     /**

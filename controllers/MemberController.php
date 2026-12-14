@@ -111,6 +111,7 @@ final class MemberController extends BaseController
             'name' => $member['name'], 'address_block' => $member['address_block'] ?? '', 'active_from' => substr((string) $member['active_from'], 0, 7),
             'status' => $member['status'], 'is_manager' => (int) $member['is_manager'], 'reserve_exempt' => (int) $member['reserve_exempt'],
             'notes' => $member['notes'] ?? '', 'team_id' => (string) ($member['team_id'] ?? ''),
+            'phone' => $member['phone'] ?? '', 'bank_name' => $member['bank_name'] ?? '', 'bank_account_no' => $member['bank_account_no'] ?? '',
         ]);
     }
 

@@ -1499,7 +1499,11 @@ foreach ([$sh, $sa, $sb, $sm, $sp] as $warm) {
 $t0 = $tick($sh);
 $t0data = (array) json_decode($t0['body'], true);
 check('live/tick: pengguna login mendapat penanda "v" sama dengan penanda audit terbaru, plus "b" (angka menu) saja', $t0['status'] === 200 && ($t0data['v'] ?? null) === $auditMax() && array_keys($t0data) === ['v', 'b']);
-check('live/tick: Anggota dan Ketua Regu mendapat {"v":angka,"b":{}} tanpa data lain; Superadmin kedua pun boleh', $tick($sm)['body'] === '{"v":' . $auditMax() . ',"b":{}}' && $tick($sa)['body'] === '{"v":' . $auditMax() . ',"b":{}}' && $tick($sp)['status'] === 200);
+// Revisi: pengguna yang tertaut ke anggota juga mendapat penanda "notifikasi" (jumlah notifikasi belum dibaca MILIKNYA sendiri); tidak pernah penanda validasi.
+$tickB = static fn (array $r): array => (array) ((array) json_decode($r['body'], true))['b'];
+check('live/tick: Anggota dan Ketua Regu mendapat "v" dan "b" tanpa penanda validasi (hanya notifikasi miliknya); Superadmin kedua pun boleh',
+    ((array) json_decode($tick($sm)['body'], true))['v'] === $auditMax() && !array_key_exists('validasi', $tickB($tick($sm))) && array_diff(array_keys($tickB($tick($sm))), ['notifikasi']) === []
+    && ((array) json_decode($tick($sa)['body'], true))['v'] === $auditMax() && !array_key_exists('validasi', $tickB($tick($sa))) && array_diff(array_keys($tickB($tick($sa))), ['notifikasi']) === [] && $tick($sp)['status'] === 200);
 check('live/tick: tidak di-cache', str_contains(strtolower($t0['headers']['cache-control'] ?? ''), 'no-store'));
 
 // perubahan oleh pengguna lain menaikkan penanda dan muncul di halaman pengguna lain
@@ -1508,7 +1512,7 @@ $newId   = $mkSaving($sa, $mid(2), '33.333');
 $newDoc  = $str('SELECT doc_no FROM transactions WHERE id = ?', [$newId]);
 $vAfter  = (int) json_decode($tick($sh)['body'], true)['v'];
 check('live/tick: penanda naik setelah pengguna lain mengajukan transaksi', $vAfter > $vBefore);
-check('live/tick: penanda "v" yang sama terbaca semua pengguna (tanpa tergantung cakupan data)', $tick($sb)['body'] === '{"v":' . $vAfter . ',"b":{}}');
+check('live/tick: penanda "v" yang sama terbaca semua pengguna (tanpa tergantung cakupan data)', ((array) json_decode($tick($sb)['body'], true))['v'] === $vAfter && !array_key_exists('validasi', $tickB($tick($sb))));
 check('live/muat: Head (pengguna lain) langsung melihat transaksi baru di antrean tanpa refresh manual', $has($bg($sh, '/validasi'), $newDoc));
 check('live/muat: yang terlihat tetap mengikuti cakupan data (Ketua Beta tidak melihat milik regu Alfa)', !$has($bg($sb, '/transaksi/simpanan'), $newDoc));
 
@@ -1589,7 +1593,7 @@ $badgeOf     = fn (Browser $br): ?int => ((array) (json_decode($tick($br)['body'
 $eligibleIn  = static fn (array $r): int => (int) preg_match_all('/badge--disetujui">Bisa divalidasi</', $r['body']);
 $menuBadge   = static fn (array $r): ?int => preg_match('/data-badge="validasi"[^>]*>\s*<bdi data-badge-n>(\d+)</', $r['body'], $m) === 1 ? (int) $m[1] : null;
 
-check('badge/akses: Anggota dan Ketua Regu tidak mendapat penanda validasi (denyut kosong, menu tanpa penanda)', $badgeOf($sm) === null && $badgeOf($sa) === null && !$has($sa->get('/'), 'data-badge=') && !$has($sm->get('/'), 'data-badge='));
+check('badge/akses: Anggota dan Ketua Regu tidak mendapat penanda validasi (denyut kosong, menu tanpa penanda)', $badgeOf($sm) === null && $badgeOf($sa) === null && !$has($sa->get('/'), 'data-badge="validasi"') && !$has($sm->get('/'), 'data-badge="validasi"'));
 check('badge/akses: semua Superadmin mendapat angka bulat', is_int($badgeOf($sh)) && is_int($badgeOf($sp)) && is_int($badgeOf($sh3)));
 $qSql = "SELECT COUNT(*) FROM transactions WHERE status = 'MENUNGGU_VALIDASI' AND deleted_at IS NULL";
 check('badge/angka: sama dengan jumlah baris "Bisa divalidasi" di antrean masing-masing (Superadmin, Superadmin tertaut anggota, Superadmin kedua)', $count($qSql) <= 20 && $badgeOf($sh) === $eligibleIn($sh->get('/validasi')) && $badgeOf($sh3) === $eligibleIn($sh3->get('/validasi')) && $badgeOf($sp) === $eligibleIn($sp->get('/validasi')));
@@ -2167,6 +2171,13 @@ $matrix = [
     ['/laporan/bagihasil/unduh',                'ok', 'x',  'x',  'r'],
     ['/transaksi/angsuran/tunggakan',           'ok', 'ok', 'ok', 'r'],
     ['/live/tick',                              'ok', 'ok', 'ok', 'r'],
+    // Revisi Adem Ayem
+    ['/informasi',                              'ok', 'ok', 'ok', 'r'],
+    ['/informasi/baru',                         'ok', 'ok', 'x',  'r'],
+    ['/notifikasi',                             'ok', 'ok', 'ok', 'r'],
+    ['/transaksi/catatan',                      'ok', 'ok', 'x',  'r'],
+    ['/transaksi/dihapus',                      'ok', 'x',  'x',  'r'],
+    ['/cetak/transaksi/pdf',                    'ok', 'ok', 'ok', 'r'],
 ];
 $roleNames = ['HEAD', 'KETUA_REGU', 'ANGGOTA', 'TAMU'];
 $matrixBad = [];
@@ -2188,6 +2199,49 @@ foreach ($matrix as $row) {
     }
 }
 check("matriks peran: {$cells} sel (" . count($matrix) . ' halaman x 4 peran) sesuai keputusan pemilik: Superadmin dan Admin mencatat, Anggota hanya-lihat' . ($matrixBad ? ' [' . implode('; ', array_slice($matrixBad, 0, 6)) . ']' : ''), $matrixBad === []);
+
+// ---- Revisi Adem Ayem: hapus transaksi, cetak, dashboard (tanpa mengubah data) ----
+$delRow = static fn (): ?string => $str('SELECT deleted_at FROM transactions WHERE id = ?', [$newId]);
+$delBefore = $delRow();
+$roleBrowsers['KETUA_REGU']->get('/profil');
+$roleBrowsers['ANGGOTA']->get('/profil');
+check('revisi/hapus: Ketua Regu dan Anggota ditolak 403, tamu dialihkan ke login, transaksi tidak berubah',
+    $roleBrowsers['KETUA_REGU']->post('/transaksi/' . $newId . '/hapus', ['reason' => 'uji tanpa hak'])['status'] === 403
+    && ($roleBrowsers['ANGGOTA']->get('/profil') && $roleBrowsers['ANGGOTA']->post('/transaksi/' . $newId . '/hapus', ['reason' => 'uji tanpa hak'])['status'] === 403)
+    && $roleBrowsers['TAMU']->post('/transaksi/' . $newId . '/hapus', ['reason' => 'uji tanpa hak'])['status'] === 302
+    && $delRow() === $delBefore);
+$roleBrowsers['HEAD']->get('/profil');
+check('revisi/hapus: Superadmin tanpa token CSRF = 419 dan tanpa alasan ditolak; transaksi tetap utuh',
+    $roleBrowsers['HEAD']->post('/transaksi/' . $newId . '/hapus', ['reason' => 'uji'], false)['status'] === 419
+    && in_array($roleBrowsers['HEAD']->post('/transaksi/' . $newId . '/hapus', ['reason' => ''])['status'], [302, 422], true)
+    && $delRow() === $delBefore);
+$roleBrowsers['HEAD']->get('/profil');
+check('revisi/cetak: Superadmin mendapat PDF asli (berkas %PDF, unduhan); jenis laporan ngawur 404',
+    ($pdfR = $roleBrowsers['HEAD']->get('/cetak/transaksi/pdf?unduh=1'))['status'] === 200 && str_starts_with($pdfR['body'], '%PDF-')
+    && str_contains((string) ($pdfR['headers']['content-type'] ?? ''), 'application/pdf') && $roleBrowsers['HEAD']->get('/cetak/ngawur/pdf')['status'] === 404);
+$roleBrowsers['KETUA_REGU']->get('/profil');
+check('revisi/cetak: pratinjau Excel hanya untuk pemilik report.export (Superadmin ya, Ketua Regu 403); pratinjau PDF terbuka',
+    $roleBrowsers['KETUA_REGU']->get('/cetak/transaksi/pratinjau?format=xlsx')['status'] === 403
+    && $roleBrowsers['KETUA_REGU']->get('/cetak/transaksi/pratinjau?format=pdf')['status'] === 200
+    && $roleBrowsers['HEAD']->get('/cetak/transaksi/pratinjau?format=xlsx')['status'] === 200);
+$roleBrowsers['HEAD']->get('/profil');
+check('revisi/dashboard: kartu saldo per regu hanya untuk Superadmin (Ketua Regu dan Anggota tidak melihat regu lain); kartu "Regu saya" bukan untuk Superadmin',
+    $has($roleBrowsers['HEAD']->get('/'), 'id="saldo-regu"') && !$has($roleBrowsers['HEAD']->get('/'), 'id="regu-anggota"')
+    && !$has($roleBrowsers['KETUA_REGU']->get('/'), 'id="saldo-regu"') && !$has($roleBrowsers['ANGGOTA']->get('/'), 'id="saldo-regu"'));
+check('revisi/tema: warna biru BCA terpasang (#0066AE) dan tidak ada lagi ungu lama di CSS',
+    str_contains((string) file_get_contents(BASE_PATH . '/public/assets/css/app.css'), '#0066AE') && !preg_match('/#(6d28d9|7c3aed|5b21b6|4c1d95)\b/i', (string) file_get_contents(BASE_PATH . '/public/assets/css/app.css')));
+
+// ---- Animasi pembuka (splash): ada di login dan di aplikasi setelah login, murni berkas statis (CSP tanpa inline) ----
+$guestSplash = (new Browser())->get('/login');
+$roleBrowsers['HEAD']->get('/profil');
+$headSplash = $roleBrowsers['HEAD']->get('/');
+check('revisi/splash: halaman login dan dashboard (sudah login) memuat animasi pembuka dan skrip pemutusnya di <head>',
+    str_contains($guestSplash['body'], 'id="splash"') && str_contains($guestSplash['body'], 'js/splash.js')
+    && str_contains($headSplash['body'], 'id="splash"') && str_contains($headSplash['body'], 'js/splash.js')
+    && strpos($headSplash['body'], 'js/splash.js') < strpos($headSplash['body'], '<body'));
+check('revisi/splash: tidak ada skrip atau gaya inline (CSP tetap ketat) dan berkas splash.js terlayani',
+    !preg_match('/<script(?![^>]*\bsrc=)[^>]*>/i', $headSplash['body']) && !str_contains($headSplash['body'], 'style="')
+    && (new Browser())->get('/assets/js/splash.js')['status'] === 200 && str_contains((string) file_get_contents(BASE_PATH . '/public/assets/css/app.css'), '.splash'));
 
 check('styleguide: hanya hidup di lingkungan lokal (200 di APP_ENV=local uji ini; produksi dijaga controller dan preflight)', $sh->get('/styleguide')['status'] === 200 && $sh->get('/styleguide?peran=KETUA_REGU')['status'] === 200 && $sh->get('/styleguide?peran=<script>')['status'] === 200);
 

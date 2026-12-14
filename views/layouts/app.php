@@ -7,10 +7,12 @@
     <meta name="robots" content="noindex, nofollow">
     <title><?= e(($title ?? '') !== '' ? $title . ' · ' . config('app.short') : config('app.name')) ?></title>
     <?= \App\Core\View::include('partials/head-icons', []) ?>
+    <script src="<?= e(asset('js/splash.js')) ?>"></script>
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <?php /* app.js lebih dulu: ia mencatat HTML asli wilayah live sebelum grafik menggambar ke canvas */ ?>
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
     <script src="<?= e(asset('js/member-picker.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/revisi.js')) ?>" defer></script>
     <?php foreach ((array) ($scripts ?? []) as $extraScript): ?>
         <script src="<?= e(asset($extraScript)) ?>" defer></script>
     <?php endforeach; ?>
@@ -20,6 +22,7 @@
     <?php endif; ?>
 </head>
 <body<?= !empty($user) ? ' data-live-tick="' . e(url('/live/tick')) . '"' : '' ?>>
+<?= \App\Core\View::include('partials/splash', []) ?>
 <div class="app">
     <?= \App\Core\View::include('partials/sidebar', ['nav' => $nav, 'badges' => $badges ?? []]) ?>
     <div class="scrim" data-drawer-close></div>
@@ -31,6 +34,12 @@
                 <a class="topbar__back" href="<?= e(url($backLink['path'])) ?>"<?= $backLink['parent'] ? '' : ' data-back' ?> aria-label="Kembali" title="Kembali"><?= icon('arrow-left', 18) ?><span>Kembali</span></a>
             <?php endif; ?>
             <h1 class="topbar__title"><?= e($title ?? '') ?></h1>
+            <?php if (!empty($user) && ($user['member_id'] ?? null) !== null): $unreadN = (int) ($badges['notifikasi'] ?? 0); ?>
+                <a class="icon-btn topbar__bell<?= str_starts_with((string) ($path ?? ''), '/notifikasi') ? ' is-active' : '' ?>" href="<?= e(url('/notifikasi')) ?>" aria-label="Notifikasi" title="Notifikasi">
+                    <?= icon('bell') ?>
+                    <b class="bell__badge" data-badge="notifikasi" data-badge-new="Ada notifikasi baru untuk transaksi Anda."<?= $unreadN > 0 ? '' : ' hidden' ?>><bdi data-badge-n><?= (int) $unreadN ?></bdi><bdi class="sr-only"> notifikasi belum dibaca</bdi></b>
+                </a>
+            <?php endif; ?>
             <?php if (!empty($user)): ?>
                 <div class="userchip">
                     <span class="userchip__avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $user['name'], 0, 1))) ?></span>
@@ -56,5 +65,19 @@
         </main>
     </div>
 </div>
+<?php if (!empty($user)): $bar = \App\Services\Navigation::mobileBar($nav, $user); ?>
+<?php /* Navigasi bawah khusus ponsel (CSS menyembunyikannya di layar lebar). "Lainnya" membuka laci berisi seluruh menu. */ ?>
+<nav class="tabbar" aria-label="Menu cepat">
+    <?php foreach ($bar as $b): ?>
+        <a class="tabbar__item<?= $b['active'] ? ' is-active' : '' ?>" href="<?= e(url($b['path'])) ?>"<?= $b['active'] ? ' aria-current="page"' : '' ?>>
+            <?= icon($b['icon'], 22) ?><span><?= e($b['label']) ?></span>
+            <?php if (!empty($b['badge'])): $bc = (int) ($badges[$b['badge']] ?? 0); ?>
+                <b class="tabbar__badge" data-badge="<?= e($b['badge']) ?>"<?= $bc > 0 ? '' : ' hidden' ?>><bdi data-badge-n><?= (int) $bc ?></bdi></b>
+            <?php endif; ?>
+        </a>
+    <?php endforeach; ?>
+    <button type="button" class="tabbar__item" data-drawer-open aria-controls="sidebar"><?= icon('more', 22) ?><span>Lainnya</span></button>
+</nav>
+<?php endif; ?>
 </body>
 </html>

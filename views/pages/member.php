@@ -18,6 +18,7 @@
         <div><dt>Aktif sejak</dt><dd><?= e(date('d-m-Y', strtotime((string) $member['active_from']))) ?></dd></div>
         <div><dt>Status</dt><dd><?= $member['status'] === 'AKTIF' ? 'Aktif' : 'Nonaktif' ?><?= $member['is_manager'] ? ' · Pengelola' : '' ?></dd></div>
         <?php if (!empty($canManage) && $member['reserve_exempt']): ?><div><dt>Cadangan</dt><dd>Dikecualikan dari potongan cadangan</dd></div><?php endif; ?>
+        <?php if (!empty($canManage)): ?><div><dt>Nomor HP</dt><dd><?= e($member['phone'] ?? '-') ?></dd></div><div><dt>Rekening</dt><dd><?= $member['bank_account_no'] ? e(trim(($member['bank_name'] ?? '') . ' ' . $member['bank_account_no'])) : '-' ?></dd></div><?php endif; ?>
         <?php if (!empty($canManage) && !empty($member['notes'])): ?><div><dt>Catatan</dt><dd><?= e($member['notes']) ?></dd></div><?php endif; ?>
     </dl>
     <div class="stats">

@@ -92,6 +92,7 @@ final class SavingService
                 ->execute([$num['trx_no'], $num['doc_no'], $data['member_id'], $ctx['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $actor['id']]);
             $id = (int) $pdo->lastInsertId();
             $pdo->prepare('INSERT INTO savings (transaction_id, kind) VALUES (?, ?)')->execute([$id, $data['kind']]);
+            NoteService::sync($pdo, $id);
 
             AuditLog::record($request, $actor, 'SAVING_CREATED', 'transaction', $id, $num['doc_no'], null, self::snapshot($data, $ctx), $pdo);
             if ($submit) {
@@ -124,6 +125,7 @@ final class SavingService
                 $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
                     ->execute([$data['member_id'], $ctx['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
                 $pdo->prepare('UPDATE savings SET kind = ? WHERE transaction_id = ?')->execute([$data['kind'], $id]);
+                NoteService::sync($pdo, $id);
                 AuditLog::record($request, $actor, 'SAVING_UPDATED', 'transaction', $id, (string) $trx['doc_no'],
                     array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
             }

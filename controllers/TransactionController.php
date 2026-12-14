@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Database;
 use App\Core\Gate;
 use App\Core\Request;
 use App\Core\Response;
@@ -11,10 +12,12 @@ use App\Helpers\Money;
 use App\Models\Member;
 use App\Models\Transaction;
 use App\Services\AuditLog;
+use App\Services\DeletionService;
 use App\Services\Auth;
 use App\Services\FormToken;
 use App\Services\InstallmentService;
 use App\Services\LoanService;
+use App\Services\Pagination;
 use App\Services\ReversalService;
 use App\Services\RuleViolation;
 use App\Services\SavingService;
@@ -92,6 +95,7 @@ final class TransactionController extends BaseController
             'allocations' => $trx['type'] === 'ANGSURAN' ? Transaction::allocations($id) : null,
             'validation'  => $this->validationPanel($user, $trx),
             'reversal'    => ReversalService::offer($user, $trx),
+            'deletion'    => DeletionService::offer($user, $trx),
             'editPath'    =>'/transaksi/' . (self::EDIT_SEGMENT[$trx['type']] ?? 'simpanan') . '/' . $id . '/ubah',
         ]);
     }
@@ -539,6 +543,40 @@ final class TransactionController extends BaseController
         } catch (RuleViolation $e) {
             Session::flash('danger', implode(' ', $e->errors));
             return $this->redirect('/transaksi/' . $id . '#koreksi');
+        }
+    }
+
+    /** Riwayat penghapusan (Superadmin): siapa, kapan, alasan, nominal. Baris ini tidak pernah bisa diubah atau dihapus. @param array<string,string> $params */
+    public function deleted(Request $request, array $params = []): Response
+    {
+        $page  = (int) ($request->query['page'] ?? 1);
+        $total = (int) Database::select('SELECT COUNT(*) AS n FROM transaction_deletions')[0]['n'];
+        $pager = Pagination::make($total, $page);
+        $rows  = Database::select(
+            "SELECT d.*, t.deleted_at FROM transaction_deletions d LEFT JOIN transactions t ON t.id = d.transaction_id
+             ORDER BY d.id DESC LIMIT {$pager['per_page']} OFFSET {$pager['offset']}"
+        );
+        return $this->view($request, 'transaksi/deleted', ['title' => 'Riwayat Penghapusan', 'rows' => $rows, 'pager' => $pager, 'types' => Transaction::TYPE_LABELS]);
+    }
+
+    /**
+     * Hapus transaksi (Superadmin). Rute sudah menolak selain Superadmin; DeletionService memeriksanya lagi dan menjalankan
+     * semua aturan keselamatan dalam satu transaksi database. Transaksi yang tidak ada/sudah dihapus = 404.
+     * @param array<string,string> $params
+     */
+    public function destroy(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        $id   = (int) $params['id'];
+        $this->findOr404($request, $user, $id);
+
+        try {
+            $docs = DeletionService::delete($request, $user, $id, $request->str('reason'));
+            Session::flash('success', 'Transaksi ' . implode(', ', $docs) . ' dihapus dan dikeluarkan dari saldo dan laporan. Jejaknya tetap ada di Riwayat Penghapusan dan Audit.');
+            return $this->redirect('/transaksi/dihapus');
+        } catch (RuleViolation $e) {
+            Session::flash('danger', implode(' ', $e->errors));
+            return $this->redirect('/transaksi/' . $id . '#hapus');
         }
     }
 

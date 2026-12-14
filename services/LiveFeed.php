@@ -41,6 +41,13 @@ final class LiveFeed
     public static function badges(?array $user): array
     {
         $out = [];
+        if ($user !== null && ($user['member_id'] ?? null) !== null) {
+            try {
+                $out['notifikasi'] = NotificationService::unreadCount($user);
+            } catch (\Throwable $e) {
+                // penanda lonceng tidak boleh merusak halaman
+            }
+        }
         if ($user === null || !Gate::allows($user, 'transaction.validate')) {
             return $out;
         }

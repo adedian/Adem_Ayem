@@ -41,7 +41,7 @@ $cls = static fn (array $c, bool $isNum, array $fit): string => $isNum ? ' class
         <?php endif; ?>
         <?php foreach ($report['rows'] as $row): ?>
             <tr>
-                <?php foreach ($report['columns'] as $c): $v = $row[$c['key']] ?? null; $href = $row['_links'][$c['key']] ?? null; ?>
+                <?php foreach ($report['columns'] as $c): $v = $row[$c['key']] ?? null; $href = empty($plain) ? ($row['_links'][$c['key']] ?? null) : null; ?>
                     <td<?= $cls($c, $numeric($c), $fit) ?>><?= $href !== null ? '<a href="' . e(url($href)) . '">' . $cell($c, $v) . '</a>' : $cell($c, $v) ?></td>
                 <?php endforeach; ?>
             </tr>

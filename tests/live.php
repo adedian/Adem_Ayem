@@ -120,8 +120,9 @@ $validators = ['purwati' => $purwati, 'kepala2' => $head, 'periksa' => $periksa,
 $badge = static fn (array $u): ?int => LiveFeed::badges($u)['validasi'] ?? null;
 
 // ======================= izin =======================
-check('izin: pengguna tanpa izin validasi (Ketua Regu, Anggota) dan tanpa sesi tidak mendapat penanda apa pun', LiveFeed::badges($beta) === [] && LiveFeed::badges($anggota4) === [] && LiveFeed::badges(null) === []);
-check('izin: antrean kosong = 0 (bukan tanpa penanda) untuk semua Superadmin', LiveFeed::badges($head) === ['validasi' => 0] && LiveFeed::badges($periksa) === ['validasi' => 0] && LiveFeed::badges($purwati) === ['validasi' => 0]);
+// Revisi: pengguna yang tertaut ke anggota juga mendapat penanda 'notifikasi' (jumlah notifikasi belum dibaca miliknya sendiri); penanda 'validasi' tetap hanya untuk pemilik izin validasi.
+check('izin: pengguna tanpa izin validasi (Ketua Regu, Anggota) dan tanpa sesi tidak mendapat penanda validasi', !array_key_exists('validasi', LiveFeed::badges($beta)) && !array_key_exists('validasi', LiveFeed::badges($anggota4)) && LiveFeed::badges(null) === []);
+check('izin: antrean kosong = 0 (bukan tanpa penanda) untuk semua Superadmin', (LiveFeed::badges($head)['validasi'] ?? -1) === 0 && (LiveFeed::badges($periksa)['validasi'] ?? -1) === 0 && (LiveFeed::badges($purwati)['validasi'] ?? -1) === 0);
 
 // ======================= penghitungan menurut kewenangan =======================
 $byPurwati = saving($purwati, 2, '10.000');   // dibuat Head, regu Head: terkait Head

@@ -202,6 +202,26 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
 </section>
 
 <?php endif; ?>
+<?php if (($deletion['can'] ?? false) === true): ?>
+<section class="card card--danger" id="hapus">
+    <h2 class="card__title">Hapus transaksi</h2>
+    <p class="muted">Khusus Superadmin. Transaksi dihapus dari saldo, daftar, dan laporan, tetapi jejaknya (siapa, kapan, alasan, isi lama) tetap tersimpan di Riwayat Penghapusan dan Audit.</p>
+    <?php if (!empty($deletion['warning'])): ?><div class="alert alert--warning" role="note"><?= e($deletion['warning']) ?></div><?php endif; ?>
+    <?php if (($deletion['children'] ?? []) !== []): ?>
+        <div class="alert alert--warning" role="note">Transaksi pembalik terkait ikut terhapus:
+            <?php foreach ($deletion['children'] as $ch): ?><a href="<?= e(url('/transaksi/' . (int) $ch['id'])) ?>"><?= e($ch['doc_no']) ?></a> (<?= e($statusText((string) $ch['status'])) ?>) <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <details class="disclosure">
+        <summary class="btn btn--danger">Hapus transaksi ini</summary>
+        <form class="disclosure__body" method="post" action="<?= e(url('/transaksi/' . (int) $trx['id'] . '/hapus')) ?>">
+            <?= csrf_field() ?>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'reason', 'label' => 'Alasan penghapusan', 'required' => true, 'maxlength' => 200, 'hint' => 'Wajib. Tersimpan permanen di audit.']]) ?>
+            <div><button type="submit" class="btn btn--danger" data-confirm="Hapus <?= e($trx['doc_no']) ?> (<?= e(money((int) $trx['amount'])) ?>)? Transaksi keluar dari saldo dan laporan. Tindakan ini tercatat di audit dan tidak bisa dibatalkan dari layar ini.">Ya, hapus transaksi</button></div>
+        </form>
+    </details>
+</section>
+<?php endif; ?>
 <section class="card">
     <h2 class="card__title">Riwayat status</h2>
     <ul class="timeline">
