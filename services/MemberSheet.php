@@ -80,17 +80,15 @@ final class MemberSheet
             $net[(int) $r['member_id']][(int) $r['period_month_id']][(string) $r['type']] = (int) $r['a'];
         }
 
-        // Tanggal riil transaksi per anggota, bulan, dan kartu: tanggal PERSETUJUAN (validasi) transaksi yang disetujui; transaksi
-        // impor Excel tidak punya validasi sungguhan (tanggal validasinya = tanggal impor), jadi memakai tanggal transaksinya.
-        // Bila sebulan ada beberapa transaksi, baris bulan itu memakai tanggal yang paling akhir. DATE() dari DATETIME zona
-        // +07:00 (sama dengan zona aplikasi), jadi tidak ada pergeseran hari.
+        // Tanggal riil transaksi per anggota, bulan, dan kartu: tanggal TRANSAKSI yang diinput (trx_date), BUKAN tanggal validasi.
+        // Transaksi 7 Juni 2026 yang baru divalidasi 14 Des 2026 tetap tercetak 7 Juni 2026. Bila sebulan ada beberapa transaksi,
+        // baris bulan itu memakai tanggal yang paling akhir. trx_date bertipe DATE, jadi tidak ada pergeseran zona waktu.
         $dates = ['save' => [], 'loan' => []];
         foreach (Database::select(
             "SELECT t.member_id, t.period_month_id, t.type,
-                    MAX(CASE WHEN t.source = 'APLIKASI' AND v.approved_at IS NOT NULL THEN DATE(v.approved_at) ELSE t.trx_date END) AS d
+                    MAX(t.trx_date) AS d
              FROM transactions t
              JOIN period_months pm ON pm.id = t.period_month_id
-             LEFT JOIN (SELECT transaction_id, MAX(created_at) AS approved_at FROM transaction_validations WHERE to_status = 'DISETUJUI' GROUP BY transaction_id) v ON v.transaction_id = t.id
              WHERE pm.period_id = ? AND t.member_id IN ({$in}) AND t.status = 'DISETUJUI' AND t.deleted_at IS NULL AND t.reverses_id IS NULL
                AND t.type IN ('SIMPANAN','PENARIKAN','PENCAIRAN_PINJAMAN','ANGSURAN')
              GROUP BY t.member_id, t.period_month_id, t.type",

@@ -146,17 +146,18 @@ $sv = $sheetA['saving'];
 check('tabungan: masuk per bulan dan total berjalan', array_column($sv['rows'], 'in') === [100000, 100000, 0, 0] && array_column($sv['rows'], 'total') === [100000, 200000, 200000, 200000]);
 check('tabungan: tanggal = tanggal pertemuan, kosong kembali ke tanggal 1 bulan itu', array_column($sv['rows'], 'date') === ['2026-03-05', '2026-04-04', '2026-05-01', '2026-06-01']);
 check('tabungan: ringkasan (total, total pinjaman, bagi hasil, diterima)', $sv['total'] === 200000 && $sv['loan_total'] === 1000000 && $sv['saver_share'] === 4071 && $sv['borrower_share'] === 15200 && $sv['received'] === 219271);
-// Tanggal kartu = tanggal persetujuan (validasi) transaksi, bukan tanggal 1 / tanggal pertemuan, selama transaksi dibuat lewat aplikasi.
-$pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note, created_at) VALUES (?, 'MENUNGGU_VALIDASI', 'DISETUJUI', NULL, NULL, '2026-04-20 23:59:30')")->execute([$savingC]);
+// Tanggal kartu = tanggal transaksi yang diinput (trx_date), BUKAN tanggal validasi: divalidasi belakangan tetap tercetak tanggal inputnya.
+$pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note, created_at) VALUES (?, 'MENUNGGU_VALIDASI', 'DISETUJUI', NULL, NULL, '2026-12-14 08:00:00')")->execute([$savingC]);
 $sheetC = MemberSheet::build($head, 3);
-check('tanggal kartu tabungan: memakai tanggal validasi riil (20 Apr, tidak bergeser ke 21 Apr walau 23:59), bukan tanggal pertemuan atau tanggal 1',
-    $sheetC['saving']['rows'][1]['date'] === '2026-04-20' && $sheetC['saving']['rows'][0]['date'] === '2026-03-05' && $sheetC['saving']['rows'][2]['date'] === '2026-05-01');
+check('tanggal kartu tabungan: transaksi 4 Apr yang divalidasi 14 Des 2026 tetap tercetak 4 Apr (tanggal input), bukan tanggal validasi atau tanggal 1',
+    $sheetC['saving']['rows'][1]['date'] === '2026-04-04' && $sheetC['saving']['rows'][0]['date'] === '2026-03-05' && $sheetC['saving']['rows'][2]['date'] === '2026-05-01');
 $payId = (int) Database::select("SELECT id FROM transactions WHERE type = 'ANGSURAN' AND member_id = 1 LIMIT 1")[0]['id'];
-$pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note, created_at) VALUES (?, 'MENUNGGU_VALIDASI', 'DISETUJUI', NULL, NULL, '2026-04-12 08:00:00')")->execute([$payId]);
+$pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note, created_at) VALUES (?, 'MENUNGGU_VALIDASI', 'DISETUJUI', NULL, NULL, '2026-12-14 08:00:00')")->execute([$payId]);
+$payDate = (string) Database::select('SELECT trx_date FROM transactions WHERE id = ?', [$payId])[0]['trx_date'];
 $pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note, created_at) VALUES (?, 'MENUNGGU_VALIDASI', 'DITOLAK', NULL, NULL, '2026-04-25 08:00:00')")->execute([$payId]);
 $sheetA2 = MemberSheet::build($head, 1);
-check('tanggal kartu pinjaman: bulan pembayaran memakai tanggal persetujuan (12 Apr; keputusan DITOLAK 25 Apr diabaikan), bulan pencairan tetap tanggal transaksinya',
-    $sheetA2['loan']['rows'][1]['date'] === '2026-04-12' && $sheetA2['loan']['rows'][0]['date'] === '2026-03-05');
+check('tanggal kartu pinjaman: bulan pembayaran memakai tanggal transaksi angsuran (bukan tanggal validasi 14 Des 2026), bulan pencairan tetap tanggal transaksinya',
+    $sheetA2['loan']['rows'][1]['date'] === $payDate && $payDate !== '2026-12-14' && $sheetA2['loan']['rows'][0]['date'] === '2026-03-05');
 \App\Services\Auth::actingAs(['roles' => ['KETUA_REGU'], 'member_id' => 1, 'team_id' => 1]);
 check('catatan kartu: bagi hasil perkiraan hanya untuk Superadmin; peran lain tidak mendapat catatannya', MemberSheet::build($head, 1)['note'] === '' && !str_contains(json_encode(MemberSheet::build($head, 1)), 'Bagi hasil adalah perkiraan'));
 \App\Services\Auth::actingAs($head);
