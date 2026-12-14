@@ -56,12 +56,14 @@ final class HomeController extends BaseController
         if ($level === Scope::ALL) {
             $d['summary'] = Dashboard::summary();
             $d['teams']   = Dashboard::teams();
-            $reserves = array_column(\App\Services\InterestReserveService::byTeam(null), null, 'team_id');
+            // Cadangan per regu = "Cadangan N%" di Report Pembagian Bunga (sumber yang sama), bukan persen x pokok pinjaman.
+            $reserve = \App\Services\ProfitReport::reserveByTeam(null);
             foreach ($d['teams'] as &$tm) {
-                $tm['reserve_pct']    = $reserves[$tm['id']]['pct'] ?? \App\Services\InterestReserveService::DEFAULT_PCT;
-                $tm['reserve_amount'] = $reserves[$tm['id']]['amount'] ?? 0;
+                $tm['reserve_pct']    = $reserve['pct'];
+                $tm['reserve_amount'] = $reserve['teams'][$tm['id']] ?? 0;
             }
             unset($tm);
+            $d['reserveTotal'] = $reserve;
             $d['teamChart'] = $this->teamChart($d['teams']);
             $d['splitChart'] = $this->splitChart($d['summary']);
             if (Gate::allows($user, 'transaction.validate')) {
@@ -85,7 +87,10 @@ final class HomeController extends BaseController
                 'chart'       => $this->membersChart($members),
                 'work'        => Dashboard::ownWork((int) $user['id']),
                 'finance'     => \App\Services\TeamFinance::summary((int) $user['team_id']),
-                'reserve'     => \App\Services\InterestReserveService::byTeam((int) $user['team_id'])[0] ?? null,
+                'reserve'     => (static function (int $teamId): array {
+                    $r = \App\Services\ProfitReport::reserveByTeam($teamId);
+                    return ['pct' => $r['pct'], 'amount' => (int) ($r['teams'][$teamId] ?? 0)];
+                })((int) $user['team_id']),
             ];
         }
 

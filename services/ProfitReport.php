@@ -160,6 +160,52 @@ final class ProfitReport
         return $out;
     }
 
+    // ------------------------------------------------------------------ cadangan per regu (dashboard)
+
+    /**
+     * "Cadangan N%" pada Report Pembagian Bunga, dijumlahkan per regu: SUMBER YANG SAMA dengan laporan itu (perhitungan langsung
+     * periode aktif, tiap anggota dibulatkan ke rupiah, anggota yang dikecualikan = 0). Dashboard memakai ini agar angkanya
+     * persis sama dengan laporan; jumlah semua regu + anggota tanpa regu = kartu "Cadangan" di laporan (seluruh anggota).
+     *
+     * @param int|null $onlyTeamId null = semua regu
+     * @return array{pct:float,teams:array<int,int>,unassigned:int,total:int} jumlah per id regu
+     */
+    public static function reserveByTeam(?int $onlyTeamId = null): array
+    {
+        $periods  = ReportService::periods();
+        $periodId = 0;
+        foreach ($periods as $p) {
+            if ($p['status'] === 'AKTIF') {
+                $periodId = (int) $p['id'];
+                break;
+            }
+        }
+        $periodId = $periodId ?: (int) ($periods[0]['id'] ?? 0);
+        $out = ['pct' => (float) SettingsService::get('reserve_pct'), 'teams' => [], 'unassigned' => 0, 'total' => 0];
+        $data = $periodId > 0 ? self::dataset($periodId, 0) : null;
+        if ($data === null) {
+            return $out;
+        }
+        $team = [];
+        foreach (Database::select('SELECT m.id, a.team_id FROM members m LEFT JOIN member_team_assignments a ON a.member_id = m.id AND a.valid_to IS NULL WHERE m.deleted_at IS NULL') as $r) {
+            $team[(int) $r['id']] = $r['team_id'] === null ? null : (int) $r['team_id'];
+        }
+        foreach ($data['members'] as $memberId => $d) {
+            if (!array_key_exists((int) $memberId, $team)) {
+                continue;   // anggota yang sudah dihapus tidak muncul di laporan
+            }
+            $amount = $d['reserve_exempt'] ? 0 : (int) round(((float) $d['saver_gross'] + (float) $d['borrower_gross']) * $out['pct'] / 100);
+            $tid = $team[(int) $memberId];
+            if ($tid === null) {
+                $out['unassigned'] += $amount;
+            } elseif ($onlyTeamId === null || $tid === $onlyTeamId) {
+                $out['teams'][$tid] = ($out['teams'][$tid] ?? 0) + $amount;
+            }
+            $out['total'] += $amount;
+        }
+        return $out;
+    }
+
     // ------------------------------------------------------------------ laporan tabel
 
     /**

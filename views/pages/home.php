@@ -107,7 +107,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             </article>
         <?php endif; ?>
     </div>
-    <p class="muted">Total saldo semua regu <strong><?= e(money($sumSav + $unassigned)) ?></strong> sama dengan Saldo tabungan koperasi di atas<?= $unassigned !== 0 ? ' (termasuk anggota tanpa regu aktif)' : '' ?>. Tunggakan seluruh regu <?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?>. Cadangan bunga: informasi terpisah (pokok pinjaman x persen regu), bukan pendapatan.</p>
+    <p class="muted">Total saldo semua regu <strong><?= e(money($sumSav + $unassigned)) ?></strong> sama dengan Saldo tabungan koperasi di atas<?= $unassigned !== 0 ? ' (termasuk anggota tanpa regu aktif)' : '' ?>. Tunggakan seluruh regu <?= e(money((int) array_sum(array_column($teams, 'overdue')))) ?>. Cadangan <?= e(rtrim(rtrim(number_format((float) ($reserveTotal['pct'] ?? 5), 2, ',', '.'), '0'), ',')) ?>% per regu dijumlahkan dari kolom Cadangan di Report Pembagian Bunga (periode aktif, perhitungan langsung); jumlah seluruhnya <?= e(money((int) ($reserveTotal['total'] ?? 0))) ?><?= (int) ($reserveTotal['unassigned'] ?? 0) !== 0 ? ', termasuk ' . e(money((int) $reserveTotal['unassigned'])) . ' dari anggota tanpa regu aktif' : '' ?>.</p>
     <?php endif; ?>
 </section>
 
@@ -132,7 +132,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
         <?= $stat('Saldo Total', (int) $fin['savings'], 'Tabungan anggota regu Anda') ?>
         <?= $stat('Sisa Pinjaman', (int) $fin['outstanding'], 'Sisa tagihan pinjaman anggota regu Anda') ?>
         <?php if (!empty($team['reserve'])): $rv = $team['reserve']; ?>
-            <?= $stat('Cadangan Bunga ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '%', (int) $rv['amount'], 'Pokok pinjaman berlaku x ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '% (informasi, bukan pendapatan)') ?>
+            <?= $stat('Cadangan Bunga ' . rtrim(rtrim(number_format((float) $rv['pct'], 2, ',', '.'), '0'), ',') . '%', (int) $rv['amount'], 'Dipotong dari bagi hasil anggota regu Anda (sama dengan Report Pembagian Bunga)') ?>
         <?php endif; ?>
     </div>
     <p class="muted">Hanya transaksi yang sudah disetujui, hanya anggota regu Anda.</p>

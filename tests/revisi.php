@@ -547,6 +547,22 @@ check('dashboard: saldo regu Beta = jumlah tabungan anggota Beta saja (cocok den
 $resAll = array_column(InterestReserveService::byTeam(null), null, 'team_id');
 check('dashboard: cadangan bunga per regu ditampilkan hanya milik regu itu; Ketua Regu hanya melihat regunya sendiri',
     count(InterestReserveService::byTeam(2)) <= 1 && (InterestReserveService::byTeam(2)[0]['team_id'] ?? 2) === 2 && ($resAll[2]['amount'] ?? 0) === (InterestReserveService::byTeam(2)[0]['amount'] ?? 0));
+// Cadangan di kartu regu = kolom "Cadangan" Report Pembagian Bunga (sumber sama), bukan persen x pokok pinjaman.
+$headU = ['id' => 1, 'roles' => ['HEAD'], 'member_id' => null, 'team_id' => null];
+$rep = App\Services\ProfitReport::build($headU, App\Services\ReportService::filters([], $headU) + ['snap' => 0]);
+$repByTeam = [];
+foreach ($rep['rows'] as $row) {
+    $repByTeam[$row['team']] = ($repByTeam[$row['team']] ?? 0) + (int) $row['reserve'];
+}
+$rsv = App\Services\ProfitReport::reserveByTeam(null);
+$tnames = array_column(Database::select('SELECT id, name FROM team_leaders'), 'name', 'id');
+$same = true;
+foreach ($rsv['teams'] as $tid => $amt) {
+    $same = $same && ($repByTeam[$tnames[$tid]] ?? 0) === $amt;
+}
+check('cadangan dashboard: total semua regu + tanpa regu = kartu "Cadangan" laporan bagi hasil', $rsv['total'] === (int) ($rep['totals']['reserve'] ?? 0) && array_sum($rsv['teams']) + $rsv['unassigned'] === $rsv['total']);
+check('cadangan dashboard: nominal tiap regu = jumlah kolom Cadangan anggota regu itu di laporan', $same);
+check('cadangan dashboard: Ketua Regu hanya mendapat angka regunya sendiri', array_keys(App\Services\ProfitReport::reserveByTeam(2)['teams']) === [2] || App\Services\ProfitReport::reserveByTeam(2)['teams'] === []);
 
 // --- kartu "Regu saya" anggota: dari data master, jujur bila kosong ---
 $card = App\Models\Dashboard::memberTeamCard(4);
