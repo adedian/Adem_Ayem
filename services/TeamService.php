@@ -35,6 +35,7 @@ final class TeamService
 
             $pdo->prepare('INSERT INTO team_leaders (name, leader_member_id) VALUES (?, ?)')->execute([$data['name'], $leader['id'] ?? null]);
             $id = (int) $pdo->lastInsertId();
+            CodeService::assignTeamDefaults($pdo, $id);   // kode regu / ketua awal; bisa diganti di Master Kode
             // Ketua regu otomatis menjadi anggota regunya sendiri (sama seperti data Excel).
             if ($leader !== null) {
                 MemberService::assignTeam($pdo, $leader['id'], $id, date('Y-m-d'));

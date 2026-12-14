@@ -67,6 +67,7 @@ $sqlReviewed = [
     'services/NotificationService.php' => ['$where', '$pager', '$limit'],
     'services/DueNotificationService.php' => ['self'],
     'services/InterestReserveService.php' => ['$where'],
+    'services/CodeService.php' => ['$col', '$cfg'],       // nama tabel/kolom dari konstanta KINDS (bukan masukan pengguna); nilai selalu lewat "?"
     'controllers/TransactionController.php' => ['$pager'],
     'services/Scope.php' => ['$memberColumn'],           // divalidasi regex ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$
 ];

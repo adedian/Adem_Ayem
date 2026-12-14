@@ -8,12 +8,14 @@
     <div class="table-wrap">
         <table class="table table--stack">
             <thead>
-                <tr><th>Regu</th><th>Ketua</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th>Status</th><th></th></tr>
+                <tr><th>Kode regu</th><th>Regu</th><th>Kode ketua</th><th>Ketua</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
             <?php foreach ($teams as $t): ?>
                 <tr>
+                    <td data-label="Kode regu"><code><?= e((string) ($t['team_code'] ?? '')) ?></code></td>
                     <td data-label="Regu"><strong><?= e($t['name']) ?></strong></td>
+                    <td data-label="Kode ketua"><code><?= e((string) ($t['leader_code'] ?? '')) ?></code></td>
                     <td data-label="Ketua">
                         <?php if ($t['leader_member_id'] === null): ?>
                             <span class="muted">Belum ada ketua</span>

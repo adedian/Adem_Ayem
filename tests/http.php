@@ -2174,6 +2174,7 @@ $matrix = [
     // Revisi Adem Ayem
     ['/informasi',                              'ok', 'ok', 'ok', 'r'],
     ['/informasi/baru',                         'ok', 'ok', 'x',  'r'],
+    ['/master/kode',                            'ok', 'x',  'x',  'r'],
     ['/notifikasi',                             'ok', 'ok', 'ok', 'r'],
     ['/transaksi/catatan',                      'ok', 'ok', 'x',  'r'],
     ['/transaksi/dihapus',                      'ok', 'x',  'x',  'r'],

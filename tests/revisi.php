@@ -598,6 +598,37 @@ check('pdf: 150 baris menjadi lebih dari satu halaman', (int) ($cm[1] ?? 0) > 1)
 $empty = ReportPdf::build(['title' => 'Kosong', 'columns' => $cols, 'rows' => [], 'totals' => null], []);
 check('pdf: laporan tanpa data tetap menghasilkan PDF sah satu halaman', str_starts_with($empty, '%PDF') && preg_match('/\/Count 1\b/', $empty) === 1);
 
+// --- Master Kode: kode anggota, regu, dan ketua regu diatur sendiri, langsung mengikuti di semua data ---
+use App\Services\CodeService;
+check('kode: format ditolak bila kosong, berspasi, simbol liar, atau lebih dari 12 karakter',
+    CodeService::parse('')[0] !== null && CodeService::parse('AB 1')[0] !== null && CodeService::parse("A'B")[0] !== null && CodeService::parse('ABCDEFGHIJKLM')[0] !== null && CodeService::parse(' br-01 ') === [null, 'BR-01']);
+$m3 = (string) one('SELECT member_no FROM members WHERE id = 3');
+CodeService::save(req(), $head, 'anggota', 3, 'bt-003');
+check('kode anggota: tersimpan huruf besar dan tercatat di audit (kode lama dan baru)', (string) one('SELECT member_no FROM members WHERE id = 3') === 'BT-003'
+    && lastAudit('MEMBER_UPDATED')['before']['member_no'] === $m3 && lastAudit('MEMBER_UPDATED')['after']['member_no'] === 'BT-003');
+$seen = array_column(App\Services\ReportService::members($head, ['team' => 0, 'q' => '', 'anggota' => 0]), 'member_no', 'id');
+check('kode anggota: laporan/daftar anggota langsung memakai kode baru (tanpa salinan lama)', ($seen[3] ?? '') === 'BT-003');
+$dup = false;
+try { CodeService::save(req(), $head, 'anggota', 4, 'BT-003'); } catch (App\Services\RuleViolation $e) { $dup = isset($e->errors['code']); }
+check('kode anggota: kode yang sudah dipakai anggota lain ditolak, kode anggota 4 tidak berubah', $dup && (string) one('SELECT member_no FROM members WHERE id = 4') !== 'BT-003');
+$nextBefore = (int) one("SELECT COALESCE(MAX(CAST(SUBSTRING(member_no, 5) AS UNSIGNED)), 0) + 1 FROM members WHERE member_no LIKE 'AGT-%'");
+Database::execute('UPDATE members SET member_no = ? WHERE id = 5', [sprintf('AGT-%03d', $nextBefore + 1)]);
+$pdoK = Database::pdo(); $pdoK->beginTransaction();
+$auto1 = App\Services\NumberSequence::nextMemberNo($pdoK); $auto2 = App\Services\NumberSequence::nextMemberNo($pdoK);
+$pdoK->rollBack();
+check('kode anggota: nomor otomatis melewati kode yang sudah diatur sendiri (tidak bertabrakan)', $auto1 !== $auto2 && (int) one('SELECT COUNT(*) FROM members WHERE member_no IN (?, ?)', [$auto1, $auto2]) === 0);
+$tNew = TeamService::create(req(), $head, TeamService::parse(['name' => 'Regu Kode Uji'])[1]);
+check('kode regu/ketua: regu baru otomatis dapat kode awal RG-nn / KR-nn yang unik', (string) one('SELECT team_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('RG-%02d', $tNew) && (string) one('SELECT leader_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('KR-%02d', $tNew));
+CodeService::save(req(), $head, 'regu', $tNew, 'blu-1');
+CodeService::save(req(), $head, 'ketua', $tNew, 'kb-1');
+check('kode regu/ketua: tersimpan dan tampil di data regu (daftar master dan kartu dashboard)', (string) one('SELECT team_code FROM team_leaders WHERE id = ?', [$tNew]) === 'BLU-1' && (string) one('SELECT leader_code FROM team_leaders WHERE id = ?', [$tNew]) === 'KB-1'
+    && (array_column(App\Models\Team::all(), 'team_code', 'id')[$tNew] ?? '') === 'BLU-1' && (array_column(App\Models\Dashboard::teams(), 'code', 'id')[$tNew] ?? '') === 'BLU-1');
+$dup2 = false;
+try { CodeService::save(req(), $head, 'regu', 1, 'BLU-1'); } catch (App\Services\RuleViolation $e) { $dup2 = true; }
+check('kode regu: kode ganda ditolak; jenis tak dikenal juga ditolak', $dup2);
+check('kode: izin per jenis (Ketua Regu tidak boleh mengelola; Superadmin boleh ketiganya)', array_keys(CodeService::allowedKinds($head)) === ['anggota', 'regu', 'ketua'] && CodeService::allowedKinds($beta) === [] && CodeService::allowedKinds($anggota4) === []);
+check('kode: keuangan tidak terpengaruh mengubah kode (selisih 0, integritas bersih)', (int) global_()['selisih'] === 0 && issues() === 0);
+
 // --- audit: semua aksi baru tercatat ---
 check('akhir bagian 2: selisih global 0 dan integritas bersih', (int) global_()['selisih'] === 0 && issues() === 0);
 

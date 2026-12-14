@@ -86,7 +86,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
         <?php foreach ($teams as $t): ?>
             <article class="team-card">
                 <header class="team-card__head">
-                    <strong class="team-card__name"><?= e($t['name']) ?></strong>
+                    <strong class="team-card__name"><?= e($t['name']) ?><?php if (($t['code'] ?? '') !== ''): ?> <span class="muted">· <?= e($t['code']) ?></span><?php endif; ?></strong>
                     <span class="muted"><?= $t['leader'] !== null ? 'Ketua: ' . e($t['leader']) : 'Belum ada ketua' ?></span>
                 </header>
                 <p class="team-card__value"><?= e(money($t['savings'])) ?></p>

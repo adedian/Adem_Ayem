@@ -113,7 +113,7 @@ final class Dashboard
     public static function teams(): array
     {
         $rows = Database::select(
-            "SELECT tl.id, tl.name, lm.name AS leader_name, COUNT(m.id) AS members,
+            "SELECT tl.id, tl.name, tl.team_code, lm.name AS leader_name, COUNT(m.id) AS members,
                     COALESCE(SUM(s.savings_balance), 0) AS savings,
                     COALESCE(SUM(lb.outstanding), 0) AS outstanding,
                     COALESCE(SUM(o.overdue), 0) AS overdue
@@ -125,10 +125,10 @@ final class Dashboard
              LEFT JOIN (SELECT member_id, SUM(outstanding) AS outstanding FROM v_loan_balances GROUP BY member_id) lb ON lb.member_id = m.id
              LEFT JOIN (SELECT member_id, SUM(remaining_amount) AS overdue FROM v_overdue_installments GROUP BY member_id) o ON o.member_id = m.id
              WHERE tl.is_active = 1
-             GROUP BY tl.id, tl.name, lm.name ORDER BY tl.name"
+             GROUP BY tl.id, tl.name, tl.team_code, lm.name ORDER BY tl.name"
         );
         return array_map(static fn (array $r): array => [
-            'id' => (int) $r['id'], 'name' => (string) $r['name'], 'leader' => $r['leader_name'] === null ? null : (string) $r['leader_name'], 'members' => (int) $r['members'],
+            'id' => (int) $r['id'], 'name' => (string) $r['name'], 'code' => (string) ($r['team_code'] ?? ''), 'leader' => $r['leader_name'] === null ? null : (string) $r['leader_name'], 'members' => (int) $r['members'],
             'savings' => (int) $r['savings'], 'outstanding' => (int) $r['outstanding'], 'overdue' => (int) $r['overdue'],
         ], $rows);
     }

@@ -478,7 +478,7 @@ check('jadwal: Admin tanpa izin ditolak dan periode tak ditemukan ditolak', str_
 // ---------------- Master Data (halaman induk) ----------------
 $cardsHead = array_column(MasterHub::cards($head), 'label');
 $cardsKetua = array_column(MasterHub::cards($admin2), 'label');
-check('hub: Superadmin melihat semua kartu master', $cardsHead === ['Data Ketua Regu', 'Data Anggota', 'Data Pengguna', 'Periode dan Bulan', 'Komponen Bunga', 'Kategori Biaya', 'Blok / Alamat', 'Lokasi Pertemuan']);
+check('hub: Superadmin melihat semua kartu master', $cardsHead === ['Data Ketua Regu', 'Data Anggota', 'Kode Anggota, Regu & Ketua', 'Data Pengguna', 'Periode dan Bulan', 'Komponen Bunga', 'Kategori Biaya', 'Blok / Alamat', 'Lokasi Pertemuan']);
 check('hub: Ketua Regu hanya melihat Data Anggota (kartu mengikuti izin)', $cardsKetua === ['Data Anggota'] && MasterHub::cards(null) === []);
 check('hub: tautan kartu pilihan membawa jenisnya', in_array('/master/pilihan?jenis=LOKASI', array_column(MasterHub::cards($head), 'url'), true));
 $statsHead = array_column(MasterHub::stats($head), 'value', 'label');

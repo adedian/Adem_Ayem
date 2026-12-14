@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Controllers\AnnouncementController;
 use App\Controllers\AuditController;
+use App\Controllers\CodeController;
 use App\Controllers\AuthController;
 use App\Controllers\BiayaController;
 use App\Controllers\HealthController;
@@ -59,6 +60,8 @@ return static function (Router $r): void {
     $r->get('/anggota/{id:\d+}',[MemberController::class, 'show'], ['auth', 'can:member.view.all|member.view.team|member.view.self']);
 
     // Master data: regu
+    $r->get('/master/kode', [CodeController::class, 'index'], ['auth', 'can:member.manage|team_leader.manage']);
+    $r->post('/master/kode/{kind}/{id:\d+}', [CodeController::class, 'update'], ['auth', 'can:member.manage|team_leader.manage']);
     $r->get('/master/ketua-regu', [TeamController::class, 'index'], ['auth', 'can:team_leader.manage']);
     $r->get('/master/ketua-regu/baru', [TeamController::class, 'create'], ['auth', 'can:team_leader.manage']);
     $r->post('/master/ketua-regu', [TeamController::class, 'store'], ['auth', 'can:team_leader.manage']);
