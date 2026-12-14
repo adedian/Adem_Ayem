@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\View;
 use App\Services\AuditLog;
 use App\Services\Auth;
+use App\Services\InstallmentScheduleService;
 use App\Services\NoteService;
 use App\Services\ReportPdf;
 use App\Services\ReportService;
@@ -65,16 +66,18 @@ final class PrintController extends BaseController
         ]);
     }
 
-    /** Excel Catatan Pinjaman & Simpanan (laporan lain memakai /laporan/{key}/unduh). @param array<string,string> $params */
-    public function catatanExcel(Request $request, array $params = []): Response
+    /** Excel Catatan Pinjaman & Simpanan dan Jadwal Cicilan (laporan lain memakai /laporan/{key}/unduh). @param array<string,string> $params */
+    public function excel(Request $request, array $params = []): Response
     {
         $user   = Auth::user();
-        $report = $this->report($request, $user, 'catatan');
+        $key    = (string) $params['key'];
+        $report = $this->report($request, $user, $key);
         $bytes  = ReportWorkbook::build($report);
-        AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, 'catatan', null, ['format' => 'xlsx', 'rows' => count($report['rows'])]);
+        AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $key, null, ['format' => 'xlsx', 'rows' => count($report['rows'])]);
+        $file = $key === 'jadwal' ? 'jadwal-cicilan' : 'catatan-pinjaman-simpanan';
         return new Response($bytes, 200, [
             'Content-Type'           => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition'    => 'attachment; filename="catatan-pinjaman-simpanan-' . date('Y-m-d') . '.xlsx"',
+            'Content-Disposition'    => 'attachment; filename="' . $file . '-' . date('Y-m-d') . '.xlsx"',
             'Cache-Control'          => 'no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -85,6 +88,12 @@ final class PrintController extends BaseController
     /** @param array<string,mixed>|null $user @return array<string,mixed> */
     private function report(Request $request, ?array $user, string $key): array
     {
+        if ($key === 'jadwal') {   // izin dan cakupan sama dengan halaman Jadwal Cicilan (transaksi), ditegakkan di SQL
+            if (!Gate::allows($user, 'transaction.view.all') && !Gate::allows($user, 'transaction.view.team') && !Gate::allows($user, 'transaction.view.self')) {
+                $this->abort(403);
+            }
+            return InstallmentScheduleService::report($user, InstallmentScheduleService::filters($request->query, $user));
+        }
         if ($key === 'catatan') {
             if (!Gate::allows($user, 'transaction.view.all') && !Gate::allows($user, 'transaction.view.team')) {
                 $this->abort(403);

@@ -1754,7 +1754,7 @@ $serverError = static fn (array $r): bool => $r['status'] >= 500 || (bool) preg_
 
 // -- 13a. CSRF: setiap route pengubah-data menolak permintaan tanpa token, walau sesi sah
 preg_match_all("/\\\$r->(get|post)\\('([^']+)'/", (string) file_get_contents(BASE_PATH . '/config/routes.php'), $rm, PREG_SET_ORDER);
-$concrete = static fn (string $p): string => (string) preg_replace(['/\{id:\\\\d\+\}/', '/\{key:\[a-z\]\+\}/', '/\{kind:pinjaman\|tabungan\}/'], ['1', 'simpanan', 'pinjaman'], $p);
+$concrete = static fn (string $p): string => (string) preg_replace(['/\{id:\\\\d\+\}/', '/\{key:\[a-z\]\+\}/', '/\{key:catatan\|jadwal\}/', '/\{kind:pinjaman\|tabungan\}/'], ['1', 'simpanan', 'jadwal', 'pinjaman'], $p);
 $routeList = [];
 foreach ($rm as [, $method, $pattern]) {
     $routeList[strtoupper($method)][] = $concrete($pattern);
@@ -2184,6 +2184,7 @@ $matrix = [
     ['/laporan/bagihasil/' . $anggotaBeta,     'ok', 'x',  'ok', 'r'],   // anggota regu Beta (= pengguna anggota4)
     ['/laporan/bagihasil/unduh',                'ok', 'x',  'x',  'r'],
     ['/transaksi/angsuran/tunggakan',           'ok', 'ok', 'ok', 'r'],
+    ['/jadwal-cicilan',                         'ok', 'ok', 'ok', 'r'],
     ['/live/tick',                              'ok', 'ok', 'ok', 'r'],
     // Revisi Adem Ayem
     ['/informasi',                              'ok', 'ok', 'ok', 'r'],
@@ -2338,6 +2339,51 @@ check('tunggakan/isolasi: Anggota hanya melihat tunggakannya sendiri (Beta Dua)'
 check('tunggakan/isolasi: parameter regu dan pencarian tidak bisa membuka regu lain (Alfa memaksa regu Beta atau mencari nomor pinjaman Beta)', !$has($sa->get('/transaksi/angsuran/tunggakan?regu=' . $betaTeam), '222.222') && !$has($sa->get('/transaksi/angsuran/tunggakan?q=' . urlencode($odB['no'])), '222.222') && $has($sa->last, 'Tidak ada tunggakan untuk saringan ini') && !$has($sa->get('/transaksi/angsuran/tunggakan?q=Beta'), 'AGT-004'));
 check('tunggakan/saringan: Superadmin menyaring per regu dan mencari nomor pinjaman; wildcard dan simbol aman', $has($sh->get('/transaksi/angsuran/tunggakan?regu=' . $betaTeam), '222.222') && !$has($sh->last, '111.111') && $has($sh->get('/transaksi/angsuran/tunggakan?q=' . urlencode($odA['no'])), '111.111') && !$has($sh->last, '222.222') && $sh->get('/transaksi/angsuran/tunggakan?q=%25&regu=abc')['status'] === 200 && !$has($sh->get('/transaksi/angsuran/tunggakan?q=%27%3Cscript%3E'), '<script>'));
 check('tunggakan/tautan: ke detail pinjaman dan ke anggota (cakupan tetap dijaga server pada tujuan)', $has($tsa, '/transaksi/' . $odA['trx']) && $has($tsa, '/anggota/' . $odA['member']) && $sa->get('/transaksi/' . $odB['trx'])['status'] === 404 && $sb->get('/anggota/' . $odA['member'])['status'] === 404);
+
+// -- Jadwal Cicilan: halaman, detail, saringan, cakupan (di backend), ekspor
+$jlA = (int) $count('SELECT id FROM loans WHERE transaction_id = ?', [$odA['trx']]);
+$jlB = (int) $count('SELECT id FROM loans WHERE transaction_id = ?', [$odB['trx']]);
+$jh = $sh->get('/jadwal-cicilan');
+$ja = $sa->get('/jadwal-cicilan');
+$jb = $sb->get('/jadwal-cicilan');
+$jm = $sm->get('/jadwal-cicilan');
+check('jadwal/halaman: Superadmin melihat kedua pinjaman, nominal, status Terlambat, enam kartu ringkasan, dan tombol Cetak', $jh['status'] === 200 && $has($jh, $odA['no']) && $has($jh, $odB['no']) && $has($jh, '111.111') && $has($jh, '222.222') && $has($jh, 'Terlambat')
+    && $has($jh, 'Total pinjaman aktif') && $has($jh, 'Total cicilan terbayar') && $has($jh, 'Total sisa pinjaman') && $has($jh, 'Cicilan segera jatuh tempo') && $has($jh, 'Cicilan terlambat') && $has($jh, 'Pinjaman lunas')
+    && $has($jh, 'data-print-key="jadwal"') && $has($jh, 'data-print-xlsx="'));
+check('jadwal/menu: menu Jadwal Cicilan tampil untuk semua peran', $has($sh->get('/'), '/jadwal-cicilan"') && $has($sa->get('/'), '/jadwal-cicilan') && $has($sm->get('/'), '/jadwal-cicilan') && $has($jh, 'aria-current="page"'));
+check('jadwal/isolasi: Ketua Regu Alfa hanya regunya; Ketua Regu Beta hanya regunya; Anggota hanya miliknya', $has($ja, $odA['no']) && !$has($ja, $odB['no']) && !$has($ja, '222.222')
+    && $has($jb, $odB['no']) && !$has($jb, $odA['no']) && !$has($jb, '111.111') && $has($jm, $odB['no']) && !$has($jm, $odA['no']) && !$has($jm, '111.111'));
+check('jadwal/isolasi: parameter regu, anggota, ketua, dan pencarian tidak membuka regu lain', !$has($sa->get('/jadwal-cicilan?regu=' . $betaTeam), $odB['no']) && !$has($sa->get('/jadwal-cicilan?anggota=' . $odB['member']), $odB['no'])
+    && !$has($sa->get('/jadwal-cicilan?q=' . urlencode($odB['no'])), '222.222') && !$has($sa->get('/jadwal-cicilan?tampilan=cicilan&regu=' . $betaTeam), $odB['no']) && !$has($sm->get('/jadwal-cicilan?anggota=' . $odA['member']), $odA['no']));
+check('jadwal/saringan: Ketua Regu dan Anggota tidak mendapat pilihan regu/Ketua Regu; Superadmin mendapat', $has($jh, 'name="regu"') && $has($jh, 'name="ketua"') && !$has($ja, 'name="regu"') && !$has($ja, 'name="ketua"') && !$has($jm, 'name="regu"'));
+check('jadwal/saringan: regu, nomor pinjaman, nama, status, dan periode jatuh tempo bekerja', $has($sh->get('/jadwal-cicilan?regu=' . $betaTeam), $odB['no']) && !$has($sh->last, $odA['no'])
+    && $has($sh->get('/jadwal-cicilan?q=' . urlencode($odA['no'])), $odA['no']) && !$has($sh->last, $odB['no'])
+    && $has($sh->get('/jadwal-cicilan?status=TERLAMBAT'), $odA['no']) && $has($sh->last, $odB['no'])
+    && (!$has($sh->get('/jadwal-cicilan?status=BELUM'), $odA['no']) && !$has($sh->last, $odB['no']))
+    && $has($sh->get('/jadwal-cicilan?dari=2026-04-01&sampai=2026-04-30'), $odA['no']) && !$has($sh->last, $odB['no'])
+    && $has($sh->get('/jadwal-cicilan?dari=2026-05-01&sampai=2026-05-31'), $odB['no']) && !$has($sh->last, $odA['no']));
+check('jadwal/saringan: tampilan per cicilan memuat jatuh tempo per cicilan; masukan ngawur dan XSS aman', $has($sh->get('/jadwal-cicilan?tampilan=cicilan'), 'Ke-1 / 1') && $has($sh->last, 'Terlambat')
+    && $sh->get('/jadwal-cicilan?q=%25&regu=abc&status=ngawur&dari=bukan&page=-5')['status'] === 200 && !$has($sh->get('/jadwal-cicilan?q=' . rawurlencode('<script>alert(1)</script>')), '<script>alert(1)'));
+$jd = $sh->get('/jadwal-cicilan/' . $jlA);
+check('jadwal/detail: Superadmin melihat informasi pinjaman, jadwal per cicilan, pembayaran, dan riwayat', $jd['status'] === 200 && $has($jd, $odA['no']) && $has($jd, 'Jadwal per cicilan') && $has($jd, 'Pembayaran yang dialokasikan') && $has($jd, 'Riwayat perubahan dan validasi') && $has($jd, '111.111') && $has($jd, 'Terlambat') && $has($jd, 'Cicilan berikutnya'));
+check('jadwal/detail: cakupan peran dijaga server (Alfa melihat miliknya, 404 untuk Beta; Anggota 404 untuk milik orang lain; tidak ada = 404; tamu = login)',
+    $sa->get('/jadwal-cicilan/' . $jlA)['status'] === 200 && $sa->get('/jadwal-cicilan/' . $jlB)['status'] === 404 && $sb->get('/jadwal-cicilan/' . $jlB)['status'] === 200 && $sb->get('/jadwal-cicilan/' . $jlA)['status'] === 404
+    && $sm->get('/jadwal-cicilan/' . $jlB)['status'] === 200 && $sm->get('/jadwal-cicilan/' . $jlA)['status'] === 404 && $sh->get('/jadwal-cicilan/99999999')['status'] === 404 && (new Browser())->get('/jadwal-cicilan/' . $jlA)['status'] === 302 && (new Browser())->get('/jadwal-cicilan')['status'] === 302);
+$jpv = $sh->get('/cetak/jadwal/pratinjau?format=pdf');
+$jpva = $sa->get('/cetak/jadwal/pratinjau?format=pdf');
+check('jadwal/cetak: pratinjau memuat seluruh hasil menurut cakupan (Superadmin dua pinjaman, Alfa satu), dan mengikuti saringan', $jpv['status'] === 200 && $has($jpv, $odA['no']) && $has($jpv, $odB['no']) && $has($jpv, 'Jadwal Cicilan') && $jpva['status'] === 200 && $has($jpva, $odA['no']) && !$has($jpva, $odB['no'])
+    && !$has($sh->get('/cetak/jadwal/pratinjau?format=pdf&regu=' . $betaTeam), $odA['no']) && $has($sh->last, $odB['no']));
+$jpdf = $sh->get('/cetak/jadwal/pdf?unduh=1');
+$jxl = $sh->get('/cetak/jadwal/excel');
+check('jadwal/cetak: PDF sungguhan dan Excel (zip) terunduh, tercatat di audit; Excel dan pratinjau Excel hanya untuk pemilik report.export',
+    $jpdf['status'] === 200 && str_starts_with($jpdf['body'], '%PDF-') && str_contains((string) ($jpdf['headers']['content-disposition'] ?? ''), 'attachment')
+    && $jxl['status'] === 200 && str_starts_with($jxl['body'], 'PK') && str_contains((string) ($jxl['headers']['content-disposition'] ?? ''), 'jadwal-cicilan-')
+    && $sa->get('/cetak/jadwal/excel')['status'] === 403 && $sm->get('/cetak/jadwal/excel')['status'] === 403 && $sa->get('/cetak/jadwal/pratinjau?format=xlsx')['status'] === 403 && $sh->get('/cetak/jadwal/pratinjau?format=xlsx')['status'] === 200
+    && (new Browser())->get('/cetak/jadwal/excel')['status'] === 302
+    && (int) $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'REPORT_EXPORTED' AND reference_no = 'jadwal'") >= 2);
+check('jadwal/cetak: Anggota mencetak PDF jadwalnya sendiri saja; Ketua Regu tidak mendapat milik regu lain lewat saringan', $has($sm->get('/cetak/jadwal/pratinjau?format=pdf'), $odB['no']) && !$has($sm->last, $odA['no']) && $sm->get('/cetak/jadwal/pdf')['status'] === 200 && !$has($sa->get('/cetak/jadwal/pratinjau?format=pdf&regu=' . $betaTeam . '&anggota=' . $odB['member']), $odB['no']));
+check('jadwal/tombol Excel: hanya Superadmin (Ketua Regu dan Anggota tidak mendapat atribut Excel)', $has($jh, 'data-print-xlsx="') && !$has($ja, 'data-print-xlsx') && !$has($jm, 'data-print-xlsx'));
+
 
 // -- Dashboard: panel tunggakan dan empat indikator keuangan regu
 $dsa = $sa->get('/');

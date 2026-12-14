@@ -13,6 +13,7 @@ use App\Controllers\MasterController;
 use App\Controllers\MemberController;
 use App\Controllers\MemberLookupController;
 use App\Controllers\NoteController;
+use App\Controllers\InstallmentScheduleController;
 use App\Controllers\NotificationController;
 use App\Controllers\PrintController;
 use App\Controllers\OptionController;
@@ -115,6 +116,9 @@ return static function (Router $r): void {
     $r->get('/transaksi/angsuran', [TransactionController::class, 'payments'], ['auth', $viewTrx]);
     $r->get('/transaksi/angsuran/tagihan', [TransactionController::class, 'dues'], ['auth', $viewTrx]);
     $r->get('/transaksi/angsuran/tunggakan', [TransactionController::class, 'overdue'], ['auth', $viewTrx]);
+    // Jadwal Cicilan: tampilan baca-saja atas pinjaman dan cicilan yang ada (cakupan ditegakkan di SQL).
+    $r->get('/jadwal-cicilan', [InstallmentScheduleController::class, 'index'], ['auth', $viewTrx]);
+    $r->get('/jadwal-cicilan/{id:\d+}', [InstallmentScheduleController::class, 'show'], ['auth', $viewTrx]);
     $r->get('/transaksi/angsuran/baru', [TransactionController::class, 'createPayment'], ['auth', 'can:transaction.create']);
     $r->post('/transaksi/angsuran', [TransactionController::class, 'storePayment'], ['auth', 'can:transaction.create']);
     $r->get('/transaksi/angsuran/{id:\d+}/ubah', [TransactionController::class, 'editPayment'], ['auth', 'can:transaction.create']);
@@ -166,9 +170,9 @@ return static function (Router $r): void {
     $r->get('/laporan/anggota/cetak/{kind:pinjaman|tabungan}', [ReportController::class, 'sheets'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/{key:[a-z]+}/unduh', [ReportController::class, 'download'], ['auth', 'can:report.export']);
     // Alur cetak (PDF/Excel dengan pratinjau): izin sama dengan halaman laporannya, dicek ulang di PrintController.
-    $r->get('/cetak/catatan/excel', [PrintController::class, 'catatanExcel'], ['auth', 'can:report.export']);
-    $r->get('/cetak/{key:[a-z]+}/pratinjau', [PrintController::class, 'preview'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team']);
-    $r->get('/cetak/{key:[a-z]+}/pdf', [PrintController::class, 'pdf'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team']);
+    $r->get('/cetak/{key:catatan|jadwal}/excel', [PrintController::class, 'excel'], ['auth', 'can:report.export']);
+    $r->get('/cetak/{key:[a-z]+}/pratinjau', [PrintController::class, 'preview'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team|transaction.view.self']);
+    $r->get('/cetak/{key:[a-z]+}/pdf', [PrintController::class, 'pdf'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team|transaction.view.self']);
 
     // Biaya operasional (Superadmin), dibebankan ke Kas SHU. Validasi tetap lewat /validasi.
     $r->get('/biaya', [BiayaController::class, 'index'], ['auth', 'can:expense.manage']);

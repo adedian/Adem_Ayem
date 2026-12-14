@@ -22,7 +22,7 @@ abstract class BaseController
      */
     private const LIVE_VIEWS = [
         'home', 'member', 'master/index', 'master/members', 'master/teams', 'master/users', 'master/options', 'master/periods',
-        'transaksi/savings', 'transaksi/loans', 'transaksi/payments', 'transaksi/dues', 'transaksi/overdue', 'transaksi/history', 'transaksi/show',
+        'transaksi/savings', 'transaksi/loans', 'transaksi/payments', 'transaksi/dues', 'transaksi/overdue', 'jadwal/index', 'jadwal/show', 'transaksi/history', 'transaksi/show',
         'validasi/queue', 'validasi/history',
         'biaya/index', 'pencairan/index', 'pencairan/show', 'master/period',
         'laporan/index', 'laporan/table', 'laporan/members', 'laporan/member', 'laporan/lembar', 'laporan/bagihasil-member',

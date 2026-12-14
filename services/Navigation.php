@@ -68,7 +68,7 @@ final class Navigation
     public static function mobileBar(array $nav, ?array $user = null): array
     {
         $labels = ['/' => 'Beranda', '/validasi' => 'Validasi', '/transaksi/simpanan' => 'Simpanan', '/transaksi/riwayat' => 'Riwayat',
-            '/laporan' => 'Laporan', '/informasi' => 'Info', '/profil' => 'Profil'];   // urutan prioritas
+            '/jadwal-cicilan' => 'Jadwal', '/laporan' => 'Laporan', '/informasi' => 'Info', '/profil' => 'Profil'];   // urutan prioritas
         $byPath = [];
         foreach ($nav as $group) {
             foreach ($group['items'] as $item) {
@@ -82,6 +82,9 @@ final class Navigation
         foreach ($labels as $path => $short) {
             if ($path === '/transaksi/simpanan' && !$canRecord) {
                 continue;   // menu catat transaksi hanya untuk yang bisa mencatat; Superadmin dan Anggota mendapat Riwayat dan Laporan
+            }
+            if ($path === '/jadwal-cicilan' && ($user === null || Scope::level($user, 'transaction') !== Scope::SELF)) {
+                continue;   // Jadwal Cicilan di bilah bawah hanya untuk Anggota (jadwal cicilannya sendiri); Superadmin dan Ketua Regu memakai menu Lainnya
             }
             if (isset($byPath[$path]) && count($bar) < 4) {
                 $i = $byPath[$path];

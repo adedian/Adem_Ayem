@@ -78,6 +78,14 @@ function due_badge(array $status): string
     return '<span class="badge ' . $class . '"' . ($title === '' ? '' : ' title="' . e($title) . '"') . '>' . e((string) $status['label']) . '</span>';
 }
 
+/** Lencana status Jadwal Cicilan (kunci InstallmentScheduleService::LABELS). Label dan kelas dari konstanta, bukan masukan pengguna. */
+function jadwal_badge(string $key): string
+{
+    $label = \App\Services\InstallmentScheduleService::LABELS[$key] ?? $key;
+    $class = \App\Services\InstallmentScheduleService::BADGES[$key] ?? 'draft';
+    return '<span class="badge badge--' . e($class) . '">' . e($label) . '</span>';
+}
+
 /** "2026-03-01" -> "Maret 2026". */
 function month_label(string $date): string
 {

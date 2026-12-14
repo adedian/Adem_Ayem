@@ -583,6 +583,7 @@ $nb = $navOf($beta);
 $na = $navOf($anggota4);
 check('nav ponsel: Superadmin = Beranda, Validasi, ... (maks. 4 + Lainnya); Anggota tidak mendapat Validasi', $nh[0] === '/' && in_array('/validasi', $nh, true) && count($nh) <= 4 && !in_array('/validasi', $na, true));
 check('nav ponsel: Ketua Regu mendapat Simpanan (mencatat) tetapi tidak Validasi; Anggota tidak mendapat menu catat', in_array('/transaksi/simpanan', $nb, true) && !in_array('/validasi', $nb, true) && !in_array('/transaksi/simpanan', $na, true));
+check('nav ponsel: Jadwal Cicilan di bilah bawah hanya untuk Anggota; Superadmin dan Ketua Regu bilahnya tidak berubah', in_array('/jadwal-cicilan', $na, true) && count($na) <= 4 && !in_array('/jadwal-cicilan', $nh, true) && !in_array('/jadwal-cicilan', $nb, true) && in_array('/laporan', $nb, true));
 check('nav ponsel: hanya menu yang boleh dibuka peran itu (tidak ada /sistem/ di bilah)', count(array_filter(array_merge($nh, $nb, $na), static fn (string $p): bool => str_starts_with($p, '/sistem'))) === 0);
 
 // --- PDF laporan: berkas PDF sah, semua baris, halaman bertambah, format Rupiah sama dengan layar ---

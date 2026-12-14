@@ -69,6 +69,7 @@ $sqlReviewed = [
     'services/InterestReserveService.php' => ['$where'],
     'services/CodeService.php' => ['$col', '$cfg'],       // nama tabel/kolom dari konstanta KINDS (bukan masukan pengguna); nilai selalu lewat "?"
     'controllers/TransactionController.php' => ['$pager'],
+    'services/InstallmentScheduleService.php' => ['implode', '$in'],   // implode = potongan WHERE tetap berparameter "?" (Scope::memberCondition + saringan); $in = deretan "?" sebanyak id transaksi
     'services/Scope.php' => ['$memberColumn'],           // divalidasi regex ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$
 ];
 
@@ -329,7 +330,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/v
         $out = $stripCalls($outputPart($e), ['e', 'money', 'month_label']);
         $out = (string) preg_replace('/\(int\)\s*\$\w+(?:\[[^\]]*\])*|\(int\)\s*\([^)]*\)|\(float\)\s*\$\w+(?:\[[^\]]*\])*/', '§', $out);
         $out = (string) preg_replace(['/\'(?:[^\'\\\\]|\\\\.)*\'/', '/"(?:[^"\\\\]|\\\\.)*"/'], ['§', '§'], $out);
-        $out = $stripCalls($out, ['count', 'status_badge', 'due_badge', 'View::include', 'Audit::label', 'array_sum']);
+        $out = $stripCalls($out, ['count', 'status_badge', 'due_badge', 'jadwal_badge', 'View::include', 'Audit::label', 'array_sum']);
         if (!preg_match('/\$\w+/', $out)) {
             continue;
         }

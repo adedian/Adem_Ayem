@@ -17,6 +17,7 @@ return [
         ['label' => 'Simpanan', 'path' => '/transaksi/simpanan', 'icon' => 'download', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
         ['label' => 'Pinjaman', 'path' => '/transaksi/pinjaman', 'icon' => 'upload', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 7, 'available' => true],
         ['label' => 'Angsuran', 'path' => '/transaksi/angsuran', 'icon' => 'card', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 8, 'available' => true],
+        ['label' => 'Jadwal Cicilan', 'path' => '/jadwal-cicilan', 'icon' => 'calendar', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 24, 'available' => true],
         ['label' => 'Biaya', 'path' => '/biaya', 'icon' => 'upload', 'can' => ['expense.manage'], 'phase' => 20, 'available' => true],
         ['label' => 'Riwayat Transaksi', 'path' => '/transaksi/riwayat', 'icon' => 'clock', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
         ['label' => 'Catatan Pinjaman & Simpanan', 'path' => '/transaksi/catatan', 'icon' => 'file', 'can' => ['transaction.view.all', 'transaction.view.team'], 'phase' => 23, 'available' => true],
