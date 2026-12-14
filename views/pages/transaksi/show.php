@@ -153,7 +153,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
     <?php if (!$vd['eligible']): ?>
         <div class="alert alert--warning" role="note">Anda tidak bisa memvalidasi transaksi ini. <?= e((string) $vd['reason']) ?></div>
     <?php else: ?>
-        <?php if (is_head()): ?><p class="muted">Periksa isi transaksi di atas. Setelah <strong>disetujui</strong>, transaksi langsung dihitung dalam saldo dan tidak bisa diubah. Yang <strong>ditolak</strong> final; pembuatnya harus mencatat ulang.</p><?php endif; ?>
+        <?php if (is_head()): ?><p class="muted">Periksa isi transaksi di atas. Setelah <strong>disetujui</strong>, transaksi langsung dihitung dalam saldo dan tidak bisa diubah.<?= !empty($canRevise) ? ' Bila ada yang salah, pakai <strong>Ubah</strong> dulu sebelum menyetujui.' : '' ?> Yang <strong>ditolak</strong> final; pembuatnya harus mencatat ulang.</p><?php endif; ?>
         <div class="actions">
             <form class="inline" method="post" action="<?= e(url('/validasi/' . (int) $trx['id'] . '/setujui')) ?>">
                 <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($trx['updated_at']) ?>">
@@ -167,6 +167,9 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
                     <div><button type="submit" class="btn btn--danger" data-confirm="Tolak transaksi ini? Keputusan ini final.">Ya, tolak</button></div>
                 </form>
             </details>
+            <?php if (!empty($canRevise)): ?>
+                <a class="btn btn--secondary" href="<?= e(url($revisePath)) ?>">Ubah</a>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </section>

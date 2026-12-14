@@ -2903,6 +2903,45 @@ check('periode/jadwal: ketua regu POST = 403 dan tidak menulis apa pun', $pq->po
 check('periode/jadwal: daftar periode menaut ke jadwal, dan halaman pilihan punya jenis Lokasi Pertemuan', $has($pp->get('/master/periode'), 'href="/master/periode/' . $pid . '"') && $has($pp->get('/master/pilihan?jenis=LOKASI'), 'Rumah Uji Jadwal') && $has($pp->last, 'Lokasi Pertemuan'));
 check('periode/jadwal: lokasi yang dipakai jadwal terkunci di halaman pilihan', $has($pp->get('/master/pilihan?jenis=LOKASI'), '1 data'));
 
+// -- ubah oleh validator (tombol Ubah di kartu Validasi) untuk transaksi yang menunggu validasi
+$ru = $mkSaving($sa, $mid(2), '45.678');
+$ruDoc = $str('SELECT doc_no FROM transactions WHERE id = ?', [$ru]);
+$ruPage = $sh->get('/transaksi/' . $ru);
+check('ubah-validator/detail: Superadmin melihat tombol Ubah di kartu Validasi, di samping Setujui dan Tolak', $has($ruPage, 'href="/validasi/' . $ru . '/ubah"') && $has($ruPage, '>Ubah</a>') && $has($ruPage, '/validasi/' . $ru . '/setujui'));
+check('ubah-validator/detail: Ketua Regu pembuat tidak melihat tombol Ubah (transaksi terkirim tetap terkunci baginya)', !$has($sa->get('/transaksi/' . $ru), '/ubah"'));
+check('ubah-validator/akses: tamu dialihkan ke login, Ketua Regu dan Anggota 403', (new Browser())->get('/validasi/' . $ru . '/ubah')['status'] === 302 && $sa->get('/validasi/' . $ru . '/ubah')['status'] === 403 && $sm->get('/validasi/' . $ru . '/ubah')['status'] === 403
+    && $post($sa, '/validasi/' . $ru . '/ubah', ['_version' => 'x'])['status'] === 403);
+check('ubah-validator/akses: tanpa token CSRF = 419; id tidak ada = 404', $sh->post('/validasi/' . $ru . '/ubah', ['_version' => 'x'], false)['status'] === 419 && $sh->get('/validasi/999999/ubah')['status'] === 404);
+$ruForm = $sh->get('/validasi/' . $ru . '/ubah');
+check('ubah-validator/form: terisi data transaksi, judul Ubah, hanya tombol Simpan perubahan (tanpa draft/ajukan)', $ruForm['status'] === 200 && $has($ruForm, 'Ubah ' . $ruDoc) && $has($ruForm, 'value="45.678"') && $has($ruForm, 'Simpan perubahan')
+    && !$has($ruForm, 'Simpan sebagai draft') && !$has($ruForm, 'Simpan dan ajukan') && $has($ruForm, 'action="/validasi/' . $ru . '/ubah"'));
+$ruVer = $str('SELECT updated_at FROM transactions WHERE id = ?', [$ru]);
+$ruBase = ['_version' => $ruVer, 'member_id' => (string) $mid(2), 'period_month_id' => (string) $payMonth, 'kind' => 'SUKARELA', 'amount' => '45.678', 'trx_date' => $today, 'description' => ''];
+$noChg = $post($sh, '/validasi/' . $ru . '/ubah', $ruBase);
+check('ubah-validator/simpan: tanpa perubahan = pesan "tidak ada yang berubah", tidak ada riwayat/audit baru', $noChg['status'] === 302 && $has($sh->get($loc($noChg)), 'Tidak ada yang berubah') && $audits('SAVING_REVISED') === 0);
+$okRu = $post($sh, '/validasi/' . $ru . '/ubah', ['amount' => '54.321', 'description' => 'Dikoreksi validator'] + $ruBase);
+check('ubah-validator/simpan: berhasil, kembali ke detail bagian Validasi dengan pesan tetap menunggu validasi', $okRu['status'] === 302 && str_contains($loc($okRu), '/transaksi/' . $ru) && $has($sh->get($loc($okRu)), 'tetap menunggu validasi'));
+check('ubah-validator/simpan: nominal baru, status tetap menunggu, audit dan riwayat tercatat', $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321 && $str('SELECT status FROM transactions WHERE id = ?', [$ru]) === 'MENUNGGU_VALIDASI'
+    && $audits('SAVING_REVISED') === 1 && $count("SELECT COUNT(*) FROM transaction_validations WHERE transaction_id = ? AND note LIKE 'Diubah oleh validator:%'", [$ru]) === 1);
+$ruDetail = $sh->get('/transaksi/' . $ru);
+check('ubah-validator/detail: nominal baru tampil dan riwayat status memuat perubahan oleh validator', $has($ruDetail, '54.321') && $has($ruDetail, 'Diubah oleh validator') && !$has($ruDetail, '45.678'));
+check('ubah-validator/simpan: kirim ulang dengan versi lama ditolak, isi tidak tertimpa', $has($sh->get($loc($post($sh, '/validasi/' . $ru . '/ubah', ['amount' => '1.000'] + $ruBase))), 'baru saja berubah') && $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321);
+$ruBad = $post($sh, '/validasi/' . $ru . '/ubah', ['_version' => $str('SELECT updated_at FROM transactions WHERE id = ?', [$ru]), 'amount' => 'abc'] + $ruBase);
+check('ubah-validator/simpan: isian tidak sah kembali ke formulir ubah dengan galat, isi lama utuh', $ruBad['status'] === 302 && str_contains($loc($ruBad), '/validasi/' . $ru . '/ubah') && $has($sh->get($loc($ruBad)), 'Nominal') && $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321);
+$apRu = $post($sh, '/validasi/' . $ru . '/setujui', ['_version' => $str('SELECT updated_at FROM transactions WHERE id = ?', [$ru])]);
+check('ubah-validator/lanjut: transaksi yang sudah diubah bisa disetujui memakai nominal baru', $apRu['status'] === 302 && $str('SELECT status FROM transactions WHERE id = ?', [$ru]) === 'DISETUJUI' && $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321);
+$gDone = $sh->get('/validasi/' . $ru . '/ubah');
+check('ubah-validator/status lain: yang sudah disetujui tidak bisa dibuka lewat jalur ubah (dialihkan dengan peringatan), dan tombolnya tidak tampil', $gDone['status'] === 302 && $has($sh->get($loc($gDone)), 'menunggu validasi') && !$has($sh->get('/transaksi/' . $ru), '/validasi/' . $ru . '/ubah'));
+check('ubah-validator/status lain: POST ubah pada transaksi yang sudah disetujui tidak mengubah apa pun', $post($sh, '/validasi/' . $ru . '/ubah', ['amount' => '999'] + $ruBase)['status'] === 302 && $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321);
+
+foreach (['PENCAIRAN_PINJAMAN' => ['Pokok', 'name="tenor"'], 'ANGSURAN' => ['Jumlah dibayar', 'name="amount"']] as $ruType => [$ruLabel, $ruField]) {
+    $ruId = $count("SELECT id FROM transactions WHERE type = ? AND status = 'DRAFT' AND reverses_id IS NULL ORDER BY id LIMIT 1", [$ruType]);
+    Database::pdo()->exec("UPDATE transactions SET status = 'MENUNGGU_VALIDASI' WHERE id = {$ruId}");
+    $ruPg = $sh->get('/validasi/' . $ruId . '/ubah');
+    check('ubah-validator/' . strtolower($ruType) . ': formulir ubah terbuka dengan tombol Simpan perubahan saja', $ruPg['status'] === 200 && $has($ruPg, $ruField) && $has($ruPg, 'Simpan perubahan') && !$has($ruPg, 'Simpan sebagai draft') && $has($ruPg, 'menunggu validasi'));
+    check('ubah-validator/' . strtolower($ruType) . ': detail menampilkan tombol Ubah di kartu Validasi', $has($sh->get('/transaksi/' . $ruId), 'href="/validasi/' . $ruId . '/ubah"'));
+}
+
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();
 (require BASE_PATH . '/config/routes.php')($routerAll);

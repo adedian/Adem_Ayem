@@ -94,6 +94,8 @@ final class TransactionController extends BaseController
             'loanInfo'    => $trx['type'] === 'PENCAIRAN_PINJAMAN' ? Transaction::loanDetail($id) : null,
             'allocations' => $trx['type'] === 'ANGSURAN' ? Transaction::allocations($id) : null,
             'validation'  => $this->validationPanel($user, $trx),
+            'canRevise'   => $user !== null && Gate::allows($user, 'transaction.validate') && $this->revisable($trx),
+            'revisePath'  => '/validasi/' . $id . '/ubah',
             'reversal'    => ReversalService::offer($user, $trx),
             'deletion'    => DeletionService::offer($user, $trx),
             'editPath'    =>'/transaksi/' . (self::EDIT_SEGMENT[$trx['type']] ?? 'simpanan') . '/' . $id . '/ubah',
@@ -236,10 +238,7 @@ final class TransactionController extends BaseController
             Session::flash('warning', 'Hanya draft angsuran yang bisa diubah.');
             return $this->redirect('/transaksi/' . $id);
         }
-        return $this->paymentForm($request, $trx, [
-            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'],
-            'amount' => number_format((int) $trx['amount'], 0, ',', '.'), 'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
-        ]);
+        return $this->paymentForm($request, $trx, $this->paymentValues($trx));
     }
 
     /** @param array<string,string> $params */
@@ -376,12 +375,7 @@ final class TransactionController extends BaseController
             Session::flash('warning', 'Hanya draft pinjaman yang bisa diubah.');
             return $this->redirect('/transaksi/' . $id);
         }
-        $info = Transaction::loanDetail($id);
-        return $this->loanForm($request, $trx, [
-            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'],
-            'principal' => number_format((int) $trx['amount'], 0, ',', '.'), 'tenor' => (string) ($info['loan']['tenor_months'] ?? ''),
-            'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
-        ]);
+        return $this->loanForm($request, $trx, $this->loanValues($trx));
     }
 
     /** @param array<string,string> $params */
@@ -458,10 +452,7 @@ final class TransactionController extends BaseController
             Session::flash('warning', 'Hanya draft simpanan yang bisa diubah.');
             return $this->redirect('/transaksi/' . $id);
         }
-        return $this->form($request, $trx, [
-            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'], 'kind' => (string) $trx['kind'],
-            'amount' => number_format((int) $trx['amount'], 0, ',', '.'), 'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
-        ]);
+        return $this->form($request, $trx, $this->savingValues($trx));
     }
 
     /** @param array<string,string> $params */
@@ -484,6 +475,91 @@ final class TransactionController extends BaseController
             }
         }
         return $this->backWithErrors('/transaksi/simpanan/' . $id . '/ubah', $errors, $request->post);
+    }
+
+    // ------------------------------------------------------------------ ubah oleh validator
+
+    /**
+     * Formulir ubah untuk VALIDATOR atas transaksi yang menunggu validasi (tombol Ubah di kartu Validasi). Pembuatnya tidak
+     * lewat sini: untuk pembuat, transaksi yang sudah diajukan tidak bisa diubah. @param array<string,string> $params
+     */
+    public function editPending(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        $id   = (int) $params['id'];
+        $trx  = $this->findOr404($request, $user, $id);
+        if (!$this->revisable($trx)) {
+            Session::flash('warning', 'Hanya transaksi yang menunggu validasi (bukan pembalik) yang bisa diubah dari sini.');
+            return $this->redirect('/transaksi/' . $id);
+        }
+        return match ($trx['type']) {
+            'SIMPANAN'           => $this->form($request, $trx, $this->savingValues($trx), true),
+            'PENCAIRAN_PINJAMAN' => $this->loanForm($request, $trx, $this->loanValues($trx), true),
+            default              => $this->paymentForm($request, $trx, $this->paymentValues($trx), true),
+        };
+    }
+
+    /** @param array<string,string> $params */
+    public function updatePending(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        $id   = (int) $params['id'];
+        $trx  = $this->findOr404($request, $user, $id);
+        if (!$this->revisable($trx)) {
+            Session::flash('warning', 'Hanya transaksi yang menunggu validasi (bukan pembalik) yang bisa diubah dari sini.');
+            return $this->redirect('/transaksi/' . $id);
+        }
+
+        $service = self::SERVICE[$trx['type']];
+        [$errors, $data] = $service::parse($request->post);
+        if ($errors === []) {
+            try {
+                if ($service::revise($request, $user, $id, $data, $request->str('_version'))) {
+                    Session::flash('success', 'Perubahan disimpan. ' . self::NOUN[$trx['type']] . ' ini tetap menunggu validasi; periksa lagi sebelum menyetujui.');
+                } else {
+                    Session::flash('warning', 'Tidak ada yang berubah, jadi tidak ada yang disimpan.');
+                }
+                return $this->redirect('/transaksi/' . $id . '#validasi');
+            } catch (RuleViolation $e) {
+                $errors = $e->errors;
+            }
+        }
+        return $this->backWithErrors('/validasi/' . $id . '/ubah', $errors, $request->post);
+    }
+
+    /** Bisa diubah validator: jenis yang dicatat Admin, masih menunggu validasi, dan bukan pembalik. @param array<string,mixed> $trx */
+    private function revisable(array $trx): bool
+    {
+        return isset(self::SERVICE[$trx['type']]) && $trx['status'] === 'MENUNGGU_VALIDASI' && $trx['reverses_id'] === null;
+    }
+
+    /** @param array<string,mixed> $trx @return array<string,string> */
+    private function savingValues(array $trx): array
+    {
+        return [
+            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'], 'kind' => (string) $trx['kind'],
+            'amount' => number_format((int) $trx['amount'], 0, ',', '.'), 'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
+        ];
+    }
+
+    /** @param array<string,mixed> $trx @return array<string,string> */
+    private function loanValues(array $trx): array
+    {
+        $info = Transaction::loanDetail((int) $trx['id']);
+        return [
+            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'],
+            'principal' => number_format((int) $trx['amount'], 0, ',', '.'), 'tenor' => (string) ($info['loan']['tenor_months'] ?? ''),
+            'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
+        ];
+    }
+
+    /** @param array<string,mixed> $trx @return array<string,string> */
+    private function paymentValues(array $trx): array
+    {
+        return [
+            'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'],
+            'amount' => number_format((int) $trx['amount'], 0, ',', '.'), 'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
+        ];
     }
 
     // ------------------------------------------------------------------ status
@@ -586,7 +662,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults nilai awal bila belum ada isian lama
      */
-    private function form(Request $request, ?array $trx, array $defaults): Response
+    private function form(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);   // dibaca tanpa dihapus: view() menariknya untuk galat
@@ -598,13 +674,14 @@ final class TransactionController extends BaseController
         }
 
         return $this->view($request, 'transaksi/saving-form', [
-            'title'         => $trx === null ? 'Catat Simpanan' : 'Ubah Draft ' . $trx['doc_no'],
+            'title'         => $trx === null ? 'Catat Simpanan' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,
             'kinds'         => SavingService::KINDS,
-            'action'        => $trx === null ? url('/transaksi/simpanan') : url('/transaksi/simpanan/' . (int) $trx['id']),
+            'action'        => $trx === null ? url('/transaksi/simpanan') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/simpanan/' . (int) $trx['id'])),
             'version'       => $trx['updated_at'] ?? '',
+            'revise'        => $revise,
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
         ]);
@@ -614,7 +691,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults
      */
-    private function loanForm(Request $request, ?array $trx, array $defaults): Response
+    private function loanForm(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);
@@ -626,12 +703,13 @@ final class TransactionController extends BaseController
         }
 
         return $this->view($request, 'transaksi/loan-form', [
-            'title'         => $trx === null ? 'Catat Pinjaman' : 'Ubah Draft ' . $trx['doc_no'],
+            'title'         => $trx === null ? 'Catat Pinjaman' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,
-            'action'        => $trx === null ? url('/transaksi/pinjaman') : url('/transaksi/pinjaman/' . (int) $trx['id']),
+            'action'        => $trx === null ? url('/transaksi/pinjaman') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/pinjaman/' . (int) $trx['id'])),
             'version'       => $trx['updated_at'] ?? '',
+            'revise'        => $revise,
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
             'rate'          => LoanService::currentRateHundredths() / 100,
@@ -645,7 +723,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults
      */
-    private function paymentForm(Request $request, ?array $trx, array $defaults): Response
+    private function paymentForm(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);
@@ -657,12 +735,13 @@ final class TransactionController extends BaseController
         }
 
         return $this->view($request, 'transaksi/payment-form', [
-            'title'         => $trx === null ? 'Catat Angsuran' : 'Ubah Draft ' . $trx['doc_no'],
+            'title'         => $trx === null ? 'Catat Angsuran' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,
-            'action'        => $trx === null ? url('/transaksi/angsuran') : url('/transaksi/angsuran/' . (int) $trx['id']),
+            'action'        => $trx === null ? url('/transaksi/angsuran') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/angsuran/' . (int) $trx['id'])),
             'version'       => $trx['updated_at'] ?? '',
+            'revise'        => $revise,
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
         ]);

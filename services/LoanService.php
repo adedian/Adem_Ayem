@@ -162,6 +162,40 @@ final class LoanService
     }
 
     /**
+     * Ubah pinjaman yang MENUNGGU VALIDASI (validator): bunga dan jadwal dihitung ulang dengan tarif saat ini, aturan pengajuan
+     * (batas pinjaman aktif, kas tersedia) diperiksa lagi. Status tetap menunggu validasi; yang berubah tercatat di audit dan riwayat.
+     * @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,username:string,roles:array<int,string>,team_id?:?int} $actor
+     * @return bool false bila tidak ada yang berubah
+     */
+    public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
+    {
+        return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
+            $trx  = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'PENCAIRAN_PINJAMAN');
+            $plan = self::plan($pdo, $actor, $data, $id, true);
+            $old  = self::loadLoan($pdo, $id);
+            $before  = self::snapshot(self::rowData($trx, $old), ['ctx' => ['team_id' => (int) $trx['team_id']], 'rate_h' => (int) round((float) $old['rate_pct_month'] * 100), 'quote' => ['interest' => (int) $old['total_interest']]]);
+            $after   = self::snapshot($data, $plan);
+            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
+            if ($changed === []) {
+                return false;
+            }
+
+            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan): void {
+                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                    ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['principal'], $data['description'], $id]);
+                self::writeLoan($pdo, $id, $data, $plan, false);
+                InterestReserveService::snapshot($pdo, $id, (int) $plan['ctx']['team_id']);
+            });
+            NoteService::sync($pdo, $id);
+            AuditLog::record($request, $actor, 'LOAN_REVISED', 'transaction', $id, (string) $trx['doc_no'],
+                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+            return true;
+        });
+    }
+
+    /**
      * Ajukan draft ke validasi. Semua aturan diperiksa ulang dengan keadaan terkini (pengaturan, regu, kas).
      * Bila tarif pengaturan berubah sejak draft dibuat, pengajuan ditolak: pembuat harus membuka Ubah dan menyimpan
      * ulang agar jadwal dihitung dengan tarif baru dan ia melihat angkanya.

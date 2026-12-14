@@ -1,7 +1,9 @@
-<?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
+<?php $isEdit = $trx !== null; $revise = !empty($revise); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan' ?></h2>
-    <?php if (is_head()): ?><p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
+    <h2 class="card__title"><?= $revise ? 'Ubah ' . e($trx['doc_no']) . ' <span class="muted">· menunggu validasi</span>' : ($isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan') ?></h2>
+    <?php if ($revise): ?>
+        <?php if (is_head()): ?><p class="muted">Perubahan disimpan langsung dan simpanan tetap <strong>menunggu validasi</strong>; belum memengaruhi saldo sampai Anda menyetujuinya. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
+    <?php elseif (is_head()): ?><p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
@@ -30,9 +32,13 @@
         <?php endif; ?>
 
         <div class="actions">
+            <?php if ($revise): ?>
+            <button type="submit" class="btn btn--primary">Simpan perubahan</button>
+            <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>
             <button type="submit" class="btn btn--secondary" name="action" value="draft">Simpan sebagai draft</button>
             <button type="submit" class="btn btn--primary" name="action" value="submit" data-confirm="Ajukan simpanan ini ke validasi? Setelah diajukan, nominalnya tidak bisa diubah lagi.">Simpan dan ajukan</button>
+            <?php endif; ?>
             <a class="btn btn--link" href="<?= e($isEdit ? url('/transaksi/' . (int) $trx['id']) : url('/transaksi/simpanan')) ?>">Batal</a>
         </div>
     </form>

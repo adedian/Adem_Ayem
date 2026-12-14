@@ -1,6 +1,7 @@
-<?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
+<?php $isEdit = $trx !== null; $revise = !empty($revise); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat pinjaman' ?></h2>
+    <h2 class="card__title"><?= $revise ? 'Ubah ' . e($trx['doc_no']) . ' <span class="muted">· menunggu validasi</span>' : ($isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat pinjaman') ?></h2>
+    <?php if ($revise && is_head()): ?><p class="muted">Perubahan disimpan langsung dan pinjaman tetap <strong>menunggu validasi</strong>; bunga dan jadwal cicilan dihitung ulang dengan tarif saat ini. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
     <?php if (is_head()): ?><p class="muted">
         Bunga <strong><?= e(number_format((float) $rate, 2, ',', '.')) ?>% per bulan</strong> flat, dibayar di muka sebagai bagian cicilan.
         Tenor <?= (int) $tenorMin ?>–<?= (int) $tenorMax ?> bulan<?= $ceiling > 0 ? ', maksimum ' . e(money($ceiling)) . ' per pencairan' : '' ?>.
@@ -35,9 +36,13 @@
         <?php endif; ?>
 
         <div class="actions">
+            <?php if ($revise): ?>
+            <button type="submit" class="btn btn--primary">Simpan perubahan</button>
+            <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>
             <button type="submit" class="btn btn--secondary" name="action" value="draft">Simpan sebagai draft</button>
             <button type="submit" class="btn btn--primary" name="action" value="submit" data-confirm="Ajukan pinjaman ini ke validasi? Setelah diajukan, jumlah dan jadwalnya tidak bisa diubah lagi.">Simpan dan ajukan</button>
+            <?php endif; ?>
             <a class="btn btn--link" href="<?= e($isEdit ? url('/transaksi/' . (int) $trx['id']) : url('/transaksi/pinjaman')) ?>">Batal</a>
         </div>
     </form>

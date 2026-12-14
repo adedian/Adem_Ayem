@@ -157,6 +157,9 @@ return static function (Router $r): void {
     $r->get('/validasi/riwayat', [ValidationController::class, 'history'], ['auth', 'can:transaction.validate']);
     $r->post('/validasi/{id:\d+}/setujui', [ValidationController::class, 'approve'], ['auth', 'can:transaction.validate']);
     $r->post('/validasi/{id:\d+}/tolak', [ValidationController::class, 'reject'], ['auth', 'can:transaction.validate']);
+    // Ubah oleh validator: transaksi yang MENUNGGU validasi saja (aturan di layanan; trigger menjaga selain jalur ini).
+    $r->get('/validasi/{id:\d+}/ubah', [TransactionController::class, 'editPending'], ['auth', 'can:transaction.validate']);
+    $r->post('/validasi/{id:\d+}/ubah', [TransactionController::class, 'updatePending'], ['auth', 'can:transaction.validate']);
 
     // Laporan (Phase 12). Hanya baca; cakupan data dipaksa di ReportService. Unduhan CSV hanya untuk report.export.
     $viewReport = 'can:report.view.global|report.view.team|report.view.self';

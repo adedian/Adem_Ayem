@@ -6,6 +6,9 @@ Alur utama: **Transaksi → Validasi → Saldo → Rekap → Laporan.**
 Saldo tidak pernah disimpan sebagai angka: selalu dihitung dari transaksi berstatus
 *DISETUJUI*. Transaksi menunggu atau ditolak tidak memengaruhi saldo, dan transaksi yang
 sudah disetujui tidak diedit atau dihapus, hanya dikoreksi dengan transaksi pembalik.
+Selama masih *menunggu validasi*, Superadmin (validator) boleh memperbaikinya lewat tombol **Ubah** di kartu Validasi
+(simpanan, pinjaman, angsuran; bukan pembalik): statusnya tetap menunggu, perubahan tercatat di audit dan riwayat status,
+dan persetujuan memakai isi terbaru (versi lama ditolak). Butuh migrasi `022` (`php database/tools/migrate.php`).
 
 ## Persyaratan
 - PHP 8.0+ (`pdo_mysql`, `mbstring`), MySQL 5.7+/MariaDB 10.4+

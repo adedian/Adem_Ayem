@@ -130,6 +130,38 @@ final class InstallmentService
     }
 
     /**
+     * Ubah pembayaran yang MENUNGGU VALIDASI (validator); pembagian ke cicilan dihitung ulang. Status tetap menunggu validasi;
+     * yang berubah tercatat di audit dan riwayat.
+     * @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,username:string,roles:array<int,string>,team_id?:?int} $actor
+     * @return bool false bila tidak ada yang berubah
+     */
+    public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
+    {
+        return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
+            $trx     = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'ANGSURAN');
+            $plan    = self::plan($pdo, $actor, $data, $id);
+            $before  = self::snapshot(self::rowData($trx), ['ctx' => ['team_id' => (int) $trx['team_id']], 'allocations' => self::storedAllocations($pdo, $id)]);
+            $after   = self::snapshot($data, $plan);
+            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => json_encode($before[$k] ?? null) !== json_encode($v), ARRAY_FILTER_USE_BOTH));
+            if ($changed === []) {
+                return false;
+            }
+
+            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan): void {
+                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                    ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
+                self::writeAllocations($pdo, $id, $plan['allocations']);
+            });
+            NoteService::sync($pdo, $id);
+            AuditLog::record($request, $actor, 'PAYMENT_REVISED', 'transaction', $id, (string) $trx['doc_no'],
+                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+            return true;
+        });
+    }
+
+    /**
      * Ajukan draft ke validasi. Semua aturan dan PEMBAGIAN dihitung ulang dengan keadaan terkini (pembayaran lain
      * mungkin sudah disetujui atau dicadangkan sejak draft dibuat); rincian tidak bisa diubah lagi setelah ini.
      * @param array{id:int,username:string,roles:array<int,string>,team_id?:?int} $actor

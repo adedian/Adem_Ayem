@@ -136,6 +136,41 @@ final class SavingService
     }
 
     /**
+     * Ubah simpanan yang MENUNGGU VALIDASI (validator). Status tetap menunggu validasi; yang berubah tercatat di audit dan riwayat.
+     * @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,username:string,roles:array<int,string>,team_id?:?int} $actor
+     * @return bool false bila tidak ada yang berubah
+     */
+    public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
+    {
+        return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
+            $trx  = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'SIMPANAN');
+            $stmt = $pdo->prepare('SELECT kind FROM savings WHERE transaction_id = ?');
+            $stmt->execute([$id]);
+            $trx += ['kind' => (string) $stmt->fetchColumn()];
+            $ctx = self::assertRecordable($pdo, $actor, $data, $id);
+
+            $before  = self::snapshot(self::rowData($trx), ['team_id' => (int) $trx['team_id']]);
+            $after   = self::snapshot($data, $ctx);
+            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
+            if ($changed === []) {
+                return false;
+            }
+
+            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $ctx): void {
+                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                    ->execute([$data['member_id'], $ctx['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
+                $pdo->prepare('UPDATE savings SET kind = ? WHERE transaction_id = ?')->execute([$data['kind'], $id]);
+            });
+            NoteService::sync($pdo, $id);
+            AuditLog::record($request, $actor, 'SAVING_REVISED', 'transaction', $id, (string) $trx['doc_no'],
+                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+            return true;
+        });
+    }
+
+    /**
      * Ajukan draft ke validasi. Semua aturan diperiksa ulang: anggota bisa saja sudah pindah regu
      * atau dinonaktifkan sejak draft dibuat.
      * @param array{id:int,username:string,roles:array<int,string>,team_id?:?int} $actor

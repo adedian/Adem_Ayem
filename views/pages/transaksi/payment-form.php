@@ -1,6 +1,7 @@
-<?php $isEdit = $trx !== null; $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
+<?php $isEdit = $trx !== null; $revise = !empty($revise); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat angsuran' ?></h2>
+    <h2 class="card__title"><?= $revise ? 'Ubah ' . e($trx['doc_no']) . ' <span class="muted">· menunggu validasi</span>' : ($isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat angsuran') ?></h2>
+    <?php if ($revise && is_head()): ?><p class="muted">Perubahan disimpan langsung dan pembayaran tetap <strong>menunggu validasi</strong>; pembagiannya ke cicilan dihitung ulang. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
     <?php if (is_head()): ?><p class="muted">
         Isi satu jumlah per anggota. Sistem membaginya ke cicilan <strong>paling tua dulu</strong>; boleh sebagian, boleh melunasi lebih awal, tanpa denda.
         Pinjaman yang dicairkan bulan ini baru bisa dibayar bulan berikutnya. Jumlah tidak boleh melebihi sisa tagihan.
@@ -31,9 +32,13 @@
         <?php endif; ?>
 
         <div class="actions">
+            <?php if ($revise): ?>
+            <button type="submit" class="btn btn--primary">Simpan perubahan</button>
+            <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>
             <button type="submit" class="btn btn--secondary" name="action" value="draft">Simpan sebagai draft</button>
             <button type="submit" class="btn btn--primary" name="action" value="submit" data-confirm="Ajukan pembayaran ini ke validasi? Setelah diajukan, jumlah dan pembagiannya tidak bisa diubah lagi.">Simpan dan ajukan</button>
+            <?php endif; ?>
             <a class="btn btn--link" href="<?= e($isEdit ? url('/transaksi/' . (int) $trx['id']) : url('/transaksi/angsuran')) ?>">Batal</a>
         </div>
     </form>

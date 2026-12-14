@@ -128,6 +128,71 @@ final class TransactionFlow
         return $trx;
     }
 
+    /** Nama kolom (kunci snapshot audit) untuk catatan riwayat saat validator mengubah transaksi. */
+    private const REVISION_LABELS = [
+        'member_id' => 'anggota', 'team_id' => 'regu', 'period_month_id' => 'bulan', 'kind' => 'jenis simpanan', 'amount' => 'nominal', 'principal' => 'pokok pinjaman',
+        'tenor' => 'tenor', 'rate_hundredths' => 'tarif bunga', 'interest' => 'bunga', 'trx_date' => 'tanggal', 'description' => 'keterangan', 'allocations' => 'pembagian cicilan',
+    ];
+
+    /**
+     * Ambil dan kunci transaksi yang MENUNGGU_VALIDASI untuk diubah VALIDATOR (bukan pembuatnya). Pembalik tidak bisa diubah:
+     * isinya harus sama persis dengan transaksi asal. Versi harus yang dilihat validator di formulir.
+     * @param array{id:int,roles:array<int,string>} $actor
+     * @return array<string,mixed>
+     */
+    public static function lockPendingForRevision(\PDO $pdo, array $actor, int $id, string $version, string $type): array
+    {
+        $stmt = $pdo->prepare('SELECT * FROM transactions WHERE id = ? AND type = ? AND deleted_at IS NULL FOR UPDATE');
+        $stmt->execute([$id, $type]);
+        $trx = $stmt->fetch();
+        if ($trx === false) {
+            throw RuleViolation::field('_form', 'Transaksi tidak ditemukan.');
+        }
+        if (!Gate::allows($actor, 'transaction.validate')) {
+            throw RuleViolation::field('_form', 'Hanya validator yang boleh mengubah transaksi yang sedang menunggu validasi.');
+        }
+        if ($trx['reverses_id'] !== null) {
+            throw RuleViolation::field('_form', 'Transaksi pembalik tidak bisa diubah. Tolak lalu ajukan koreksi baru bila ada yang salah.');
+        }
+        if ($trx['status'] !== 'MENUNGGU_VALIDASI') {
+            throw RuleViolation::field('_form', 'Hanya transaksi yang menunggu validasi yang bisa diubah di sini. Transaksi ini sudah ' . self::statusPhrase((string) $trx['status']) . '.');
+        }
+        if ((string) $trx['updated_at'] !== $version) {
+            throw RuleViolation::field('_form', 'Transaksi ini baru saja berubah. Muat ulang halaman, periksa lagi, lalu ulangi.');
+        }
+        return $trx;
+    }
+
+    /**
+     * Jalankan $apply (ubah rincian) pada transaksi MENUNGGU_VALIDASI dengan jalan memutar yang sah: kembali ke DRAFT, ubah dengan
+     * kode DRAFT yang sama, lalu kembali ke MENUNGGU_VALIDASI, semuanya dalam transaksi database pemanggil dengan baris terkunci.
+     * Trigger hanya mengizinkan MENUNGGU_VALIDASI -> DRAFT selama @revise_trx_id menandai transaksi ini; tanda dihapus selalu,
+     * juga saat gagal. Waktu status (status_changed_at) tidak disentuh: transaksi tetap "diajukan" sejak waktu semula.
+     */
+    public static function revising(\PDO $pdo, int $id, callable $apply): void
+    {
+        $pdo->prepare('SET @revise_trx_id = ?')->execute([$id]);
+        try {
+            $pdo->prepare("UPDATE transactions SET status = 'DRAFT' WHERE id = ? AND status = 'MENUNGGU_VALIDASI'")->execute([$id]);
+            $apply();
+            $pdo->prepare("UPDATE transactions SET status = 'MENUNGGU_VALIDASI' WHERE id = ? AND status = 'DRAFT'")->execute([$id]);
+        } finally {
+            $pdo->exec('SET @revise_trx_id = NULL');
+        }
+    }
+
+    /**
+     * Jejak perubahan oleh validator: satu baris riwayat status (MENUNGGU_VALIDASI tetap MENUNGGU_VALIDASI) dengan daftar yang
+     * diubah, di samping catatan audit isi sebelum/sesudah yang ditulis layanan.
+     * @param array{id:int} $actor @param array<int,string> $changed kunci snapshot yang berubah
+     */
+    public static function recordRevision(\PDO $pdo, array $actor, int $id, array $changed): void
+    {
+        $labels = array_values(array_unique(array_map(static fn (string $k): string => self::REVISION_LABELS[$k] ?? $k, $changed)));
+        $pdo->prepare("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note) VALUES (?, 'MENUNGGU_VALIDASI', 'MENUNGGU_VALIDASI', ?, ?)")
+            ->execute([$id, $actor['id'], mb_substr('Diubah oleh validator: ' . implode(', ', $labels), 0, 255)]);
+    }
+
     /**
      * Pindahkan status + catat riwayat validasi + audit. Trigger database menolak lompatan status yang tidak sah.
      * @param array{id:int|string,doc_no:string,status:string} $trx
