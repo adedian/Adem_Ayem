@@ -122,6 +122,7 @@ return static function (Router $r): void {
     $r->get('/transaksi/riwayat', [TransactionController::class, 'history'], ['auth', $viewTrx]);
     // Notifikasi anggota (milik sendiri saja; dicek berdasarkan member_id akun di NotificationService/Controller).
     $r->get('/notifikasi', [NotificationController::class, 'index'], ['auth']);
+    $r->get('/notifikasi/ringkas', [NotificationController::class, 'summary'], ['auth']);
     $r->get('/notifikasi/{id:\d+}/buka', [NotificationController::class, 'open'], ['auth']);
     $r->post('/notifikasi/{id:\d+}/baca', [NotificationController::class, 'read'], ['auth']);
     $r->post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'], ['auth']);

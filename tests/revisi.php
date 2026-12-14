@@ -629,6 +629,26 @@ check('kode regu: kode ganda ditolak; jenis tak dikenal juga ditolak', $dup2);
 check('kode: izin per jenis (Ketua Regu tidak boleh mengelola; Superadmin boleh ketiganya)', array_keys(CodeService::allowedKinds($head)) === ['anggota', 'regu', 'ketua'] && CodeService::allowedKinds($beta) === [] && CodeService::allowedKinds($anggota4) === []);
 check('kode: keuangan tidak terpengaruh mengubah kode (selisih 0, integritas bersih)', (int) global_()['selisih'] === 0 && issues() === 0);
 
+// --- Dashboard Ketua Regu: lima ringkasan seluruh koperasi ---
+$co = App\Services\TeamFinance::cooperative();
+$gs = global_();
+$sumTeams = 0; $sumOut = 0;
+foreach (App\Services\TeamFinance::all() as $tf) { $sumTeams += $tf['savings']; $sumOut += $tf['outstanding']; }
+check('ringkasan ketua regu: saldo tabungan dan sisa pinjaman = angka global koperasi (semua regu, bukan satu regu)',
+    $co['savings'] === (int) $gs['saldo_tabungan'] && $co['outstanding'] === (int) $gs['piutang_beredar'] && $co['savings'] >= $sumTeams && $co['outstanding'] >= $sumOut);
+check('ringkasan ketua regu: pengeluaran Kas SHU = biaya disetujui; sisa kas = kas tersedia global',
+    $co['shu_expense'] === (int) $gs['biaya'] && $co['cash'] === (int) $gs['kas_tersedia']);
+$recvOracle = 0;
+foreach (Database::select('SELECT total_interest, paid, total_due FROM v_loan_balances') as $lb) {
+    $recvOracle += (int) round((int) $lb['total_interest'] * (int) $lb['paid'] / (int) $lb['total_due']);
+}
+check('ringkasan ketua regu: bunga diperoleh = bagian bunga dari angsuran yang sudah dibayar (bukan bunga dibukukan di muka), tidak melebihi bunga dibukukan',
+    abs($co['interest_received'] - $recvOracle) <= 1 && $co['interest_received'] <= (int) $gs['bunga_dibukukan']);
+$before = $co;
+$tsum = App\Services\TeamFinance::summary(1);
+check('ringkasan ketua regu: tidak bergantung pada regu pengguna (angka regu tetap sebagian dari total) dan hanya membaca (tidak mengubah apa pun)',
+    $tsum['savings'] <= $co['savings'] && App\Services\TeamFinance::cooperative() === $before && (int) global_()['selisih'] === 0);
+
 // --- audit: semua aksi baru tercatat ---
 check('akhir bagian 2: selisih global 0 dan integritas bersih', (int) global_()['selisih'] === 0 && issues() === 0);
 

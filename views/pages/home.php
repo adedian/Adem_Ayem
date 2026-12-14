@@ -21,6 +21,29 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     </p>
 </section>
 
+<?php /* ---------- ringkasan seluruh Ketua Regu: paling atas dashboard Ketua Regu ---------- */ ?>
+<?php if ($hasTeam && !empty($team['coop'])): $co = $team['coop']; ?>
+<section class="section" id="ringkasan-ketua-regu" aria-labelledby="ringkasan-kr-title">
+    <h2 class="section__title" id="ringkasan-kr-title">Ringkasan Seluruh Ketua Regu</h2>
+    <div class="stats stats--coop">
+        <?php foreach ([
+            ['Saldo Tabungan Total Semua Ketua Regu', (int) $co['savings'], 'Seluruh anggota dari semua regu', 'savings'],
+            ['Total Sisa Pinjaman', (int) $co['outstanding'], 'Belum dilunasi, seluruh anggota semua regu', 'loan'],
+            ['Bunga Diperoleh', (int) $co['interest_received'], 'Bunga dari angsuran yang sudah dibayar', 'interest'],
+            ['Pengeluaran Kas SHU', (int) $co['shu_expense'], 'Biaya operasional yang sudah disetujui', 'expense'],
+            ['Sisa Saldo Kas', (int) $co['cash'], 'Kas koperasi setelah semua pemasukan dan pengeluaran', 'cash'],
+        ] as [$label, $value, $hint, $kind]): ?>
+            <div class="stat stat--coop stat--<?= e($kind) ?>">
+                <span class="stat__label"><?= e($label) ?></span>
+                <strong class="stat__value<?= $value < 0 ? ' stat__value--negative' : '' ?>"><?= e(money($value)) ?></strong>
+                <span class="stat__hint"><?= e($hint) ?></span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <p class="muted">Angka ini mencakup seluruh Ketua Regu, bukan hanya regu Anda. Hanya transaksi yang sudah disetujui; diperbarui otomatis saat ada transaksi, pembayaran, atau validasi.</p>
+</section>
+<?php endif; ?>
+
 <?php /* ---------- perlu perhatian ---------- */ ?>
 <?php if (!empty($queue) && $queue['n'] > 0): ?>
     <div class="alert alert--warning" role="note"><strong><?= (int) $queue['n'] ?> transaksi</strong> menunggu validasi (<?= e(money((int) $queue['sum'])) ?>). <a href="<?= e(url('/validasi')) ?>">Buka antrean validasi</a></div>

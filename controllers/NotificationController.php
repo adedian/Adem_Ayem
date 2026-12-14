@@ -29,6 +29,12 @@ final class NotificationController extends BaseController
         ]);
     }
 
+    /** Isi menu lonceng (JSON kecil), diambil saat lonceng dibuka dan tiap angka/perubahan data berubah. @param array<string,string> $params */
+    public function summary(Request $request, array $params = []): Response
+    {
+        return Response::json(NotificationService::feed(Auth::user()))->withHeader('Cache-Control', 'no-store');
+    }
+
     /** Buka notifikasi: tandai dibaca lalu menuju transaksinya (bila masih ada). @param array<string,string> $params */
     public function open(Request $request, array $params = []): Response
     {

@@ -1595,6 +1595,20 @@ $menuBadge   = static fn (array $r): ?int => preg_match('/data-badge="validasi"[
 
 check('badge/akses: Anggota dan Ketua Regu tidak mendapat penanda validasi (denyut kosong, menu tanpa penanda)', $badgeOf($sm) === null && $badgeOf($sa) === null && !$has($sa->get('/'), 'data-badge="validasi"') && !$has($sm->get('/'), 'data-badge="validasi"'));
 check('badge/akses: semua Superadmin mendapat angka bulat', is_int($badgeOf($sh)) && is_int($badgeOf($sp)) && is_int($badgeOf($sh3)));
+// Lonceng bergaya Cashflow: penanda Realtime + menu isi di topbar untuk semua peran; isinya hanya milik pengguna ini.
+$ring = static fn (Browser $br): array => (array) json_decode($br->get('/notifikasi/ringkas')['body'], true);
+$topH = $sh->get('/profil');
+check('lonceng: topbar semua peran memuat penanda Realtime dan menu lonceng (tombol, panel, daftar) di dekat profil',
+    $has($topH, 'data-live-dot') && $has($topH, 'data-bell-toggle') && $has($topH, 'id="bell-panel"') && $has($topH, 'data-bell-feed') && strpos($topH['body'], 'data-bell-toggle') < strpos($topH['body'], 'class="userchip"')
+    && $has($sa->get('/profil'), 'data-bell-toggle') && $has($sm->get('/profil'), 'data-bell-toggle'));
+$rh = $ring($sh); $ra = $ring($sa); $rm = $ring($sm);
+check('lonceng: ringkasan JSON berbentuk items/count/all untuk Superadmin, Ketua Regu, Anggota; angka = angka lonceng di denyut',
+    is_array($rh['items'] ?? null) && is_int($rh['count'] ?? null) && isset($rh['all']) && is_array($ra['items'] ?? null) && is_array($rm['items'] ?? null)
+    && $rh['count'] === (((array) json_decode($tick($sh)['body'], true)['b'])['notifikasi'] ?? -1) && $rm['count'] === (((array) json_decode($tick($sm)['body'], true)['b'])['notifikasi'] ?? -1));
+check('lonceng: item hanya berisi judul/teks/waktu/tautan (tanpa data lain) dan tautan internal; Anggota tidak melihat pengingat jatuh tempo atau antrean validasi',
+    array_reduce(array_merge($rh['items'], $ra['items'], $rm['items']), static fn (bool $ok, array $i): bool => $ok && array_diff(array_keys($i), ['tone', 'title', 'text', 'time', 'unread', 'href']) === [] && str_starts_with((string) $i['href'], '/'), true)
+    && array_reduce($rm['items'], static fn (bool $ok, array $i): bool => $ok && !str_contains((string) $i['title'], 'menunggu validasi') && !str_contains((string) $i['title'], 'Terlambat:'), true));
+check('lonceng: tanpa login ditolak (401/302), tidak membocorkan isi', (new Browser())->get('/notifikasi/ringkas')['status'] !== 200);
 $qSql = "SELECT COUNT(*) FROM transactions WHERE status = 'MENUNGGU_VALIDASI' AND deleted_at IS NULL";
 check('badge/angka: sama dengan jumlah baris "Bisa divalidasi" di antrean masing-masing (Superadmin, Superadmin tertaut anggota, Superadmin kedua)', $count($qSql) <= 20 && $badgeOf($sh) === $eligibleIn($sh->get('/validasi')) && $badgeOf($sh3) === $eligibleIn($sh3->get('/validasi')) && $badgeOf($sp) === $eligibleIn($sp->get('/validasi')));
 check('badge/menu: angka di menu halaman biasa sama dengan angka denyut (terisi sejak render awal, tanpa menunggu skrip)', $menuBadge($sh->get('/')) === $badgeOf($sh) && $menuBadge($sp->get('/profil')) === $badgeOf($sp));
@@ -2348,6 +2362,17 @@ check('dashboard/live: panel tunggakan dan indikator keuangan berada di dalam wi
     $k = strpos($dsa['body'], 'id="keuangan-regu"');
     return $a !== false && $t !== false && $k !== false && $a < $t && $a < $k;
 })());
+// Lima ringkasan seluruh Ketua Regu: paling atas dashboard Ketua Regu, angka seluruh koperasi (sama untuk Alfa dan Beta), tidak untuk Anggota.
+$coopNow = App\Services\TeamFinance::cooperative();
+$posCoop = strpos($dsa['body'], 'id="ringkasan-ketua-regu"');
+check('dashboard/ketua regu: lima kartu ringkasan seluruh Ketua Regu ada, di atas Ringkasan Keuangan Regu dan grafik, dan di dalam wilayah pembaruan langsung',
+    $posCoop !== false && $posCoop > strpos($dsa['body'], 'data-live-region') && $posCoop < strpos($dsa['body'], 'id="keuangan-regu"') && $posCoop < (strpos($dsa['body'], 'class="chart') ?: PHP_INT_MAX)
+    && $has($dsa, 'Saldo Tabungan Total Semua Ketua Regu') && $has($dsa, 'Total Sisa Pinjaman') && $has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Pengeluaran Kas SHU') && $has($dsa, 'Sisa Saldo Kas')
+    && substr_count($dsa['body'], 'stat stat--coop') === 5);
+check('dashboard/ketua regu: kelima angka mencakup seluruh koperasi (bukan regu yang login): Alfa dan Beta melihat angka yang sama',
+    $has($dsa, $rp($coopNow['savings'])) && $has($dsa, $rp($coopNow['outstanding'])) && $has($dsa, $rp($coopNow['interest_received'])) && $has($dsa, $rp($coopNow['shu_expense'])) && $has($dsa, $rp($coopNow['cash']))
+    && $has($dsb, $rp($coopNow['savings'])) && $has($dsb, $rp($coopNow['cash'])) && $coopNow['savings'] >= $finA['savings'] + $finB['savings']);
+check('dashboard/ketua regu: Anggota tidak mendapat kartu ringkasan seluruh Ketua Regu', !$has($sm->get('/'), 'id="ringkasan-ketua-regu"'));
 $pageBefore = $sa->get('/')['body'];
 Database::pdo()->exec("INSERT INTO audit_logs (user_id, username, roles, action, entity_type) VALUES (NULL, 'uji', '[]', 'LOGIN_SUCCESS', 'user')");
 $pageAfter = $sa->get('/');

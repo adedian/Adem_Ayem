@@ -110,6 +110,70 @@ final class NotificationService
         return $member === null ? 0 : Database::execute('UPDATE notifications SET read_at = NOW() WHERE member_id = ? AND read_at IS NULL', [$member]);
     }
 
+    /**
+     * Angka di lonceng atas (semua peran): notifikasi belum dibaca milik anggota yang tertaut, ditambah (khusus Superadmin)
+     * pinjaman yang terlambat atau jatuh tempo dalam 7 hari, sama dengan Pengingat Jatuh Tempo di dashboard.
+     * @param array<string,mixed>|null $user
+     */
+    public static function bellCount(?array $user): int
+    {
+        $n = self::unreadCount($user);
+        if ($user !== null && \App\Core\Gate::allows($user, 'due.notify')) {
+            $due = DueNotificationService::forUser($user);
+            $n  += count($due['late']) + count($due['soon']);
+        }
+        return $n;
+    }
+
+    /**
+     * Isi menu lonceng: notifikasi transaksi milik anggota, pengingat jatuh tempo (Superadmin), antrean validasi (yang berhak), dan
+     * pengumuman terbaru. Hanya data yang memang boleh dilihat pengguna ini; tautan selalu lewat route yang menegakkan izin.
+     * @param array<string,mixed>|null $user
+     * @return array{items:array<int,array<string,mixed>>,count:int,all:string,all_label:string}
+     */
+    public static function feed(?array $user, int $limit = 8): array
+    {
+        $items = [];
+        foreach (self::recent($user, 5) as $n) {
+            $items[] = [
+                'tone' => $n['kind'] === 'DISETUJUI' ? 'ok' : 'bad', 'title' => self::title($n),
+                'text' => (string) $n['doc_no'] . ' · ' . money((int) $n['amount']), 'time' => date_id((string) $n['created_at']),
+                'unread' => $n['read_at'] === null, 'href' => url((int) $n['linkable'] === 1 ? '/notifikasi/' . (int) $n['id'] . '/buka' : '/notifikasi'),
+            ];
+        }
+        $isHead = $user !== null && \App\Core\Gate::allows($user, 'due.notify');
+        if ($isHead) {
+            $due = DueNotificationService::forUser($user);
+            foreach (array_merge(array_slice($due['late'], 0, 4), array_slice($due['soon'], 0, 3)) as $i) {
+                $items[] = [
+                    'tone' => $i['days'] < 0 ? 'bad' : 'warn', 'title' => ($i['days'] < 0 ? 'Terlambat: ' : 'Segera jatuh tempo: ') . $i['member_name'],
+                    'text' => DueNotificationService::dueText($i) . ' · ' . money((int) $i['amount']) . ' · ' . $i['loan_no'],
+                    'time' => date_id((string) $i['due_date']), 'unread' => $i['days'] < 0, 'href' => url('/transaksi/' . (int) $i['loan_trx_id']),
+                ];
+            }
+            $more = count($due['late']) + count($due['soon']) - min(4, count($due['late'])) - min(3, count($due['soon']));
+            if ($more > 0) {
+                $items[] = ['tone' => 'warn', 'title' => "dan {$more} pengingat lainnya", 'text' => 'Lihat semua tagihan jatuh tempo', 'time' => '', 'unread' => false, 'href' => url('/transaksi/angsuran/tagihan')];
+            }
+        }
+        if ($user !== null && \App\Core\Gate::allows($user, 'transaction.validate')) {
+            $q = (int) Database::select("SELECT COUNT(*) AS n FROM transactions WHERE status = 'MENUNGGU_VALIDASI' AND deleted_at IS NULL")[0]['n'];
+            if ($q > 0) {
+                array_unshift($items, ['tone' => 'info', 'title' => "{$q} transaksi menunggu validasi", 'text' => 'Buka antrean validasi', 'time' => '', 'unread' => true, 'href' => url('/validasi')]);
+            }
+        }
+        if ($user !== null && \App\Core\Gate::allows($user, 'announcement.view')) {
+            foreach (AnnouncementService::latestFor($user, 2) as $a) {
+                $items[] = ['tone' => 'info', 'title' => (string) $a['title'], 'text' => 'Pengumuman · ' . (string) $a['author'], 'time' => date_id((string) $a['published_at']), 'unread' => false, 'href' => url('/informasi/' . (int) $a['id'])];
+            }
+        }
+        return [
+            'items' => array_slice($items, 0, max(1, min(14, $limit))), 'count' => self::bellCount($user),
+            'all' => url(self::memberOf($user) !== null ? '/notifikasi' : ($isHead ? '/transaksi/angsuran/tagihan' : '/informasi')),
+            'all_label' => self::memberOf($user) !== null ? 'Lihat semua' : ($isHead ? 'Lihat tagihan' : 'Pengumuman'),
+        ];
+    }
+
     /** Kalimat notifikasi. @param array<string,mixed> $n */
     public static function title(array $n): string
     {

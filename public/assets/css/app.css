@@ -876,6 +876,63 @@ textarea.input { resize: vertical; min-height: 84px; }
 .topbar__bell.has-new .icon { animation: ring 1s ease 1; }
 @keyframes ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
 
+/* ---------- Penanda Realtime + menu lonceng (seperti sistem Cashflow) ---------- */
+.live-dot {
+    display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 7px 12px; border-radius: 999px;
+    background: #fff; box-shadow: var(--shadow); color: var(--ok, #0a7a4b); font-size: 13px; font-weight: 650;
+}
+.live-dot i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: live-pulse 2s ease-out infinite; }
+.live-dot.is-off { color: var(--ink-3); }
+.live-dot.is-off i { animation: none; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(10, 122, 75, .45); } 70%, 100% { box-shadow: 0 0 0 8px rgba(10, 122, 75, 0); } }
+.bell { position: relative; flex: none; }
+.bell__panel {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; width: min(380px, 92vw); max-height: min(70vh, 520px);
+    display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 40px rgba(0, 59, 112, .18);
+    animation: bell-in .16s ease-out both; overflow: hidden;
+}
+.bell__panel[hidden] { display: none; }
+@keyframes bell-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.bell__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--brand-50, #EAF4FC); }
+.bell__head strong { font-size: 15px; color: var(--brand-900, #003B70); }
+.bell__head a { font-size: 13px; font-weight: 650; color: var(--brand-700); text-decoration: none; }
+.bell__head a:hover { text-decoration: underline; }
+.bell__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.bell__item + .bell__item { border-top: 1px solid var(--line); }
+.bell__link { display: grid; gap: 2px; padding: 11px 16px 11px 20px; color: var(--ink); text-decoration: none; position: relative; }
+.bell__link:hover { background: var(--brand-50, #EAF4FC); }
+.bell__link strong { font-size: 14px; }
+.bell__text { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.bell__time { font-size: 12px; color: var(--ink-3); }
+.bell__link::before { content: ""; position: absolute; left: 8px; top: 17px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); opacity: .35; }
+.bell__item.is-unread .bell__link::before { opacity: 1; }
+.bell__link--ok::before { background: var(--ok, #0a7a4b); }
+.bell__link--bad::before { background: var(--bad); }
+.bell__link--warn::before { background: #c77700; }
+.bell__link--info::before { background: var(--brand-700); }
+.bell__item.is-unread { background: #f6faff; }
+.bell__empty { padding: 22px 16px; text-align: center; color: var(--ink-3); font-size: 14px; }
+@media (max-width: 640px) {
+    .live-dot { padding: 9px; }
+    .live-dot__text { display: none; }
+    .bell__panel { position: fixed; left: 8px; right: 8px; top: 64px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .live-dot i, .bell__panel { animation: none; } }
+
+/* ---------- Ringkasan seluruh Ketua Regu (Dashboard Ketua Regu) ---------- */
+.stats--coop { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.stat--coop { grid-column: span 2; position: relative; padding: 20px 22px 18px; gap: 6px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--brand-500); box-shadow: var(--shadow); overflow: hidden; }
+.stat--coop:nth-child(n+4) { grid-column: span 3; }
+.stat--coop .stat__label { font-size: 13px; font-weight: 650; color: var(--ink-2); line-height: 1.3; }
+.stat--coop .stat__value { font-size: clamp(25px, 2.6vw, 34px); line-height: 1.1; color: var(--brand-900); overflow-wrap: anywhere; }
+.stat--coop .stat__hint { font-size: 12px; }
+.stat--coop.stat--cash { background: linear-gradient(150deg, var(--brand-500), var(--brand-900)); border-color: transparent; border-top-color: #7CC0F0; }
+.stat--coop.stat--cash .stat__label, .stat--coop.stat--cash .stat__hint { color: rgba(255, 255, 255, .85); }
+.stat--coop.stat--cash .stat__value { color: #fff; }
+.stat--coop.stat--cash .stat__value--negative { color: #ffd7d3; }
+@media (max-width: 1000px) { .stats--coop { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat--coop, .stat--coop:nth-child(n+4) { grid-column: span 1; } .stat--coop.stat--cash { grid-column: span 2; } }
+@media (max-width: 520px) { .stats--coop { grid-template-columns: minmax(0, 1fr); gap: 10px; } .stat--coop.stat--cash { grid-column: span 1; } .stat--coop .stat__value { font-size: 26px; } }
+
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs__item { padding: 6px 16px; border-radius: 999px; text-decoration: none; color: var(--ink-2); border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
 .tabs__item.is-active { background: var(--brand-600); border-color: var(--brand-600); color: #fff; font-weight: 600; }

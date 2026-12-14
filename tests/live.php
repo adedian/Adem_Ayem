@@ -166,7 +166,7 @@ check('turun: dibatalkan pembuat juga keluar dari angka', $badge($head) === queu
 
 // ======================= bentuk dan menu =======================
 $b = LiveFeed::badges($periksa);
-check('bentuk: hanya kunci "validasi" bernilai bilangan bulat tak negatif (tanpa nomor dokumen atau nominal)', array_keys($b) === ['validasi'] && is_int($b['validasi']) && $b['validasi'] >= 0);
+check('bentuk: hanya kunci "validasi" dan "notifikasi" (lonceng) bernilai bilangan bulat tak negatif (tanpa nomor dokumen atau nominal)', array_diff(array_keys($b), ['validasi', 'notifikasi']) === [] && is_int($b['validasi']) && $b['validasi'] >= 0 && is_int($b['notifikasi'] ?? 0) && ($b['notifikasi'] ?? 0) >= 0);
 
 $menuKeys = [];
 foreach ((array) Config::get('menu', []) as $group) {

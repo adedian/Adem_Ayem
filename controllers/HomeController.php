@@ -87,6 +87,7 @@ final class HomeController extends BaseController
                 'chart'       => $this->membersChart($members),
                 'work'        => Dashboard::ownWork((int) $user['id']),
                 'finance'     => \App\Services\TeamFinance::summary((int) $user['team_id']),
+                'coop'        => \App\Services\TeamFinance::cooperative(),   // agregat SELURUH koperasi, bukan hanya regu ini
                 'reserve'     => (static function (int $teamId): array {
                     $r = \App\Services\ProfitReport::reserveByTeam($teamId);
                     return ['pct' => $r['pct'], 'amount' => (int) ($r['teams'][$teamId] ?? 0)];

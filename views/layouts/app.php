@@ -34,11 +34,19 @@
                 <a class="topbar__back" href="<?= e(url($backLink['path'])) ?>"<?= $backLink['parent'] ? '' : ' data-back' ?> aria-label="Kembali" title="Kembali"><?= icon('arrow-left', 18) ?><span>Kembali</span></a>
             <?php endif; ?>
             <h1 class="topbar__title"><?= e($title ?? '') ?></h1>
-            <?php if (!empty($user) && ($user['member_id'] ?? null) !== null): $unreadN = (int) ($badges['notifikasi'] ?? 0); ?>
-                <a class="icon-btn topbar__bell<?= str_starts_with((string) ($path ?? ''), '/notifikasi') ? ' is-active' : '' ?>" href="<?= e(url('/notifikasi')) ?>" aria-label="Notifikasi" title="Notifikasi">
-                    <?= icon('bell') ?>
-                    <b class="bell__badge" data-badge="notifikasi" data-badge-new="Ada notifikasi baru untuk transaksi Anda."<?= $unreadN > 0 ? '' : ' hidden' ?>><bdi data-badge-n><?= (int) $unreadN ?></bdi><bdi class="sr-only"> notifikasi belum dibaca</bdi></b>
-                </a>
+            <?php if (!empty($user)): $unreadN = (int) ($badges['notifikasi'] ?? 0); ?>
+                <?php /* Penanda sambungan realtime + lonceng berisi daftar (seperti sistem Cashflow). Angka dan isi diperbarui oleh app.js. */ ?>
+                <span class="live-dot is-off" data-live-dot role="status" title="Menyambung ke sinkronisasi data otomatis…"><i aria-hidden="true"></i><span class="live-dot__text">Realtime</span></span>
+                <div class="bell" data-bell data-bell-feed="<?= e(url('/notifikasi/ringkas')) ?>">
+                    <button type="button" class="icon-btn topbar__bell" data-bell-toggle aria-haspopup="true" aria-expanded="false" aria-controls="bell-panel" aria-label="Notifikasi" title="Notifikasi">
+                        <?= icon('bell') ?>
+                        <b class="bell__badge" data-badge="notifikasi" data-badge-new="Ada notifikasi atau pengingat baru." data-badge-href="<?= e(url('/notifikasi')) ?>"<?= $unreadN > 0 ? '' : ' hidden' ?>><bdi data-badge-n><?= (int) $unreadN ?></bdi><bdi class="sr-only"> notifikasi belum dibaca</bdi></b>
+                    </button>
+                    <div class="bell__panel" id="bell-panel" role="dialog" aria-label="Notifikasi" hidden>
+                        <div class="bell__head"><strong>Notifikasi</strong><a data-bell-all href="<?= e(url('/notifikasi')) ?>">Lihat semua</a></div>
+                        <ul class="bell__list" data-bell-list><li class="bell__empty">Memuat…</li></ul>
+                    </div>
+                </div>
             <?php endif; ?>
             <?php if (!empty($user)): ?>
                 <div class="userchip">

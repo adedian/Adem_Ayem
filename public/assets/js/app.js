@@ -450,6 +450,70 @@
 
     enhanceSelects(document);
 
+    // ---- Penanda "Realtime": hijau bila denyut terakhir berhasil, abu-abu bila terputus (seperti sistem Cashflow) ----
+    var liveDot = document.querySelector('[data-live-dot]');
+    var setLiveDot = function (ok) {
+        if (!liveDot) { return; }
+        liveDot.classList.toggle('is-off', !ok);
+        liveDot.title = ok ? 'Sinkronisasi data otomatis aktif' : 'Koneksi terputus. Mencoba menyambung kembali…';
+    };
+
+    // ---- Lonceng: daftar notifikasi/pengingat; diambil saat dibuka dan tiap angka atau data berubah ----
+    var bell = document.querySelector('[data-bell]');
+    if (bell && window.AdemAyem) {
+        var bellBtn = bell.querySelector('[data-bell-toggle]');
+        var bellPanel = bell.querySelector('.bell__panel');
+        var bellList = bell.querySelector('[data-bell-list]');
+        var bellAll = bell.querySelector('[data-bell-all]');
+        var feedUrl = bell.getAttribute('data-bell-feed');
+        var feedBusy = false;
+
+        var renderFeed = function (data) {
+            bellList.textContent = '';
+            var items = (data && data.items) || [];
+            if (!items.length) {
+                var empty = el('li', 'bell__empty');
+                empty.textContent = 'Belum ada notifikasi.';
+                bellList.appendChild(empty);
+            }
+            items.forEach(function (it) {
+                var li = el('li', 'bell__item' + (it.unread ? ' is-unread' : ''));
+                var a = el('a', 'bell__link bell__link--' + (it.tone || 'info'), { href: it.href });
+                var title = el('strong'); title.textContent = it.title;
+                var text = el('span', 'bell__text'); text.textContent = it.text;
+                a.appendChild(title); a.appendChild(text);
+                if (it.time) { var t = el('small', 'bell__time'); t.textContent = it.time; a.appendChild(t); }
+                li.appendChild(a);
+                bellList.appendChild(li);
+            });
+            if (data && data.all) { bellAll.setAttribute('href', data.all); bellAll.textContent = data.all_label || 'Lihat semua'; }
+        };
+        var loadFeed = function () {
+            if (feedBusy || !feedUrl) { return; }
+            feedBusy = true;
+            window.AdemAyem.request(feedUrl).then(renderFeed).catch(function () {
+                if (!bellList.children.length || bellList.querySelector('.bell__empty')) {
+                    bellList.textContent = '';
+                    var err = el('li', 'bell__empty'); err.textContent = 'Gagal memuat notifikasi.'; bellList.appendChild(err);
+                }
+            }).then(function () { feedBusy = false; });
+        };
+        var setBell = function (open) {
+            bellPanel.hidden = !open;
+            bellBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) { loadFeed(); }
+        };
+        bellBtn.addEventListener('click', function (event) { event.stopPropagation(); setBell(bellPanel.hidden); });
+        document.addEventListener('click', function (event) {
+            if (!bellPanel.hidden && event.target instanceof Element && !bell.contains(event.target)) { setBell(false); }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !bellPanel.hidden) { setBell(false); bellBtn.focus(); }
+        });
+        // Panel terbuka: ikut diperbarui langsung begitu ada perubahan.
+        document.addEventListener('adem:bell-refresh', function () { if (!bellPanel.hidden) { loadFeed(); } });
+    }
+
     // Denyut berjalan di SETIAP halaman aplikasi (juga formulir): ia membawa penanda jumlah di menu. Pengambilan
     // ulang isi hanya untuk halaman yang punya [data-live-region].
     var tickUrl = body.getAttribute('data-live-tick');
@@ -467,6 +531,7 @@
         var REFRESH_MS = 300000;   // segarkan paling lama tiap 5 menit (keadaan berbasis tanggal, mis. tunggakan, bisa berubah tanpa transaksi)
         var lastRefresh = Date.now();
         var offline = false;
+        var lastV = version;
         var toast = null;
         var toastTimer = null;
 
@@ -512,6 +577,7 @@
         renderTitle();
 
         // Mengembalikan teks pemberitahuan bila ada penanda yang naik (dan penandanya bukan halaman yang sedang dibuka).
+        var bellChanged = false;
         var applyBadges = function (counts) {
             var news = null;
             total = 0;
@@ -521,7 +587,9 @@
                 if (n !== known[key]) {
                     node.querySelector('[data-badge-n]').textContent = String(n);
                     node.hidden = n <= 0;
-                    if (n > known[key] && !node.closest('a.is-active')) { news = { text: node.getAttribute('data-badge-new'), href: node.closest('a').href }; }
+                    var link = node.closest('a');
+                    if (n > known[key] && !(link && link.classList.contains('is-active'))) { news = { text: node.getAttribute('data-badge-new'), href: link ? link.href : node.getAttribute('data-badge-href') }; }
+                    bellChanged = true;
                     known[key] = n;
                 }
                 total += n;
@@ -607,8 +675,11 @@
                     failures = 0;
                     var reconnected = offline;
                     offline = false;
+                    setLiveDot(true);
                     var stale = canRefresh && ((typeof data.v === 'number' && data.v !== version) || Date.now() - lastRefresh > REFRESH_MS);
+                    bellChanged = false;
                     var news = applyBadges(data.b);
+                    if (bellChanged || (typeof data.v === 'number' && data.v !== lastV)) { lastV = typeof data.v === 'number' ? data.v : lastV; document.dispatchEvent(new CustomEvent('adem:bell-refresh')); }
                     if (reconnected && !stale) { showToast('Tersambung kembali.'); }
                     else if (news && !stale) {   // bila isi halaman ikut berubah, toast "Data diperbarui" sudah cukup
                         showToast(news.text, { label: 'Buka', run: function () { window.location.assign(news.href); } }, 10000);
@@ -619,6 +690,7 @@
                 .catch(function () {
                     delay = Math.min(delay * 2, MAX_BACKOFF_MS);   // jaringan putus / server sibuk: jarangkan, jangan menyerbu
                     failures++;
+                    setLiveDot(false);
                     if (failures === 2 && !offline) {
                         offline = true;
                         showToast('Koneksi terputus. Data mungkin belum terbaru; mencoba lagi…', null, 0);
