@@ -9,12 +9,14 @@ use App\Core\Request;
 /**
  * Aturan tanggal jatuh tempo angsuran (satu sumber; dipakai saat persetujuan dan oleh semua tampilan).
  *
- * Jatuh tempo cicilan ke-n = HARI TETAP pada MINGGU TETAP di bulan ke-n sesudah bulan pinjaman DISETUJUI. Bawaan: Minggu
- * pertama (hari Minggu pertama) setiap bulan. Hari dan minggunya diatur Superadmin di Pengaturan (due_weekday: 1 Senin .. 7 Minggu;
- * due_week_of_month: 1..4). Pinjaman disetujui 14 Des 2026 tenor 3 -> Minggu pertama Jan, Feb, Mar 2027 (3, 7, 7).
+ * Jatuh tempo cicilan ke-n = HARI TETAP pada MINGGU TETAP di bulan ke-n sesudah BULAN PINJAMAN (bulan transaksi pencairan yang
+ * diinput, yaitu due_month_id cicilan), BUKAN bulan pinjaman itu divalidasi. Bawaan: Minggu pertama setiap bulan. Hari dan minggunya
+ * diatur Superadmin di Pengaturan (due_weekday: 1 Senin .. 7 Minggu; due_week_of_month: 1..4).
+ * Contoh: tagihan Juli berisi cicilan 1 dari pinjaman Juni, cicilan 2 dari Mei, cicilan 3 dari April, cicilan 4 dari Maret
+ * (pinjaman yang sama divalidasi kapan pun tidak menggeser bulannya).
  *
- * Perubahan aturan hanya menggeser cicilan yang BELUM ada pembayarannya (reapply). Cicilan yang sudah ada pembayaran atau
- * riwayatnya, dan riwayat pembayaran itu sendiri, tidak pernah diubah.
+ * Perubahan aturan (atau koreksi bulan) hanya menggeser cicilan yang BELUM ada pembayarannya (reapply). Cicilan yang sudah ada
+ * pembayaran atau riwayatnya, dan riwayat pembayaran itu sendiri, tidak pernah diubah.
  *
  * Status ditentukan dari tanggal jatuh tempo, sisa kewajiban (hanya pembayaran DISETUJUI yang mengurangi), dan hari ini:
  *   sisa 0                    -> Lunas
@@ -29,7 +31,7 @@ final class DueSchedule
     /** Hanya untuk tes: menggantikan "hari ini" sebagai tanggal persetujuan agar pinjaman lama bisa disimulasikan. */
     private static ?string $approvalDateOverride = null;
 
-    /** Tanggal pinjaman diterima = tanggal disetujui (zona waktu aplikasi). */
+    /** Tanggal pinjaman disetujui (zona waktu aplikasi); dicatat di audit. Tidak lagi menentukan bulan jatuh tempo. */
     public static function approvalDate(): string
     {
         return self::$approvalDateOverride ?? date('Y-m-d');
@@ -68,6 +70,18 @@ final class DueSchedule
     }
 
     /**
+     * Tanggal jatuh tempo untuk satu bulan siklus (tanggal mana pun di bulan itu, mis. month_date).
+     * @param array{week:int,weekday:int}|null $rule null = aturan berlaku
+     */
+    public static function forMonth(string $monthDate, ?array $rule = null): string
+    {
+        $rule ??= self::rule();
+        return self::weekdayOfMonth((int) substr($monthDate, 0, 4), (int) substr($monthDate, 5, 2), $rule['week'], $rule['weekday']);
+    }
+
+    /**
+     * Tanggal jatuh tempo bila pinjaman dicairkan pada $approvedOn: bulan ke-n sesudah bulan itu. Dipakai untuk simulasi dan tes;
+     * penetapan sungguhan (stamp) memakai due_month_id cicilan yang sudah tersimpan.
      * @param array{week:int,weekday:int}|null $rule null = aturan berlaku
      * @return array<int,string> tanggal Y-m-d untuk cicilan 1..$tenor (indeks 0 = cicilan ke-1)
      */
@@ -90,9 +104,9 @@ final class DueSchedule
 
     /**
      * Terapkan aturan yang berlaku ke cicilan yang BELUM dibayar (belum ada satu pun baris pembayaran, disetujui maupun
-     * dibalik) milik pinjaman yang sudah DISETUJUI: tanggalnya dipindah ke hari/minggu aturan DI BULAN YANG SAMA dengan
-     * tanggal jatuh temponya sekarang (cicilan lama tanpa tanggal: bulan jatuh temponya). Cicilan yang sudah ada pembayaran
-     * dibiarkan; jumlah tagihan, urutan, dan bulan tidak berubah. Dipanggil di dalam transaksi database.
+     * dibalik) milik pinjaman yang sudah DISETUJUI: tanggalnya dihitung ulang ke hari/minggu aturan di BULAN JATUH TEMPO cicilan
+     * (due_month_id = bulan pinjaman + n), sehingga tanggal yang dulu mengikuti tanggal validasi ikut dikoreksi. Cicilan yang sudah
+     * ada pembayaran dibiarkan; jumlah tagihan dan urutan tidak berubah. Dipanggil di dalam transaksi database.
      * @param array{id:int,username:string,roles:array<int,string>} $actor
      * @return array{installments:int,loans:int,unchanged:int}
      */
@@ -136,8 +150,7 @@ final class DueSchedule
         $loans = [];
         $late = 0;
         foreach ($rows as $r) {
-            $ref = (string) ($r['due_date'] ?? $r['month_date']);
-            $new = self::weekdayOfMonth((int) substr($ref, 0, 4), (int) substr($ref, 5, 2), $rule['week'], $rule['weekday']);
+            $new = self::forMonth((string) $r['month_date'], $rule);
             if ($r['due_date'] === $new) {
                 $unchanged++;
                 continue;
@@ -174,27 +187,30 @@ final class DueSchedule
 
     /**
      * Isi due_date seluruh cicilan pinjaman yang BARU disetujui (satu kali; pinjaman yang sudah bertanggal tidak diubah).
+     * Tanggal tiap cicilan mengikuti bulan jatuh temponya (due_month_id = bulan pinjaman + n), bukan tanggal validasi.
      * Wajib dipanggil di dalam transaksi database persetujuan, sesudah status menjadi DISETUJUI.
      * @return array<int,string> tanggal per cicilan, kosong bila tidak ada yang diisi
      */
-    public static function stamp(\PDO $pdo, int $loanTransactionId, string $approvedOn): array
+    public static function stamp(\PDO $pdo, int $loanTransactionId): array
     {
-        $stmt = $pdo->prepare('SELECT id, tenor_months FROM loans WHERE transaction_id = ?');
+        $stmt = $pdo->prepare('SELECT id FROM loans WHERE transaction_id = ?');
         $stmt->execute([$loanTransactionId]);
         $loan = $stmt->fetch();
         if ($loan === false) {
             return [];
         }
-        $stmt = $pdo->prepare('SELECT id, seq, due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq');
+        $stmt = $pdo->prepare('SELECT li.id, li.due_date, pm.month_date FROM loan_installments li JOIN period_months pm ON pm.id = li.due_month_id WHERE li.loan_id = ? ORDER BY li.seq');
         $stmt->execute([(int) $loan['id']]);
         $rows = $stmt->fetchAll();
         if ($rows === [] || array_filter($rows, static fn (array $r): bool => $r['due_date'] !== null) !== []) {
             return [];
         }
-        $dates = self::dates($approvedOn, count($rows));
+        $rule  = self::rule();
         $upd   = $pdo->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ? AND due_date IS NULL');
-        foreach ($rows as $i => $r) {
-            $upd->execute([$dates[$i], (int) $r['id']]);
+        $dates = [];
+        foreach ($rows as $r) {
+            $dates[] = self::forMonth((string) $r['month_date'], $rule);
+            $upd->execute([$dates[count($dates) - 1], (int) $r['id']]);
         }
         return $dates;
     }

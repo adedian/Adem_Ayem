@@ -392,7 +392,7 @@ final class ReportController extends BaseController
     private function activeQuery(Request $request): array
     {
         $out = [];
-        foreach (['periode', 'regu', 'q', 'dari', 'sampai', 'rentang', 'jenis', 'anggota', 'snapshot'] as $k) {
+        foreach (['periode', 'regu', 'q', 'dari', 'sampai', 'rentang', 'jenis', 'anggota', 'snapshot', 'tampilan'] as $k) {
             if ($request->queryStr($k) !== '') {
                 $out[$k] = $request->queryStr($k);
             }

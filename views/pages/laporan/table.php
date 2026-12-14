@@ -22,7 +22,9 @@ $exportQuery = http_build_query($query);
     <?php if (!empty($filters['range_error'])): ?><div class="alert alert--warning no-print" role="alert"><?= e($filters['range_error']) ?></div><?php endif; ?>
     <p class="report__period no-print"><span class="badge badge--disetujui"><?= e(\App\Services\ReportService::periodLabel($filters)) ?></span></p>
 
+    <?php $uraian = $report['key'] === 'shu' && ($filters['view'] ?? '') === 'uraian'; ?>
     <form class="toolbar no-print" method="get" action="<?= e(url($basePath)) ?>" data-range-form>
+        <?php if ($uraian): ?><input type="hidden" name="tampilan" value="uraian"><?php endif; ?>
         <?php foreach ($fields as $fd): $id = 'r_' . $fd['name']; ?>
             <div class="toolbar__field toolbar__field--<?= e($fd['type']) ?>">
                 <label class="toolbar__label" for="<?= e($id) ?>"><?= e($fd['label']) ?></label>
@@ -44,6 +46,14 @@ $exportQuery = http_build_query($query);
         <button type="submit" class="btn btn--primary">Terapkan Filter</button>
         <a class="btn btn--link" href="<?= e(url($basePath)) ?>">Reset</a>
     </form>
+
+    <?php if ($report['key'] === 'shu'): ?>
+        <?php $shuTab = static fn (bool $u): string => url('/laporan/shu' . (($q = http_build_query(array_diff_key($query, ['tampilan' => 1]) + ($u ? ['tampilan' => 'uraian'] : []))) !== '' ? '?' . $q : '')); ?>
+        <nav class="tabs no-print" aria-label="Tampilan laporan Kas SHU">
+            <a class="tabs__item<?= $uraian ? '' : ' is-active' ?>" href="<?= e($shuTab(false)) ?>"<?= $uraian ? '' : ' aria-current="page"' ?>>Ringkasan per bulan</a>
+            <a class="tabs__item<?= $uraian ? ' is-active' : '' ?>" href="<?= e($shuTab(true)) ?>"<?= $uraian ? ' aria-current="page"' : '' ?>>Uraian kas</a>
+        </nav>
+    <?php endif; ?>
 
     <?php if ($report['key'] === 'bagihasil'): ?>
         <?= View::include('partials/profit-extra', ['report' => $report, 'snapshotForm' => $snapshotForm ?? null, 'voidForm' => $voidForm ?? null, 'filters' => $filters]) ?>

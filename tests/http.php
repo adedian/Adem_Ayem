@@ -1332,10 +1332,10 @@ foreach (array_merge($repPages, ['/laporan/anggota', '/laporan/anggota/' . $mid(
 }
 check('laporan/akses: Ketua Regu membuka laporan regunya, tidak laporan per regu (403) dan tidak unduhan (403)', $okKr && $sa->get('/laporan/regu')['status'] === 403 && $sa->get('/laporan/simpanan/unduh')['status'] === 403 && $sa->get('/laporan/transaksi/unduh')['status'] === 403 && $sa->get('/laporan/anggota/unduh?anggota=' . $mid(2))['status'] === 403);
 $okAng = true;
-foreach ($repPages as $path) {
+foreach (array_diff($repPages, ['/laporan/transaksi']) as $path) {
     $okAng = $okAng && $sm->get($path)['status'] === 200;
 }
-check('laporan/akses: Anggota hanya lima laporan dasar; per regu, per anggota, dan semua unduhan 403', $okAng && $sm->get('/laporan/regu')['status'] === 403 && $sm->get('/laporan/anggota')['status'] === 403 && $sm->get('/laporan/anggota/' . $mid(4))['status'] === 403 && $sm->get('/laporan/simpanan/unduh')['status'] === 403);
+check('laporan/akses: Anggota hanya empat laporan dasar; Laporan Transaksi, Pembagian Bunga, per regu, per anggota, dan semua unduhan 403', $okAng && $sm->get('/laporan/transaksi')['status'] === 403 && $sm->get('/laporan/bagihasil')['status'] === 403 && $sm->get('/cetak/transaksi/pdf')['status'] === 403 && $sm->get('/cetak/bagihasil/pdf')['status'] === 403 && $sm->get('/laporan/regu')['status'] === 403 && $sm->get('/laporan/anggota')['status'] === 403 && $sm->get('/laporan/anggota/' . $mid(4))['status'] === 403 && $sm->get('/laporan/simpanan/unduh')['status'] === 403);
 check('laporan/akses: laporan hanya GET (POST tidak ada)', in_array($post($sh, '/laporan/simpanan', [])['status'], [404, 405], true));
 check('laporan/menu: menu Laporan aktif (tanpa penanda "belum dibangun"); kartu per peran ada di halaman Laporan', $has($sh->get('/'), 'href="/laporan"') && !$has($sh->last, 'P12') && $has($sh->get('/laporan'), 'href="/laporan/simpanan"') && $has($sa->get('/'), 'href="/laporan"') && $has($sa->get('/laporan'), 'href="/laporan/anggota"') && !$has($sa->last, 'href="/laporan/regu"')
     && $has($sm->get('/'), 'href="/laporan"') && $has($sm->get('/laporan'), 'href="/laporan/saldo"') && !$has($sm->last, 'href="/laporan/anggota"'));
@@ -2098,10 +2098,10 @@ $ownTeamIds  = array_map('intval', array_column(Database::select('SELECT member_
 $otherNames  = array_column(Database::select('SELECT name FROM members WHERE id NOT IN (' . implode(',', $ownTeamIds ?: [0]) . ') AND deleted_at IS NULL'), 'name');
 $otherDocs   = array_column(Database::select('SELECT doc_no FROM transactions WHERE member_id <> ? AND doc_no IS NOT NULL', [$mid(4)]), 'doc_no');
 $anggotaPages = ['/', '/profil', '/transaksi/simpanan', '/transaksi/pinjaman', '/transaksi/angsuran', '/transaksi/angsuran/tagihan', '/transaksi/angsuran/tunggakan', '/transaksi/riwayat',
-    '/laporan/simpanan', '/laporan/pinjaman', '/laporan/angsuran', '/laporan/saldo', '/laporan/transaksi', '/laporan/bagihasil', '/anggota/' . $mid(4),
+    '/laporan/simpanan', '/laporan/pinjaman', '/laporan/angsuran', '/laporan/saldo', '/anggota/' . $mid(4),
     // saringan yang mencoba melompat ke orang atau regu lain tidak boleh menembus cakupan
     '/transaksi/riwayat?anggota=' . $mid(2), '/transaksi/riwayat?anggota=' . $mid(1) . '&regu=1', '/transaksi/simpanan?q=Alfa', '/transaksi/pinjaman?anggota=' . $mid(2),
-    '/transaksi/angsuran/tunggakan?anggota=' . $mid(2) . '&regu=1', '/laporan/simpanan?anggota=' . $mid(2) . '&regu=1', '/laporan/transaksi?anggota=' . $mid(2), '/laporan/bagihasil?regu=1&anggota=' . $mid(2)];
+    '/transaksi/angsuran/tunggakan?anggota=' . $mid(2) . '&regu=1', '/laporan/simpanan?anggota=' . $mid(2) . '&regu=1', '/laporan/simpanan?anggota=' . $mid(2)];
 $leaks = [];
 foreach ($anggotaPages as $path) {
     $sm->get('/profil');
@@ -2161,7 +2161,7 @@ $matrix = [
     ['/laporan/pinjaman',                       'ok', 'ok', 'ok', 'r'],
     ['/laporan/angsuran',                       'ok', 'ok', 'ok', 'r'],
     ['/laporan/saldo',                          'ok', 'ok', 'ok', 'r'],
-    ['/laporan/transaksi',                      'ok', 'ok', 'ok', 'r'],
+    ['/laporan/transaksi',                      'ok', 'ok', 'x',  'r'],
     ['/laporan/regu',                           'ok', 'x',  'x',  'r'],
     ['/laporan/anggota',                        'ok', 'ok', 'x',  'r'],
     ['/laporan/simpanan/unduh',                 'ok', 'x',  'x',  'r'],
@@ -2180,9 +2180,9 @@ $matrix = [
     ['/master/anggota/' . $ketuaPeriksa . '/ubah', 'ok', 'x',  'x',  'r'],
     ['/master/ketua-regu/1/ubah',               'ok', 'x',  'x',  'r'],
     ['/master/pengguna/1/ubah',                 'ok', 'x',  'x',  'r'],
-    ['/laporan/bagihasil',                      'ok', 'ok', 'ok', 'r'],
+    ['/laporan/bagihasil',                      'ok', 'ok', 'x',  'r'],
     ['/laporan/bagihasil/' . $ketuaPeriksa,    'ok', 'ok', 'x',  'r'],   // anggota regu Alfa
-    ['/laporan/bagihasil/' . $anggotaBeta,     'ok', 'x',  'ok', 'r'],   // anggota regu Beta (= pengguna anggota4)
+    ['/laporan/bagihasil/' . $anggotaBeta,     'ok', 'x',  'x',  'r'],   // anggota regu Beta (= pengguna anggota4)
     ['/laporan/bagihasil/unduh',                'ok', 'x',  'x',  'r'],
     ['/transaksi/angsuran/tunggakan',           'ok', 'ok', 'ok', 'r'],
     ['/jadwal-cicilan',                         'ok', 'ok', 'ok', 'r'],
@@ -2194,7 +2194,7 @@ $matrix = [
     ['/notifikasi',                             'ok', 'ok', 'ok', 'r'],
     ['/transaksi/catatan',                      'ok', 'ok', 'x',  'r'],
     ['/transaksi/dihapus',                      'ok', 'x',  'x',  'r'],
-    ['/cetak/transaksi/pdf',                    'ok', 'ok', 'ok', 'r'],
+    ['/cetak/transaksi/pdf',                    'ok', 'ok', 'x',  'r'],
 ];
 $roleNames = ['HEAD', 'KETUA_REGU', 'ANGGOTA', 'TAMU'];
 $matrixBad = [];
@@ -2445,12 +2445,12 @@ $bh  = $sh->get('/laporan/bagihasil');
 $bha = $sa->get('/laporan/bagihasil');
 $bhm = $sm->get('/laporan/bagihasil');
 check('bagihasil/halaman: Superadmin: judul, ringkasan, kontrol pembagian, kolom per anggota, tombol snapshot dan unduh', $bh['status'] === 200 && $has($bh, 'Report Pembagian Bunga') && $has($bh, 'Bagi hasil penabung') && $has($bh, 'Bagi hasil peminjam') && $has($bh, 'Cadangan') && $has($bh, 'Kontrol pembagian') && $has($bh, 'Perkiraan (dihitung langsung)') && $has($bh, 'Simpan sebagai snapshot') && $has($bh, '/laporan/bagihasil/unduh') && $has($bh, 'Ketua Regu'));
-check('bagihasil/menu: item "Pembagian Bunga" ada di menu Laporan untuk semua peran yang melihat laporan', $has($bh, 'href="/laporan/bagihasil"') && $has($bha, 'href="/laporan/bagihasil"') && $has($bhm, 'href="/laporan/bagihasil"'));
+check('bagihasil/menu: item "Pembagian Bunga" ada di menu Laporan untuk Superadmin dan Ketua Regu, tidak untuk Anggota', $has($bh, 'href="/laporan/bagihasil"') && $has($bha, 'href="/laporan/bagihasil"') && !$has($sm->get('/laporan'), 'href="/laporan/bagihasil"'));
 check('bagihasil/cakupan: Ketua Regu Alfa hanya melihat anggota regunya; tanpa kontrol global dan tanpa tombol snapshot', $bha['status'] === 200 && $has($bha, 'AGT-002') && !$has($bha, 'AGT-004') && !$has($bha, 'Kontrol pembagian') && !$has($bha, 'Simpan sebagai snapshot'));
-check('bagihasil/cakupan: Anggota hanya melihat dirinya; Ketua Regu tidak bisa memaksa regu lain lewat parameter', $has($bhm, 'AGT-004') && !$has($bhm, 'AGT-002') && !$has($sa->get('/laporan/bagihasil?regu=' . $betaTeam), 'AGT-004'));
+check('bagihasil/cakupan: Anggota ditolak (403); Ketua Regu tidak bisa memaksa regu lain lewat parameter', $bhm['status'] === 403 && !$has($sa->get('/laporan/bagihasil?regu=' . $betaTeam), 'AGT-004'));
 $bd = $sh->get('/laporan/bagihasil/' . $mid(2));
 check('bagihasil/rincian: Superadmin melihat rincian per siklus anggota (porsi, bagian, aturan), dengan tautan kembali', $bd['status'] === 200 && $has($bd, 'Bagi hasil') && $has($bd, 'Porsi penabung') && $has($bd, 'Dasar pinjaman') && $has($bd, 'Kembali ke laporan'));
-check('bagihasil/rincian: IDOR: Ketua Regu Beta dan Anggota Beta tidak membuka rincian anggota Alfa (404); Ketua Alfa membuka anggotanya', $sb->get('/laporan/bagihasil/' . $mid(2))['status'] === 404 && $sm->get('/laporan/bagihasil/' . $mid(2))['status'] === 404 && $sa->get('/laporan/bagihasil/' . $mid(2))['status'] === 200 && $sm->get('/laporan/bagihasil/' . $mid(4))['status'] === 200 && $sh->get('/laporan/bagihasil/99999999')['status'] === 404);
+check('bagihasil/rincian: IDOR: Ketua Regu Beta tidak membuka rincian anggota Alfa (404), Anggota 403; Ketua Alfa membuka anggotanya', $sb->get('/laporan/bagihasil/' . $mid(2))['status'] === 404 && $sm->get('/laporan/bagihasil/' . $mid(2))['status'] === 403 && $sa->get('/laporan/bagihasil/' . $mid(2))['status'] === 200 && $sm->get('/laporan/bagihasil/' . $mid(4))['status'] === 403 && $sh->get('/laporan/bagihasil/99999999')['status'] === 404);
 check('bagihasil/rincian: angka seluruh koperasi (kolom bunga bulan berikutnya) hanya untuk Superadmin, tidak untuk Ketua Regu', $has($sh->get('/laporan/bagihasil/' . $mid(2)), 'Bunga diterima bulan berikutnya') && !$has($sa->get('/laporan/bagihasil/' . $mid(2)), 'Bunga diterima bulan berikutnya'));
 check('bagihasil/saringan: periode, regu, dan pencarian; nilai ngawur aman (tanpa galat)', $sh->get('/laporan/bagihasil?periode=1&regu=' . $betaTeam)['status'] === 200 && $sh->get('/laporan/bagihasil?q=%25&snapshot=abc&periode=zz')['status'] === 200 && $sh->get('/laporan/bagihasil?snapshot=99999')['status'] === 200 && $has($sh->last, 'Perkiraan (dihitung langsung)'));
 $dl = $sh->get('/laporan/bagihasil/unduh');
@@ -2706,9 +2706,12 @@ check('dashboard/ketua regu: kartu seragam (lima kartu, kelas stats--five) dan S
 
 $shuPage = $sh->get('/laporan/shu');
 check('shu/halaman: Superadmin melihat laporan: ringkasan Kas SHU, kolom per bulan, tombol cetak dan unduh; menu di Laporan', $shuPage['status'] === 200 && $has($shuPage, 'Jasa Pinjaman dan Kas SHU') && $has($shuPage, 'Sisa Kas SHU') && $has($shuPage, 'Untuk pengelola') && $has($shuPage, 'Saldo Kas SHU') && $has($shuPage, '/laporan/shu/unduh') && $has($shuPage, 'href="/laporan/shu"'));
-check('shu/cakupan: Admin dan Anggota 403 (angka seluruh koperasi), tanpa menu; tamu dialihkan ke login', $sa->get('/laporan/shu')['status'] === 403 && $sm->get('/laporan/shu')['status'] === 403 && !$has($sa->get('/'), 'href="/laporan/shu"') && (new Browser())->get('/laporan/shu')['status'] === 302);
+$shuKr = $sa->get('/laporan/shu');
+check('shu/cakupan: Ketua Regu (Admin) boleh melihat laporan Kas SHU (ringkasan, tanpa tombol unduh Excel); Anggota 403 tanpa menu; tamu dialihkan ke login', $shuKr['status'] === 200 && $has($shuKr, 'Sisa Kas SHU') && $has($shuKr, 'Saldo Kas SHU') && !$has($shuKr, '/laporan/shu/unduh') && $has($sa->get('/laporan'), 'href="/laporan/shu"') && $sm->get('/laporan/shu')['status'] === 403 && !$has($sm->get('/laporan'), 'href="/laporan/shu"') && (new Browser())->get('/laporan/shu')['status'] === 302);
+$shuUr = $sh->get('/laporan/shu?tampilan=uraian');
+check('shu/uraian: tab Uraian kas menampilkan kolom uraian, masuk, keluar dan saldo; Ketua Regu juga bisa; PDF Ketua Regu 200 dan Anggota 403', $shuUr['status'] === 200 && $has($shuUr, 'Uraian kas') && $has($shuUr, 'Uraian') && $has($shuUr, 'Masuk') && $has($shuUr, 'Keluar') && $has($shuUr, 'Saldo Kas SHU') && $sa->get('/laporan/shu?tampilan=uraian')['status'] === 200 && $sa->get('/cetak/shu/pdf?tampilan=uraian')['status'] === 200 && $sm->get('/cetak/shu/pdf')['status'] === 403);
 $shuDl = $sh->get('/laporan/shu/unduh');
-check('shu/unduh: Excel sah dan tercatat di audit; Admin 403', $shuDl['status'] === 200 && str_contains($shuDl['headers']['content-type'] ?? '', 'spreadsheetml') && str_starts_with($shuDl['body'], 'PK') && $sa->get('/laporan/shu/unduh')['status'] === 403);
+check('shu/unduh: Excel sah dan tercatat di audit; Admin 403 (Excel hanya Superadmin)', $shuDl['status'] === 200 && str_contains($shuDl['headers']['content-type'] ?? '', 'spreadsheetml') && str_starts_with($shuDl['body'], 'PK') && $sa->get('/laporan/shu/unduh')['status'] === 403 && $sh->get('/laporan/shu/unduh?tampilan=uraian')['status'] === 200);
 check('shu/saringan: periode ngawur aman (tanpa galat)', $sh->get('/laporan/shu?periode=zz')['status'] === 200 && $sh->get('/laporan/shu?periode[]=1')['status'] === 200);
 
 // -- Superadmin mencatat transaksi (revisi: Superadmin tidak lagi hanya-lihat; regu transaksi mengikuti regu anggota)
@@ -2866,9 +2869,11 @@ $lap = $sh->get('/laporan');
 check('laporan/hub: Superadmin melihat sepuluh kartu laporan, tiap kartu menaut ke halamannya', $lap['status'] === 200 && substr_count($lap['body'], 'class="hub__card"') === 10 && $has($lap, 'href="/laporan/simpanan"') && $has($lap, 'href="/laporan/bagihasil"') && $has($lap, 'href="/pencairan"')
     && $has($lap, 'href="/laporan/shu"') && $has($lap, 'href="/laporan/regu"') && $has($lap, 'href="/laporan/anggota"') && $has($lap, 'href="/laporan/transaksi"') && $has($lap, 'data-live-region'));
 $lapK = $sa->get('/laporan');
-check('laporan/hub: Ketua Regu tidak melihat kartu Per Ketua Regu, Jasa Pinjaman, dan Pencairan Akhir', $lapK['status'] === 200 && $has($lapK, 'href="/laporan/anggota"') && $has($lapK, 'href="/laporan/simpanan"') && !$has($lapK, 'href="/laporan/regu"') && !$has($lapK, 'href="/laporan/shu"') && !$has($lapK, 'href="/pencairan"'));
+check('laporan/hub: Ketua Regu melihat kartu Jasa Pinjaman dan Kas SHU, tidak Per Ketua Regu dan Pencairan Akhir', $lapK['status'] === 200 && $has($lapK, 'href="/laporan/anggota"') && $has($lapK, 'href="/laporan/simpanan"') && $has($lapK, 'href="/laporan/shu"') && !$has($lapK, 'href="/laporan/regu"') && !$has($lapK, 'href="/pencairan"'));
+$dashA = $sm->get('/');
+check('dashboard/anggota: kartu "Bunga diperoleh" milik anggota itu tampil di Tabungan dan pinjaman saya (tanpa tautan ke laporan yang disembunyikan); Ketua Regu tidak memilikinya', $dashA['status'] === 200 && $has($dashA, 'Bunga diperoleh') && !$has($dashA, 'href="/laporan/bagihasil"') && !$has($sa->get('/'), 'Bunga diperoleh'));
 $lapA = $sm->get('/laporan');
-check('laporan/hub: Anggota hanya melihat 6 kartu laporan miliknya; tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 6 && !$has($lapA, 'href="/laporan/anggota"') && (new Browser())->get('/laporan')['status'] === 302);
+check('laporan/hub: Anggota hanya melihat 4 kartu laporan miliknya; tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 4 && !$has($lapA, 'href="/laporan/anggota"') && !$has($lapA, 'href="/laporan/bagihasil"') && !$has($lapA, 'href="/laporan/transaksi"') && (new Browser())->get('/laporan')['status'] === 302);
 $navL = $navOf($sh->get('/profil'));
 check('menu: satu menu Laporan (tanpa sepuluh item) dan menyala di halaman laporan dan Pencairan Akhir', substr_count($navL, '<span>Laporan</span>') === 1 && !$has(['body' => $navL], 'Rekap Simpanan') && !$has(['body' => $navL], 'Pencairan Akhir') && $has(['body' => $navL], 'href="/laporan"')
     && array_reduce(['/laporan', '/laporan/simpanan', '/laporan/anggota', '/pencairan'], static fn (bool $ok, string $path): bool => $ok && preg_match('#<a class="nav__item is-active" href="/laporan"#', $navOf($sh->get($path))) === 1, true));

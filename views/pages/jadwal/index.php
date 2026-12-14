@@ -121,7 +121,7 @@ $statuses = $cicilan ? array_diff_key(S::LABELS, ['LUNAS' => 1]) : array_diff_ke
     <div class="table-wrap">
         <table class="table table--stack table--jadwal">
             <thead><tr>
-                <th>Anggota</th><?php if ($showTeam): ?><th>Regu / Ketua Regu</th><?php endif; ?><th>No. Pinjaman</th><th class="num">Cicilan</th><th>Jatuh tempo</th>
+                <th>Anggota</th><?php if ($showTeam): ?><th>Regu / Ketua Regu</th><?php endif; ?><th>No. Pinjaman</th><th>Pinjaman bulan</th><th class="num">Cicilan</th><th>Jatuh tempo</th>
                 <th class="num">Nominal</th><th class="num">Dibayar</th><th class="num">Sisa</th><th>Tgl bayar terakhir</th><th>Status</th>
             </tr></thead>
             <tbody>
@@ -130,6 +130,7 @@ $statuses = $cicilan ? array_diff_key(S::LABELS, ['LUNAS' => 1]) : array_diff_ke
                     <td data-label="Anggota"><a href="<?= e(url('/anggota/' . (int) $l['member_id'])) ?>"><?= e($l['member_name']) ?></a> <span class="muted">· <?= e($l['member_no']) ?></span></td>
                     <?php if ($showTeam): ?><td data-label="Regu / Ketua Regu"><?= e($l['team_name']) ?><br><span class="muted"><?= e($l['leader_name']) ?></span></td><?php endif; ?>
                     <td data-label="No. Pinjaman" class="nowrap"><a href="<?= e(url('/jadwal-cicilan/' . (int) $l['loan_id'])) ?>"><?= e($l['loan_no']) ?></a></td>
+                    <td data-label="Pinjaman bulan" class="nowrap"><?= e(month_label($l['disbursed_on'])) ?></td>
                     <td data-label="Cicilan" class="num">Ke-<?= (int) $r['seq'] ?> / <?= (int) $l['tenor'] ?></td>
                     <td data-label="Jatuh tempo" class="nowrap"><?= e(date_id($r['due_date'])) ?></td>
                     <td data-label="Nominal" class="num"><?= e(money($r['amount_due'])) ?></td>

@@ -97,6 +97,14 @@ final class HomeController extends BaseController
 
         if ($level === Scope::SELF && ($user['member_id'] ?? null) !== null) {
             $d['me'] = Dashboard::member((int) $user['member_id']);
+            // Bunga yang diperoleh anggota ini (bagi hasil penabung + peminjam, sesudah cadangan) pada periode aktif; hanya angka dirinya.
+            $detail = \App\Services\ProfitReport::memberDetail($user, (int) $user['member_id'], \App\Services\ReportService::filters([], $user));
+            $d['me']['interest'] = $detail === null ? null : [
+                'total'  => (int) $detail['sum']['total'],
+                'saver'  => (int) $detail['sum']['saver'],
+                'borrower' => (int) $detail['sum']['borrower'],
+                'final'  => $detail['data']['source'] === \App\Services\ProfitReport::SOURCE_SNAPSHOT && $detail['data']['voided'] === null,
+            ];
             $d['myTeam'] = Dashboard::memberTeamCard((int) $user['member_id']);
         }
 

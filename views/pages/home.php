@@ -226,6 +226,9 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
         <?= $stat('Sisa pinjaman', $me['outstanding'], $me['loans'] === [] ? 'Tidak ada pinjaman berlaku' : '') ?>
         <?= $stat('Cicilan berikutnya', $me['next']['remaining'] ?? 0, $me['next'] !== null ? 'Jatuh tempo ' . date_id($me['next']['due_date']) : 'Tidak ada tagihan') ?>
         <?= $stat('Tunggakan', $me['overdue'], $me['overdue'] > 0 ? 'Cicilan lewat jatuh tempo' : 'Tidak ada tunggakan') ?>
+        <?php if (!empty($me['interest'])): $bi = $me['interest']; ?>
+            <?= $stat('Bunga diperoleh', $bi['total'], ($bi['final'] ? 'Sudah ditetapkan' : 'Perkiraan') . ' · tabungan ' . money($bi['saver']) . ', pinjaman ' . money($bi['borrower'])) ?>
+        <?php endif; ?>
     </div>
 </section>
 

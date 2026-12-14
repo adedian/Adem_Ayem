@@ -319,7 +319,8 @@ final class InstallmentScheduleService
         if ($f['view'] === 'cicilan') {
             $columns = [
                 ['key' => 'member', 'label' => 'Anggota', 'type' => 'text'], ['key' => 'team', 'label' => 'Regu', 'type' => 'text'], ['key' => 'leader', 'label' => 'Ketua Regu', 'type' => 'text'],
-                ['key' => 'loan_no', 'label' => 'No. Pinjaman', 'type' => 'text'], ['key' => 'seq', 'label' => 'Cicilan', 'type' => 'text'], ['key' => 'due', 'label' => 'Jatuh Tempo', 'type' => 'text'],
+                ['key' => 'loan_no', 'label' => 'No. Pinjaman', 'type' => 'text'], ['key' => 'loan_month', 'label' => 'Pinjaman Bulan', 'type' => 'text'],
+                ['key' => 'seq', 'label' => 'Cicilan', 'type' => 'text'], ['key' => 'due', 'label' => 'Jatuh Tempo', 'type' => 'text'],
                 ['key' => 'amount', 'label' => 'Nominal Cicilan', 'type' => 'money'], ['key' => 'paid', 'label' => 'Dibayar', 'type' => 'money'], ['key' => 'remaining', 'label' => 'Sisa Cicilan', 'type' => 'money'],
                 ['key' => 'paid_on', 'label' => 'Tgl Bayar Terakhir', 'type' => 'text'], ['key' => 'status', 'label' => 'Status', 'type' => 'text'],
             ];
@@ -327,7 +328,7 @@ final class InstallmentScheduleService
                 $l = $r['loan'];
                 $out[] = [
                     'member' => $l['member_name'] . ' (' . $l['member_no'] . ')', 'team' => $l['team_name'], 'leader' => $l['leader_name'], 'loan_no' => $l['loan_no'],
-                    'seq' => $r['seq'] . ' / ' . $l['tenor'], 'due' => date_id($r['due_date']), 'amount' => $r['amount_due'], 'paid' => $r['paid'], 'remaining' => $r['remaining'],
+                    'loan_month' => month_label($l['disbursed_on']), 'seq' => $r['seq'] . ' / ' . $l['tenor'], 'due' => date_id($r['due_date']), 'amount' => $r['amount_due'], 'paid' => $r['paid'], 'remaining' => $r['remaining'],
                     'paid_on' => $r['last_paid_on'] === null ? '-' : date_id($r['last_paid_on']), 'status' => self::LABELS[$r['status']] . ($r['partial'] ? ' (dibayar sebagian)' : ''),
                 ];
             }
@@ -366,7 +367,7 @@ final class InstallmentScheduleService
             'key' => 'jadwal', 'title' => 'Jadwal Cicilan' . ($f['view'] === 'cicilan' ? ' (per cicilan)' : ''),
             'subtitle' => 'Per ' . date_id(date('Y-m-d')) . ($desc === [] ? '' : ' · ' . implode(', ', $desc)) . ' · rupiah',
             'columns' => $columns, 'rows' => $out, 'totals' => $totals,
-            'note' => 'Dibayar dan sisa hanya dari pembayaran yang sudah disetujui. Jatuh tempo = hari dan minggu yang diatur Superadmin (bawaan Minggu pertama) di bulan ke-n sesudah pinjaman disetujui (pinjaman lama tanpa tanggal: akhir bulan jatuh tempo). Tidak ada denda.',
+            'note' => 'Dibayar dan sisa hanya dari pembayaran yang sudah disetujui. Jatuh tempo = hari dan minggu yang diatur Superadmin (bawaan Minggu pertama) di bulan ke-n sesudah BULAN PINJAMAN, bukan bulan validasi (tagihan Juli = cicilan 1 pinjaman Juni, cicilan 2 pinjaman Mei, dst.; pinjaman lama tanpa tanggal: akhir bulan jatuh tempo). Tidak ada denda.',
         ];
     }
 }

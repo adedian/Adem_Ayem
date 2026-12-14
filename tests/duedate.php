@@ -153,7 +153,7 @@ check('disetujui: audit LOAN_SCHEDULE_DATED memuat tanggal disetujui, jatuh temp
 check('disetujui: due_month_id (bulan siklus) tidak berubah', (int) one('SELECT COUNT(*) FROM loan_installments WHERE loan_id = ? AND due_month_id IS NOT NULL', [$loanId]) === 3);
 check('disetujui: tanggal tidak boleh dikosongkan lagi (NULL ditolak)', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET due_date = NULL WHERE loan_id = {$loanId}")));
 check('disetujui: nominal cicilan tetap terkunci', sqlFails(fn () => $pdo->exec("UPDATE loan_installments SET amount_due = amount_due + 1 WHERE loan_id = {$loanId}")));
-check('disetujui: stamp kedua tidak menimpa dan tidak mengisi ulang', DueSchedule::stamp($pdo, $loanTrx, '2031-01-01') === [] && array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $expect);
+check('disetujui: stamp kedua tidak menimpa dan tidak mengisi ulang', DueSchedule::stamp($pdo, $loanTrx) === [] && array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $expect);
 check('view status: due_date efektif = tanggal nyata', array_column(Database::select('SELECT due_date FROM v_installment_status WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date') === $expect);
 check('belum jatuh tempo: pinjaman baru tidak menunggak', OverdueService::items($head) === []);
 
@@ -316,6 +316,18 @@ check('rencana: cicilan yang tanggalnya menyimpang dihitung (belum menulis apa p
     && (string) $pdoPlan->query('SELECT due_date FROM loan_installments WHERE id = ' . $unpaidId)->fetchColumn() === date('Y-m-t', strtotime($unpaidDue)));
 $ap = DueSchedule::reapply($pdoPlan, new Request('POST', '/x', [], [], ['REMOTE_ADDR' => '10.1.1.1']), ['id' => 1, 'username' => 'uji', 'roles' => ['HEAD']]);
 check('rencana: penerapan menggeser persis sejumlah rencana lalu rencana kosong lagi', $ap['installments'] === count($p1['changes']) && DueSchedule::plan($pdoPlan)['changes'] === []);
+
+// bulan jatuh tempo mengikuti BULAN PINJAMAN, bukan tanggal validasi: pinjaman bulan lalu yang baru divalidasi hari ini
+$mid1x = (int) one('SELECT id FROM period_months WHERE month_date = ?', [$m1]);
+[$e, $d] = LoanService::parse(['member_id' => 3, 'period_month_id' => $mid1x, 'principal' => '1.200.000', 'tenor' => '3', 'trx_date' => $m1, 'confirm_duplicate' => '1']);
+$loanPrev = LoanService::create(req(), $beta, $d, true);
+$loanPrevId = (int) one('SELECT id FROM loans WHERE transaction_id = ?', [$loanPrev]);
+DueSchedule::pretendApprovalDate(date('Y-m-d', strtotime('+5 months', strtotime($m0))));   // divalidasi jauh kemudian
+ValidationService::approve(req(), $head, $loanPrev, ver($loanPrev), null);
+DueSchedule::pretendApprovalDate(null);
+$prevDue = array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanPrevId]), 'due_date');
+check('bulan pinjaman: pinjaman bulan lalu yang divalidasi belakangan tetap jatuh tempo cicilan 1 = bulan ini, 2 = bulan depan, 3 = dua bulan lagi',
+    $prevDue === DueSchedule::dates($m1, 3) && substr($prevDue[0], 0, 7) === substr($m0, 0, 7));
 
 echo "\n";
 if ($failed === []) {

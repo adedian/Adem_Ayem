@@ -263,6 +263,7 @@ final class ReportService
             'anggota' => max(0, (int) ($q['anggota'] ?? 0)),
             'bulan'   => max(0, (int) ($q['bulan'] ?? 0)),
             'snap'    => max(0, (int) ($q['snapshot'] ?? 0)),
+            'view'    => ($q['tampilan'] ?? '') === 'uraian' ? 'uraian' : '',   // Kas SHU: '' = ringkasan per bulan, 'uraian' = uraian kas
         ];
     }
 

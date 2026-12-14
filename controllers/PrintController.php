@@ -23,8 +23,10 @@ use App\Services\ReportWorkbook;
  */
 final class PrintController extends BaseController
 {
-    /** Laporan yang hanya untuk cakupan seluruh koperasi (sama dengan route /laporan/regu dan /laporan/shu). */
-    private const GLOBAL_ONLY = ['regu', 'shu'];
+    /** Laporan yang hanya untuk cakupan seluruh koperasi (sama dengan route /laporan/regu). Kas SHU memakai izin report.view.shu. */
+    private const GLOBAL_ONLY = ['regu'];
+    /** Tidak ditampilkan untuk akun Anggota (sama dengan route-nya). */
+    private const NOT_FOR_MEMBER = ['transaksi', 'bagihasil'];
 
     /** Pratinjau (potongan HTML tanpa layout) untuk jendela cetak. @param array<string,string> $params */
     public function preview(Request $request, array $params = []): Response
@@ -128,6 +130,12 @@ final class PrintController extends BaseController
         }
         if (in_array($key, self::GLOBAL_ONLY, true) && !Gate::allows($user, 'report.view.global')) {
             $this->abort(403);
+        }
+        if ($key === 'shu' && !Gate::allows($user, 'report.view.shu')) {
+            $this->abort(403);
+        }
+        if (in_array($key, self::NOT_FOR_MEMBER, true) && !Gate::allows($user, 'report.view.global') && !Gate::allows($user, 'report.view.team')) {
+            $this->abort(403);   // Laporan Transaksi dan Pembagian Bunga tidak untuk Anggota
         }
         $f = ReportService::filters($request->query, $user);
         return ReportService::build($key, $user, $f, 1, true);

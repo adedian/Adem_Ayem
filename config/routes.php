@@ -165,14 +165,16 @@ return static function (Router $r): void {
     $r->get('/laporan/pinjaman', [ReportController::class, 'pinjaman'], ['auth', $viewReport]);
     $r->get('/laporan/angsuran', [ReportController::class, 'angsuran'], ['auth', $viewReport]);
     $r->get('/laporan/saldo', [ReportController::class, 'saldo'], ['auth', $viewReport]);
-    $r->get('/laporan/transaksi', [ReportController::class, 'transaksi'], ['auth', $viewReport]);
+    // Laporan Transaksi dan Pembagian Bunga tidak ditampilkan untuk akun Anggota (kartu disembunyikan dan alamatnya ditutup).
+    $viewReportStaff = 'can:report.view.global|report.view.team';
+    $r->get('/laporan/transaksi', [ReportController::class, 'transaksi'], ['auth', $viewReportStaff]);
     // Report Pembagian Bunga per anggota (ProfitShare). Snapshot hanya-tambah, hanya Superadmin.
-    $r->get('/laporan/bagihasil', [ReportController::class, 'bagihasil'], ['auth', $viewReport]);
-    $r->get('/laporan/bagihasil/{id:\d+}', [ReportController::class, 'bagihasilMember'], ['auth', $viewReport]);
+    $r->get('/laporan/bagihasil', [ReportController::class, 'bagihasil'], ['auth', $viewReportStaff]);
+    $r->get('/laporan/bagihasil/{id:\d+}', [ReportController::class, 'bagihasilMember'], ['auth', $viewReportStaff]);
     $r->post('/laporan/bagihasil/snapshot', [ReportController::class, 'bagihasilSnapshot'], ['auth', 'can:profit.snapshot']);
     $r->post('/laporan/bagihasil/snapshot/batal', [ReportController::class, 'bagihasilSnapshotVoid'], ['auth', 'can:profit.snapshot']);
     $r->get('/laporan/regu', [ReportController::class, 'regu'], ['auth', 'can:report.view.global']);
-    $r->get('/laporan/shu', [ReportController::class, 'shu'], ['auth', 'can:report.view.global']);
+    $r->get('/laporan/shu', [ReportController::class, 'shu'], ['auth', 'can:report.view.shu']);
     $r->get('/laporan/anggota', [ReportController::class, 'members'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/anggota/{id:\d+}', [ReportController::class, 'member'], ['auth', 'can:report.view.global|report.view.team']);
     // Formulir cetak per anggota (Rekap Pinjaman, Tabungan Hari Raya): satu anggota, atau massal per regu/pencarian.

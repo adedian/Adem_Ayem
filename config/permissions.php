@@ -13,6 +13,7 @@ declare(strict_types=1);
  * Tidak ada peran Pemeriksa: Superadmin menyetujui semuanya, termasuk transaksi yang ia catat sendiri.
  *
  * Akhiran izin menunjukkan cakupan DATA yang boleh dibaca:
+ *   report.view.shu = laporan Jasa Pinjaman dan Kas SHU (angka seluruh koperasi, hanya dibaca; Superadmin dan Ketua Regu)
  *   .all  = seluruh koperasi   .team = hanya regu sendiri   .self = hanya diri sendiri
  * Cakupan ditegakkan di query model (Phase 4-5), bukan hanya di menu.
  */
@@ -28,7 +29,7 @@ return [
             'dashboard.view', 'profile.view',
             'team_leader.manage', 'member.view.all', 'member.view.self', 'member.manage', 'user.manage',
             'transaction.view.all', 'transaction.create', 'transaction.validate', 'transaction.delete',
-            'report.view.global', 'report.export',
+            'report.view.global', 'report.view.shu', 'report.export',
             'settings.manage', 'audit.view', 'profit.snapshot', 'payout.manage', 'expense.manage', 'option.manage', 'internal_note.manage',
             'announcement.view', 'announcement.manage.all', 'due.notify',
         ],
@@ -36,7 +37,7 @@ return [
             'dashboard.view', 'profile.view',
             'member.view.team', 'member.view.self',
             'transaction.view.team', 'transaction.create',
-            'report.view.team',
+            'report.view.team', 'report.view.shu',
             'announcement.view', 'announcement.manage.team',
         ],
         'ANGGOTA' => [

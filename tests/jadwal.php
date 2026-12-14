@@ -132,6 +132,21 @@ foreach ([[$beta, 4], [$alfa, 2]] as [$actor, $member]) {
     $sv = SavingService::create(req(), $actor, $d, true);
     ValidationService::approve(req(), $head, $sv, ver($sv), null);
 }
+/**
+ * Tanggal hasil penetapan (mengikuti BULAN PINJAMAN = bulan lalu, jadi cicilan 1 jatuh tempo bulan ini) dicatat di $GLOBALS['stamped'],
+ * lalu jadwal dipindah ke "pinjaman dicairkan bulan ini" (bulan ke-n sesudah hari ini) agar skenario status di suite ini tidak
+ * bergantung pada tanggal berjalannya tes. Penetapan menurut bulan pinjaman diuji tersendiri di tests/duedate.php dan di pemeriksaan tenor.
+ */
+function approveNormalize(int $loanId): void
+{
+    global $today, $pdo;
+    $rows = Database::select('SELECT id FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]);
+    $GLOBALS['stamped'][$loanId] = array_column(Database::select('SELECT due_date FROM loan_installments WHERE loan_id = ? ORDER BY seq', [$loanId]), 'due_date');
+    $dates = App\Services\DueSchedule::dates($today, count($rows));
+    foreach ($rows as $i => $r) {
+        $pdo->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ?')->execute([$dates[$i], (int) $r['id']]);
+    }
+}
 /** Pinjaman dicairkan bulan lalu (supaya bisa dibayar bulan ini); disetujui sekarang bila $approve. @return array{trx:int,loan:int} */
 function newLoan(array $actor, int $member, string $principal, int $tenor, bool $approve = true): array
 {
@@ -141,10 +156,12 @@ function newLoan(array $actor, int $member, string $principal, int $tenor, bool 
         throw new RuntimeException(json_encode($e));
     }
     $trx = LoanService::create(req(), $actor, $d, true);
+    $loanId = (int) one('SELECT id FROM loans WHERE transaction_id = ?', [$trx]);
     if ($approve) {
         ValidationService::approve(req(), $head, $trx, ver($trx), null);
+        approveNormalize($loanId);
     }
-    return ['trx' => $trx, 'loan' => (int) one('SELECT id FROM loans WHERE transaction_id = ?', [$trx])];
+    return ['trx' => $trx, 'loan' => $loanId];
 }
 /** Pembayaran angsuran bulan ini; $approve=false = dibiarkan menunggu validasi. */
 function pay(array $actor, int $member, string $amount, bool $approve = true): int
@@ -174,6 +191,7 @@ foreach ($tenors as $tenor => [$pr, $member]) {
 check('pinjaman belum disetujui (menunggu validasi) tidak muncul di jadwal', S::page($head, $noFilter)['rows'] === [] && S::detail($head, $L[3]['loan']) === null);
 foreach ($L as $l) {
     ValidationService::approve(req(), $head, $l['trx'], ver($l['trx']), null);
+    approveNormalize($l['loan']);
 }
 $all = S::page($head, $noFilter);
 check('setelah disetujui: keempat pinjaman muncul, semuanya Belum Jatuh Tempo', $all['summary']['loans'] === 4 && count($all['rows']) === 4 && array_values(array_unique(array_column($all['rows'], 'status'))) === [S::BELUM]);
@@ -183,6 +201,7 @@ foreach ($tenors as $tenor => [$pr, $member]) {
     $sumDue = (int) array_sum(array_column($ln['items'], 'amount_due'));
     check("tenor {$tenor}: jumlah cicilan = tenor, jumlah kewajiban = pokok + bunga", count($ln['items']) === $tenor && $sumDue === (int) $row['principal'] + (int) $row['total_interest'] && $ln['total_due'] === $sumDue);
     check("tenor {$tenor}: seq 1..n, jatuh tempo naik tiap bulan dari tanggal persetujuan", array_column($ln['items'], 'seq') === range(1, $tenor) && array_column($ln['items'], 'due_date') === App\Services\DueSchedule::dates($today, $tenor));
+    check("tenor {$tenor}: penetapan saat disetujui mengikuti bulan pinjaman (bulan lalu): cicilan 1 jatuh tempo bulan ini, bukan bulan validasi", ($GLOBALS['stamped'][$L[$tenor]['loan']] ?? null) === App\Services\DueSchedule::dates($m1, $tenor));
     check("tenor {$tenor}: belum dibayar, sisa = total tagihan, berikutnya cicilan ke-1", $ln['paid'] === 0 && $ln['outstanding'] === $sumDue && $ln['next']['seq'] === 1 && $ln['status'] === S::BELUM);
 }
 $cashAfterLoans = cash();
@@ -355,7 +374,7 @@ check('ekspor per pinjaman: kolom wajib lengkap', array_column($rp['columns'], '
 check('ekspor memuat SELURUH hasil saringan dan jumlahnya cocok dengan ringkasan', count($rp['rows']) === $every['summary']['loans'] && $rp['totals']['outstanding'] === $every['summary']['outstanding']);
 check('ekspor mengikuti saringan aktif dan cakupan peran', count(S::report($head, S::filters(['regu' => '1'], $head))['rows']) === 1 && count(S::report($alfa, S::filters(['regu' => '2'], $alfa))['rows']) === 1 && count(S::report($a4, S::filters([], $a4))['rows']) === 2);
 $rc = S::report($head, S::filters(['tampilan' => 'cicilan'], $head));
-check('ekspor per cicilan: kolom jatuh tempo, nominal, dibayar, sisa, status', array_column($rc['columns'], 'key') === ['member', 'team', 'leader', 'loan_no', 'seq', 'due', 'amount', 'paid', 'remaining', 'paid_on', 'status'] && count($rc['rows']) === count($per['rows']));
+check('ekspor per cicilan: kolom jatuh tempo, nominal, dibayar, sisa, status', array_column($rc['columns'], 'key') === ['member', 'team', 'leader', 'loan_no', 'loan_month', 'seq', 'due', 'amount', 'paid', 'remaining', 'paid_on', 'status'] && count($rc['rows']) === count($per['rows']));
 $ctx = ['org' => 'Uji', 'printed_by' => 'Uji', 'printed_at' => date('d-m-Y H:i')];
 check('Excel (zip) dan PDF terbentuk dari struktur yang sama', str_starts_with(App\Services\ReportWorkbook::build($rp), 'PK') && str_starts_with(App\Services\ReportPdf::build($rp, $ctx), '%PDF-') && str_starts_with(App\Services\ReportPdf::build($rc, $ctx), '%PDF-'));
 

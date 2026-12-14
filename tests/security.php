@@ -70,6 +70,7 @@ $sqlReviewed = [
     'services/InterestReserveService.php' => ['$where'],
     'services/CodeService.php' => ['$col', '$cfg'],       // nama tabel/kolom dari konstanta KINDS (bukan masukan pengguna); nilai selalu lewat "?"
     'controllers/TransactionController.php' => ['$pager'],
+    'services/ShuReport.php' => ['$in', '$tin'],   // deretan "?" sebanyak id bulan siklus dan id biaya (nilainya tetap lewat parameter)
     'services/InstallmentScheduleService.php' => ['implode', '$in'],   // implode = potongan WHERE tetap berparameter "?" (Scope::memberCondition + saringan); $in = deretan "?" sebanyak id transaksi
     'services/Scope.php' => ['$memberColumn'],           // divalidasi regex ^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$
 ];

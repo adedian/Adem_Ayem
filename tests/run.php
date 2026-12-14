@@ -173,7 +173,8 @@ check('nav: Laporan satu menu (bukan sepuluh), kartunya mengikuti peran', (stati
     $all = ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Pencairan Akhir', 'Jasa Pinjaman dan Kas SHU', 'Laporan Transaksi', 'Laporan Per Ketua Regu', 'Laporan Per Anggota'];
     return in_array('Laporan', $labels($head), true) && array_intersect($all, $labels($head)) === [] && $repo($head) === $all
         && !in_array('Laporan Per Ketua Regu', $repo($ketua), true) && !in_array('Pencairan Akhir', $repo($ketua), true) && in_array('Laporan Per Anggota', $repo($ketua), true)
-        && $repo($anggota) === ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Laporan Transaksi'] && $repo(null) === [];
+        && in_array('Jasa Pinjaman dan Kas SHU', $repo($ketua), true)
+        && $repo($anggota) === ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo'] && $repo(null) === [];
 })());
 check('nav: halaman laporan menyalakan menu Laporan dan Kembali menuju hub-nya', (static function () use ($head): bool {
     $active = static function (string $path) use ($head): ?string {
@@ -454,7 +455,13 @@ check('struktur: unduhan HANYA can:report.export; laporan per regu HANYA global;
         if (str_contains($r['regex'], 'unduh') && $c !== 'can:report.export') {
             return false;
         }
-        if ((str_contains($r['regex'], '/laporan/regu') || str_contains($r['regex'], '/laporan/shu')) && $c !== 'can:report.view.global') {
+        if (str_contains($r['regex'], '/laporan/regu') && $c !== 'can:report.view.global') {
+            return false;
+        }
+        if (str_contains($r['regex'], '/laporan/shu') && !str_contains($r['regex'], 'unduh') && $c !== 'can:report.view.shu') {
+            return false;
+        }
+        if ((str_contains($r['regex'], '/laporan/transaksi') || str_contains($r['regex'], '/laporan/bagihasil')) && !str_contains($r['regex'], 'unduh') && !str_contains($r['regex'], 'snapshot') && $c !== 'can:report.view.global|report.view.team') {
             return false;
         }
         if (str_contains($r['regex'], '/laporan/anggota') && !str_contains($r['regex'], 'unduh') && $c !== 'can:report.view.global|report.view.team') {
@@ -463,6 +470,7 @@ check('struktur: unduhan HANYA can:report.export; laporan per regu HANYA global;
     }
     return true;
 })());
+check('izin: report.view.shu hanya Superadmin dan Ketua Regu, tidak Anggota', Gate::allows(['roles' => ['HEAD']], 'report.view.shu') && Gate::allows(['roles' => ['KETUA_REGU']], 'report.view.shu') && !Gate::allows(['roles' => ['ANGGOTA']], 'report.view.shu'));
 check('izin: report.export hanya Superadmin; Admin dan Anggota tidak', Gate::allows(['roles' => ['HEAD']], 'report.export') && !Gate::allows(['roles' => ['KETUA_REGU']], 'report.export') && !Gate::allows(['roles' => ['ANGGOTA']], 'report.export'));
 check('route: /laporan/anggota/unduh tidak tertelan /laporan/anggota/{id} dan sebaliknya', $guard->match('GET', '/laporan/anggota/unduh')['handler'][1] === 'download' && $guard->match('GET', '/laporan/anggota/12')['handler'][1] === 'member' && $guard->match('GET', '/laporan/simpanan/unduh')['params']['key'] === 'simpanan');
 check('route: formulir cetak tidak bentrok dengan kartu anggota, unduhan, dan satu sama lain', $guard->match('GET', '/laporan/anggota/12/pinjaman')['handler'][1] === 'sheet' && $guard->match('GET', '/laporan/anggota/12/tabungan')['params']['kind'] === 'tabungan' && $guard->match('GET', '/laporan/anggota/cetak/pinjaman')['handler'][1] === 'sheets' && $guard->match('GET', '/laporan/anggota/12')['handler'][1] === 'member' && throwsStatus(fn () => $guard->match('GET', '/laporan/anggota/12/lain'), 404) && throwsStatus(fn () => $guard->match('GET', '/laporan/anggota/cetak/lain'), 404) && throwsStatus(fn () => $guard->match('POST', '/laporan/anggota/12/pinjaman'), 405));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\Gate;
 use App\Helpers\Money;
 
 /**
@@ -12,7 +13,10 @@ use App\Helpers\Money;
  * Sisa Kas SHU dibagi anggota / pengelola menurut Pengaturan (bawaan 60/40): hanya total, tanpa nama pengelola.
  *
  * Sumber angka: pinjaman efektif (v_loan_balances: disetujui, belum dibalik) dan transaksi BIAYA disetujui (v_ledger, pembalik
- * mengurangi). Tidak ada angka tersimpan. Hanya cakupan seluruh koperasi (report.view.global); lainnya mendapat laporan kosong.
+ * mengurangi). Tidak ada angka tersimpan. Angka seluruh koperasi, hanya dibaca, untuk pemilik izin report.view.shu (Superadmin dan
+ * Ketua Regu); lainnya mendapat laporan kosong.
+ * Dua tampilan dari angka yang sama: ringkasan per bulan (bawaan) dan uraian kas ($f['view'] = 'uraian'): pemasukan SHU tiap bulan dan
+ * tiap uraian biaya yang disetujui (pembalik sebagai pemasukan) dengan saldo berjalan; saldo akhirnya sama dengan Saldo Kas SHU.
  * Pembagian 40/40/20 per bulan dibulatkan per bulan dan bagian SHU adalah sisanya, sehingga ketiganya selalu berjumlah tepat sama dengan bunga.
  */
 final class ShuReport
@@ -31,7 +35,7 @@ final class ShuReport
             ['key' => 'expense', 'label' => 'Biaya', 'type' => 'money'], ['key' => 'balance', 'label' => 'Saldo Kas SHU', 'type' => 'money'],
         ];
         $base = ['key' => 'shu', 'title' => 'Jasa Pinjaman dan Kas SHU', 'subtitle' => '', 'columns' => $columns, 'rows' => [], 'totals' => null, 'note' => '', 'summary' => []];
-        if (ReportService::level($user) !== ReportService::ALL) {
+        if (!Gate::allows($user, 'report.view.shu')) {
             return $base;
         }
 
@@ -73,6 +77,7 @@ final class ShuReport
                 }
             }
         }
+        $shuByMonth = [];
         $names = ['PENABUNG' => 'Penabung', 'PEMINJAM' => 'Peminjam', 'SHU' => 'Kas SHU'];
         $lastCfg = $shown === [] ? ProfitConfig::current() : ProfitConfig::forMonth($shown[count($shown) - 1]['month']);
         foreach ($lastCfg['items'] as $it) {
@@ -85,6 +90,7 @@ final class ShuReport
             $borrower = $alloc['PEMINJAM'] ?? 0;
             $shu = $alloc['SHU'] ?? 0;
             $exp = $expense[$m['id']] ?? 0;
+            $shuByMonth[$m['id']] = $shu;
             $danaRow = [];
             foreach ($danaNames as $code => $_) {
                 $danaRow['d_' . $code] = $alloc[$code] ?? 0;
@@ -139,6 +145,11 @@ final class ShuReport
         $base['subtitle'] = ($range === null ? 'Periode ' . $periodName : 'Periode ' . $periodName . ', bulan siklus ' . date_id($range['from']) . ' s.d. ' . date_id($range['to'])) . ' · bunga dibukukan saat pinjaman dicairkan · rupiah';
         $base['rows'] = $rows;
         $base['totals'] = $rows === [] ? null : $totals;
+        if (($f['view'] ?? '') === 'uraian') {
+            $base['view'] = 'uraian';
+            $base['title'] = 'Uraian Kas SHU';
+            [$base['columns'], $base['rows'], $base['totals']] = self::uraian($shown, $loans, $shuByMonth);
+        }
         $base['summary'] = [
             ['label' => 'Pemasukan ' . $names['SHU'] . ' ' . $shuPctText, 'value' => $totals['shu_in'], 'hint' => 'Dari bunga yang dibukukan'],
             ['label' => 'Biaya operasional', 'value' => $totals['expense'], 'hint' => 'Disetujui; dibebankan ke Kas SHU'],
@@ -151,5 +162,79 @@ final class ShuReport
             . 'Sisa Kas SHU dibagi ' . $memberPct . '% anggota dan ' . $mgrPct . '% pengelola: anggota ' . Money::format($memberShare) . ', pengelola ' . Money::format($mgrShare)
             . '. Ini angka bulanan dari bunga yang dibukukan; pembagian bunga per anggota ada di Pembagian Bunga.';
         return $base;
+    }
+
+    /**
+     * Uraian kas: tiap bulan satu baris pemasukan SHU (dari bunga pinjaman cair bulan itu), lalu satu baris per uraian biaya yang
+     * DISETUJUI pada bulan itu (biaya lama tanpa uraian = satu baris dari keperluannya). Pembalik biaya menambah Kas SHU (Masuk).
+     * @param array<int,array{id:int,month:string}> $shown @param array<int,array{n:int,p:int,i:int}> $loans @param array<int,int> $shuByMonth
+     * @return array{0:array<int,array<string,string>>,1:array<int,array<string,mixed>>,2:array<string,mixed>|null} kolom, baris, total
+     */
+    private static function uraian(array $shown, array $loans, array $shuByMonth): array
+    {
+        $columns = [
+            ['key' => 'month', 'label' => 'Bulan', 'type' => 'text'], ['key' => 'date', 'label' => 'Tanggal', 'type' => 'text'],
+            ['key' => 'doc', 'label' => 'No. Bukti', 'type' => 'text'], ['key' => 'category', 'label' => 'Kategori', 'type' => 'text'],
+            ['key' => 'text', 'label' => 'Uraian', 'type' => 'text'], ['key' => 'in', 'label' => 'Masuk', 'type' => 'money'],
+            ['key' => 'out', 'label' => 'Keluar', 'type' => 'money'], ['key' => 'balance', 'label' => 'Saldo Kas SHU', 'type' => 'money'],
+        ];
+        $ids = array_column($shown, 'id');
+        if ($ids === []) {
+            return [$columns, [], null];
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $trx = Database::select(
+            "SELECT t.id, t.doc_no, t.trx_date, t.amount, t.reverses_id, t.description, t.period_month_id, e.category, o.doc_no AS orig_doc
+             FROM transactions t JOIN expenses e ON e.transaction_id = t.id LEFT JOIN transactions o ON o.id = t.reverses_id
+             WHERE t.type = 'BIAYA' AND t.status = 'DISETUJUI' AND t.deleted_at IS NULL AND t.period_month_id IN ({$in})
+             ORDER BY t.trx_date, t.id",
+            $ids
+        );
+        $lines = [];
+        if ($trx !== []) {
+            $tin = implode(',', array_fill(0, count($trx), '?'));
+            foreach (Database::select("SELECT transaction_id, description, qty, unit, amount FROM expense_items WHERE transaction_id IN ({$tin}) ORDER BY transaction_id, line_no", array_map(static fn (array $t): int => (int) $t['id'], $trx)) as $l) {
+                $lines[(int) $l['transaction_id']][] = $l;
+            }
+        }
+        $byMonth = [];
+        foreach ($trx as $t) {
+            $byMonth[(int) $t['period_month_id']][] = $t;
+        }
+        $rows = [];
+        $bal  = 0;
+        $row  = static function (string $month, ?string $date, string $doc, string $cat, string $text, int $inA, int $outA) use (&$rows, &$bal): void {
+            $bal += $inA - $outA;
+            $rows[] = ['month' => $month, 'date' => $date === null ? '-' : date_id($date), 'doc' => $doc === '' ? '-' : $doc, 'category' => $cat === '' ? '-' : $cat,
+                'text' => $text, 'in' => $inA, 'out' => $outA, 'balance' => $bal];
+        };
+        foreach ($shown as $m) {
+            $label = month_label($m['month']);
+            $l     = $loans[$m['id']] ?? ['n' => 0, 'p' => 0, 'i' => 0];
+            $shu   = $shuByMonth[$m['id']] ?? 0;
+            if ($l['n'] > 0 || $shu > 0) {
+                $row($label, null, '', 'Pemasukan SHU', 'Bagian Kas SHU dari bunga ' . $l['n'] . ' pinjaman cair (bunga dibukukan ' . Money::format($l['i']) . ')', $shu, 0);
+            }
+            foreach ($byMonth[$m['id']] ?? [] as $t) {
+                $reversal = $t['reverses_id'] !== null;
+                if ($reversal) {
+                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], 'Pembalikan biaya ' . (string) ($t['orig_doc'] ?? ''), (int) $t['amount'], 0);
+                    continue;
+                }
+                $items = $lines[(int) $t['id']] ?? [];
+                if ($items === []) {
+                    $text = trim((string) ($t['description'] ?? '')) !== '' ? (string) $t['description'] : (string) $t['category'];
+                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], $text, 0, (int) $t['amount']);
+                    continue;
+                }
+                foreach ($items as $it) {
+                    $qty  = $it['qty'] === null ? '' : rtrim(rtrim((string) $it['qty'], '0'), '.');
+                    $text = (string) $it['description'] . ($qty !== '' ? ' (' . $qty . ($it['unit'] !== null && $it['unit'] !== '' ? ' ' . $it['unit'] : '') . ')' : '');
+                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], $text, 0, (int) $it['amount']);
+                }
+            }
+        }
+        $totals = ['month' => 'Jumlah', 'in' => (int) array_sum(array_column($rows, 'in')), 'out' => (int) array_sum(array_column($rows, 'out')), 'balance' => $bal];
+        return [$columns, $rows, $rows === [] ? null : $totals];
     }
 }

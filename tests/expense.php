@@ -236,12 +236,23 @@ check('shu: bunga kumulatif 120.000 sejak bulan cair; biaya 50.000 tercatat pada
     $rows[$mLoan]['cumulative'] === 120000 && $rows[$mExp]['expense'] === 50000 && $rep['totals']['balance'] === -26000 && $rep['totals']['expense'] === 50000 && $rep['totals']['shu_in'] === 24000);
 check('shu: ringkasan: sisa Kas SHU -26.000 dibagi 60% anggota (-15.600) dan 40% pengelola (-10.400); kontrol bunga = penabung + peminjam + SHU seimbang', $rep['summary'][2]['value'] === -26000 && $rep['summary'][3]['value'] === -15600 && $rep['summary'][4]['value'] === -10400 && $rep['control']['ok'] === true);
 check('shu: biaya yang masih draft, menunggu, dibatalkan, atau ditolak TIDAK dihitung (hanya yang disetujui)', $rep['totals']['expense'] === 50000);
+// uraian kas: pemasukan SHU + tiap uraian biaya yang disetujui, saldo akhirnya = Saldo Kas SHU di ringkasan
+$ur = ShuReport::build($head, ['view' => 'uraian'] + $f);
+$urLast = $ur['rows'] === [] ? null : $ur['rows'][count($ur['rows']) - 1];
+check('shu/uraian: kolom uraian, masuk, keluar, saldo; saldo akhir = Saldo Kas SHU ringkasan; masuk 24.000, keluar 50.000',
+    in_array('text', array_column($ur['columns'], 'key'), true) && $urLast !== null && $urLast['balance'] === $rep['totals']['balance'] && $ur['totals']['in'] === 24000 && $ur['totals']['out'] === 50000);
+check('shu/uraian: baris pemasukan memuat uraian bunga, baris biaya memuat nomor bukti dan kategori',
+    count(array_filter($ur['rows'], static fn (array $r): bool => str_contains((string) $r['text'], 'Bagian Kas SHU') && $r['in'] === 24000)) === 1
+    && count(array_filter($ur['rows'], static fn (array $r): bool => $r['out'] > 0 && $r['doc'] !== '-' && $r['category'] !== '-')) >= 1);
+$kr = ['roles' => ['KETUA_REGU'], 'team_id' => 1, 'member_id' => 1];
+check('shu/izin: Ketua Regu mendapat angka yang sama dengan Superadmin (ringkasan dan uraian); Anggota mendapat laporan kosong',
+    ShuReport::build($kr, $f)['rows'] === $rep['rows'] && ShuReport::build($kr, ['view' => 'uraian'] + $f)['rows'] === $ur['rows'] && ShuReport::build(['roles' => ['ANGGOTA'], 'member_id' => 1], $f)['rows'] === []);
 // biaya kedua disetujui dan pembalik tidak dibuat di sini; pastikan angka mengikuti
 $id4 = ExpenseService::create(req(), $head, $mk(['category' => 'Cetak', 'amount' => '4.000', 'period_month_id' => $mo[$now - 1], 'trx_date' => $md[$now - 1]]), true);
 ValidationService::approve(req(), $head, $id4, ver($id4), null);
 $rep2 = ShuReport::build($head, $f);
 check('shu: biaya kedua yang disetujui menambah biaya (54.000) dan menggeser saldo (-30.000); bunga tak berubah', $rep2['totals']['expense'] === 54000 && $rep2['totals']['balance'] === -30000 && $rep2['totals']['interest'] === 120000);
-check('shu: cakupan: Admin dan Anggota mendapat laporan kosong (tanpa angka koperasi); tamu juga', ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] === [] && ShuReport::build($anggota, ReportService::filters([], $anggota))['rows'] === [] && ShuReport::build(null, $f)['rows'] === []);
+check('shu: cakupan: Admin (Ketua Regu) mendapat angka koperasi yang sama dengan Superadmin; Anggota dan tamu mendapat laporan kosong', ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] === ShuReport::build($head, ReportService::filters([], $head))['rows'] && ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] !== [] && ShuReport::build($anggota, ReportService::filters([], $anggota))['rows'] === [] && ShuReport::build(null, $f)['rows'] === []);
 check('shu: Excel sah dari struktur yang sama', str_starts_with(ReportWorkbook::build($rep2), 'PK'));
 
 // ======================= biaya dengan banyak uraian (migrasi 020) =======================

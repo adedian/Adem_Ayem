@@ -33,7 +33,7 @@
 
 <section class="card">
     <h2 class="card__title">Terapkan jatuh tempo ke cicilan yang belum dibayar</h2>
-    <p class="muted">Memindahkan tanggal jatuh tempo cicilan yang belum ada pembayarannya ke aturan di atas (di bulan jatuh tempo yang sama). Cicilan yang sudah dibayar, jumlah tagihan, dan riwayat tidak diubah.</p>
+    <p class="muted">Memindahkan tanggal jatuh tempo cicilan yang belum ada pembayarannya ke aturan di atas (di bulan jatuh tempo cicilannya, yaitu bulan pinjaman + n; tanggal lama yang mengikuti tanggal validasi ikut dikoreksi). Cicilan yang sudah dibayar, jumlah tagihan, dan riwayat tidak diubah.</p>
     <?php if ($duePlan['changes'] === []): ?>
         <p>Semua cicilan yang belum dibayar sudah sesuai aturan. Tidak ada yang perlu digeser.</p>
     <?php else: ?>
