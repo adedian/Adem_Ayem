@@ -8,7 +8,7 @@
     <div class="table-wrap">
         <table class="table table--stack">
             <thead>
-                <tr><th>Regu</th><th>Ketua</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th class="num">Cadangan bunga</th><th>Status</th><th></th></tr>
+                <tr><th>Regu</th><th>Ketua</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
             <?php foreach ($teams as $t): ?>
@@ -24,7 +24,6 @@
                     <td data-label="Anggota" class="num"><?= (int) $t['member_count'] ?></td>
                     <td data-label="Saldo tabungan" class="num"><?= e(money((int) $t['savings_total'])) ?></td>
                     <td data-label="Sisa pinjaman" class="num"><?= e(money((int) $t['outstanding_total'])) ?></td>
-                    <td data-label="Cadangan bunga" class="num"><?= e(rtrim(rtrim(number_format((float) $t['interest_reserve_pct'], 2, ',', '.'), '0'), ',')) ?>%</td>
                     <td data-label="Status"><span class="badge badge--<?= $t['is_active'] ? 'disetujui' : 'draft' ?>"><?= $t['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
                     <td class="cell-actions"><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/ketua-regu/' . (int) $t['id'] . '/ubah')) ?>">Ubah</a></td>
                 </tr>

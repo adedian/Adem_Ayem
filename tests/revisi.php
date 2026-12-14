@@ -269,12 +269,16 @@ $res = array_column(InterestReserveService::byTeam(null), null, 'name');
 check('cadangan: dashboard Regu Beta = Rp 500.000 setelah pinjaman disetujui; Regu Alfa 0 (tidak tercampur)', $res['Regu Beta']['amount'] === 500000 && $res['Regu Alfa']['amount'] === 0 && $res['Regu Beta']['pct'] === 5.0);
 check('cadangan: pinjaman yang masih draft/menunggu tidak ikut dijumlah', array_sum(array_column(InterestReserveService::byTeam(null), 'amount')) === 500000);
 
-// ubah persentase regu Beta jadi 7,5 -> hanya pinjaman BARU
+// Persen cadangan per regu sudah DIHAPUS dari Master Regu (dashboard memakai Cadangan laporan bagi hasil): isian lama diabaikan.
 $beta2 = Database::select('SELECT id, updated_at FROM team_leaders WHERE id = 2')[0];
 [$e, $td] = TeamService::parse(['name' => 'Regu Beta', 'leader_member_id' => 3, 'is_active' => 1, 'interest_reserve_pct' => '7,5']);
-check('cadangan: isian persen valid dan tidak ada galat', $e === [] && $td['reserve_pct'] === 7.5);
+check('regu: isian persen cadangan lama diabaikan (tidak ada di data terparse, tanpa galat)', $e === [] && !array_key_exists('reserve_pct', $td));
 TeamService::update(req(), $head, 2, $td, (string) $beta2['updated_at']);
-check('cadangan: pengaturan regu tersimpan 7,50 dan tercatat di audit', (float) one('SELECT interest_reserve_pct FROM team_leaders WHERE id = 2') === 7.5 && lastAudit('TEAM_UPDATED')['after']['interest_reserve_pct'] === 7.5);
+check('regu: menyimpan regu tidak mengubah kolom persen lama dan tidak mencatat perubahan persen', (float) one('SELECT interest_reserve_pct FROM team_leaders WHERE id = 2') === 5.0);
+check('regu: form Master Regu tidak lagi memuat isian cadangan bunga', !str_contains((string) file_get_contents(dirname(__DIR__) . '/views/pages/master/team-form.php'), 'interest_reserve_pct')
+    && !str_contains((string) file_get_contents(dirname(__DIR__) . '/views/pages/master/teams.php'), 'interest_reserve_pct'));
+// Pengujian snapshot internal pinjaman: atur persen regu langsung di basis data (tidak ada lagi lewat tampilan).
+Database::execute('UPDATE team_leaders SET interest_reserve_pct = 7.5 WHERE id = 2');
 check('cadangan: riwayat TIDAK berubah (pinjaman lama tetap 5% / Rp 500.000)', (float) one('SELECT pct FROM loan_interest_reserves WHERE loan_id = (SELECT id FROM loans WHERE transaction_id = ?)', [$loanA]) === 5.0
     && InterestReserveService::byTeam(2)[0]['amount'] === 500000);
 $loanB = loanLastMonth($beta, 6, '4.000.000', '3');
@@ -286,7 +290,6 @@ $loanC = loanLastMonth($purwati, 2, '2.000.000', '3');
 check('cadangan: regu lain (Alfa) tetap 5% -> Rp 100.000 (persentase berbeda per regu)', (float) one('SELECT pct FROM loan_interest_reserves WHERE loan_id = (SELECT id FROM loans WHERE transaction_id = ?)', [$loanC]) === 5.0
     && (int) one('SELECT amount FROM loan_interest_reserves WHERE loan_id = (SELECT id FROM loans WHERE transaction_id = ?)', [$loanC]) === 100000);
 check('cadangan: pembulatan bilangan bulat (Rp 1.000.001 x 5% = 50.000; x 2,5% = 25.000)', InterestReserveService::amount(1000001, 5.0) === 50000 && InterestReserveService::amount(1000001, 2.5) === 25000 && InterestReserveService::amount(10000000, 5.0) === 500000);
-check('cadangan: isian persen ditolak bila di luar 0-100 atau bukan angka', InterestReserveService::parsePct('101')[0] !== null && InterestReserveService::parsePct('abc')[0] !== null && InterestReserveService::parsePct('-1')[0] !== null && InterestReserveService::parsePct('')[1] === null && InterestReserveService::parsePct('0')[1] === 0.0);
 check('cadangan: saldo keuangan tidak terpengaruh (selisih 0, integritas bersih)', (int) global_()['selisih'] === 0 && issues() === 0);
 
 // ======================= #13 notifikasi validasi =======================

@@ -14,9 +14,6 @@ $isEdit = $team !== null;
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'leader_member_id', 'label' => 'Ketua regu', 'type' => 'member', 'context' => 'ketua', 'team' => $isEdit ? (int) $team['id'] : 0, 'value' => $values['leader_member_id'] ?? '', 'error' => $errors['leader_member_id'] ?? null,
             'hint' => $isEdit ? 'Boleh dikosongkan. Yang bisa dipilih: anggota regu ini atau anggota yang belum punya regu. Pindahkan dulu lewat Data Anggota bila perlu.' : 'Boleh dikosongkan; anggota dan ketuanya bisa menyusul. Bila diisi, ketua otomatis menjadi anggota regu yang baru dibuat.']]) ?>
 
-        <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'interest_reserve_pct', 'label' => 'Cadangan bunga regu', 'value' => $values['interest_reserve_pct'] ?? '5', 'error' => $errors['interest_reserve_pct'] ?? null, 'inputmode' => 'decimal', 'maxlength' => 6, 'suffix' => '%',
-            'hint' => 'Bawaan 5%. Cadangan = pokok pinjaman x persen ini (Rp10.000.000 x 5% = Rp500.000). Hanya berlaku untuk pinjaman yang dicatat sesudah diubah; riwayat tidak berubah. Informasi saja: bukan pendapatan dan tidak mengurangi pembayaran.']]) ?>
-
         <?php if ($isEdit): ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'is_active', 'type' => 'checkbox', 'label' => 'Regu aktif', 'value' => $values['is_active'] ?? 1, 'error' => $errors['is_active'] ?? null,
                 'hint' => 'Regu hanya bisa dinonaktifkan bila tidak punya anggota selain ketua.']]) ?>
