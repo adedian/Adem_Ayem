@@ -1292,7 +1292,7 @@ check('dashboard/head: tidak ada bagian Regu saya atau cakupan lain, tapi ada pi
 $dPer = $sp->get('/');
 check('dashboard/pemeriksa: ringkasan global yang sama, dengan pintasan catat', $dPer['status'] === 200 && $has($dPer, 'Ringkasan koperasi') && $has($dPer, 'Catat simpanan') && !$has($dPer, 'id="regu-saya"'));
 $dAlfa = $sa->get('/');
-check('dashboard/ketua regu: hanya regunya (anggota Alfa), tombol catat, pekerjaan sendiri; tanpa ringkasan koperasi', $dAlfa['status'] === 200 && $has($dAlfa, 'id="regu-saya"') && $has($dAlfa, 'Anggota Alfa Dua') && $has($dAlfa, 'Catat simpanan') && $has($dAlfa, 'menunggu validasi') && !$has($dAlfa, 'Ringkasan koperasi') && !$has($dAlfa, 'Kas tersedia'));
+check('dashboard/ketua regu: hanya regunya (anggota Alfa), tombol catat, pekerjaan sendiri; dan Ringkasan koperasi yang sama dengan Superadmin', $dAlfa['status'] === 200 && $has($dAlfa, 'id="regu-saya"') && $has($dAlfa, 'Anggota Alfa Dua') && $has($dAlfa, 'Catat simpanan') && $has($dAlfa, 'menunggu validasi') && $has($dAlfa, 'Ringkasan koperasi') && $has($dAlfa, 'Kas tersedia') && !$has($dAlfa, 'id="ringkasan"'));
 check('dashboard/ketua regu: anggota dan transaksi regu lain TIDAK tampil (Alfa tak melihat Beta)', !$has($dAlfa, 'Anggota Beta Dua') && !$has($dAlfa, 'Ketua Regu Beta') && !$has($dAlfa, 'Regu Beta'));
 $dBeta = $sb->get('/');
 check('dashboard/ketua regu: Beta melihat regunya sendiri dan tidak melihat Alfa', $has($dBeta, 'Anggota Beta Dua') && !$has($dBeta, 'Anggota Alfa Dua') && !$has($dBeta, $str('SELECT doc_no FROM transactions WHERE id = ?', [$dashPending])));
@@ -1305,7 +1305,7 @@ Database::pdo()->exec("INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.
 $dBoth = $sa->get('/');
 Database::pdo()->exec("DELETE ur FROM user_roles ur JOIN users u ON u.id = ur.user_id JOIN roles r ON r.id = ur.role_id WHERE u.username = 'alfa' AND r.code = 'HEAD'");
 check('dashboard/head+ketua regu: ringkasan global dan Regu saya sekaligus', $has($dBoth, 'Ringkasan koperasi') && $has($dBoth, 'id="regu-saya"') && $has($dBoth, 'Anggota Alfa Dua') && $has($dBoth, 'Regu Beta'));
-check('dashboard/head+ketua regu: peran dikembalikan, tampilan Ketua Regu biasa lagi', !$has($sa->get('/'), 'Ringkasan koperasi'));
+check('dashboard/head+ketua regu: peran dikembalikan, tampilan Ketua Regu biasa lagi (tanpa blok global Superadmin)', !$has($sa->get('/'), 'id="ringkasan"') && $has($sa->last, 'id="ringkasan-ketua-regu"'));
 
 // aset grafik
 $vendor = $sh->get('/assets/vendor/chart.umd.min.js');
@@ -2429,8 +2429,8 @@ $coopNow = App\Services\TeamFinance::cooperative();
 $posCoop = strpos($dsa['body'], 'id="ringkasan-ketua-regu"');
 check('dashboard/ketua regu: lima kartu ringkasan seluruh Ketua Regu ada, di atas Ringkasan Keuangan Regu dan grafik, dan di dalam wilayah pembaruan langsung',
     $posCoop !== false && $posCoop > strpos($dsa['body'], 'data-live-region') && $posCoop < strpos($dsa['body'], 'id="keuangan-regu"') && $posCoop < (strpos($dsa['body'], 'class="chart') ?: PHP_INT_MAX)
-    && $has($dsa, 'Saldo Tabungan Total Semua Ketua Regu') && $has($dsa, 'Total Sisa Pinjaman') && $has($dsa, 'Bunga Dibukukan') && !$has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Pengeluaran Kas SHU') && $has($dsa, 'Sisa Saldo Kas')
-    && substr_count($dsa['body'], 'stat stat--coop') === 5);
+    && $has($dsa, 'Ringkasan koperasi') && $has($dsa, 'Kas tersedia') && $has($dsa, 'Saldo tabungan') && $has($dsa, 'Piutang beredar') && $has($dsa, 'Bunga dibukukan') && !$has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Biaya')
+    && substr_count(substr($dsa['body'], $posCoop, strpos($dsa['body'], '</section>', $posCoop) - $posCoop), 'class="stat"') === 5 && !$has($dsa, 'stat--coop'));
 check('dashboard/ketua regu: kelima angka mencakup seluruh koperasi (bukan regu yang login): Alfa dan Beta melihat angka yang sama',
     $has($dsa, $rp($coopNow['savings'])) && $has($dsa, $rp($coopNow['outstanding'])) && $has($dsa, $rp($coopNow['interest_booked'])) && $has($dsa, $rp($coopNow['shu_expense'])) && $has($dsa, $rp($coopNow['cash']))
     && $has($dsb, $rp($coopNow['savings'])) && $has($dsb, $rp($coopNow['cash'])) && $coopNow['savings'] >= $finA['savings'] + $finB['savings']);
@@ -2696,7 +2696,7 @@ check('kartu/ponsel: halaman kartu (Rekap Pinjaman, Tabungan, kartu anggota) mem
 $setPage = $sh->get('/sistem/pengaturan');
 check('pengaturan: Superadmin mengatur hari dan minggu jatuh tempo (bawaan Minggu, minggu pertama); Admin 403', $has($setPage, 'name="s[due_weekday]"') && $has($setPage, 'name="s[due_week_of_month]"') && $has($setPage, 'Minggu pertama') && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_weekday'") === 7
     && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_week_of_month'") === 1 && $sa->get('/sistem/pengaturan')['status'] === 403);
-check('dashboard/ketua regu: kartu seragam (lima kartu, kelas stats--five) dan Superadmin juga lima kartu seragam', $has($sa->get('/'), 'stats stats--five stats--coop') && $has($sh->get('/'), 'class="stats stats--five"'));
+check('dashboard/ketua regu: kartu seragam (lima kartu, kelas stats--five) dan Superadmin juga lima kartu seragam', $has($sa->get('/'), 'id="ringkasan-ketua-regu"') && $has($sh->get('/'), 'class="stats stats--five"'));
 
 $shuPage = $sh->get('/laporan/shu');
 check('shu/halaman: Superadmin melihat laporan: ringkasan Kas SHU, kolom per bulan, tombol cetak dan unduh; menu di Laporan', $shuPage['status'] === 200 && $has($shuPage, 'Jasa Pinjaman dan Kas SHU') && $has($shuPage, 'Sisa Kas SHU') && $has($shuPage, 'Untuk pengelola') && $has($shuPage, 'Saldo Kas SHU') && $has($shuPage, '/laporan/shu/unduh') && $has($shuPage, 'href="/laporan/shu"'));
