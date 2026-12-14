@@ -1,7 +1,29 @@
 <?php
-/** Master Kode. Parameter: $kinds (jenis yang boleh dikelola), $kind (terpilih), $q (cari anggota), $rows. */
+/** Master Kode. Parameter: $kinds (jenis yang boleh dikelola), $kind (terpilih), $q (cari anggota), $rows, $prefixes (kode depan berlaku + panjang maks per jenis). */
 $cfg = $kinds[$kind];
+$example = static function (string $k, string $prefix): string {
+    $rows = \App\Services\CodeService::rows($k);
+    $sp = $rows === [] ? null : \App\Services\CodeService::split($rows[0]['code']);
+    return $prefix . '-' . ($sp[1] ?? ($k === 'anggota' ? '001' : '01'));
+};
 ?>
+<section class="card" id="kode-depan">
+    <div class="card__head"><h2 class="card__title">Ganti kode depan</h2></div>
+    <p class="muted">Kode berbentuk <strong>kode depan</strong> + nomor, mis. <strong>AGT-001</strong>. Yang bisa diganti hanya kode depannya; nomor di belakang tidak bisa diubah. Setelah disimpan, daftar di bawah dan seluruh data, laporan, dan cetak otomatis memakai kode depan yang baru.</p>
+    <form method="post" action="<?= e(url('/master/kode')) ?>" class="form form--wide">
+        <?= csrf_field() ?>
+        <input type="hidden" name="jenis" value="<?= e($kind) ?>">
+        <?php foreach ($kinds as $k => $c): $p = $prefixes[$k]; ?>
+            <div class="field">
+                <label for="prefix_<?= e($k) ?>"><?= e($c['label']) ?> (kode depan)</label>
+                <input id="prefix_<?= e($k) ?>" class="input" type="text" name="prefix[<?= e($k) ?>]" value="<?= e($p['value']) ?>" maxlength="<?= (int) $p['max'] ?>" autocomplete="off" spellcheck="false" required>
+                <small class="field__hint">Contoh hasil sekarang: <strong><?= e($example($k, $p['value'])) ?></strong>. Paling banyak <?= (int) $p['max'] ?> karakter: huruf, angka, titik, atau garis miring.</small>
+            </div>
+        <?php endforeach; ?>
+        <div class="actions"><button type="submit" class="btn btn--primary">Simpan kode depan</button></div>
+    </form>
+</section>
+
 <section class="card">
     <div class="card__head">
         <h2 class="card__title"><?= e($cfg['label']) ?> <span class="muted">· <?= count($rows) ?></span></h2>
@@ -13,7 +35,7 @@ $cfg = $kinds[$kind];
         <?php endforeach; ?>
     </div>
 
-    <p class="muted"><?= e($cfg['hint']) ?> Kode yang disimpan langsung dipakai di seluruh data, laporan, dan cetak. Kode harus unik, paling banyak <?= (int) \App\Services\CodeService::MAX_LEN ?> karakter (huruf, angka, titik, garis miring, tanda hubung).</p>
+    <p class="muted"><?= e($cfg['hint']) ?> Daftar ini hanya untuk dilihat; kode berubah otomatis mengikuti kode depan di atas.</p>
 
     <?php if ($kind === 'anggota'): ?>
     <form class="toolbar" method="get" action="<?= e(url('/master/kode')) ?>">
@@ -29,22 +51,14 @@ $cfg = $kinds[$kind];
     <?php else: ?>
     <div class="table-wrap">
         <table class="table table--stack">
-            <thead><tr><th><?= e($cfg['label']) ?></th><th><?= $kind === 'anggota' ? 'Nama' : 'Regu' ?></th><th><?= $kind === 'anggota' ? 'Regu' : 'Ketua' ?></th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th><?= e($cfg['label']) ?></th><th><?= $kind === 'anggota' ? 'Nama' : 'Regu' ?></th><th><?= $kind === 'anggota' ? 'Regu' : 'Ketua' ?></th><th>Status</th></tr></thead>
             <tbody>
-            <?php foreach ($rows as $r): $fid = 'kode_' . (int) $r['id']; ?>
+            <?php foreach ($rows as $r): ?>
                 <tr>
-                    <td data-label="<?= e($cfg['label']) ?>">
-                        <form class="inline-form" method="post" action="<?= e(url('/master/kode/' . $kind . '/' . (int) $r['id'])) ?>" id="<?= e($fid) ?>">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="q" value="<?= e($q) ?>">
-                            <label class="sr-only" for="<?= e($fid) ?>_in"><?= e($cfg['label']) ?> <?= e($r['name']) ?></label>
-                            <input id="<?= e($fid) ?>_in" class="input" type="text" name="code" value="<?= e($r['code']) ?>" maxlength="<?= (int) \App\Services\CodeService::MAX_LEN ?>" autocomplete="off" spellcheck="false">
-                        </form>
-                    </td>
-                    <td data-label="<?= $kind === 'anggota' ? 'Nama' : 'Regu' ?>"><strong><?= e($r['name']) ?></strong></td>
+                    <td data-label="<?= e($cfg['label']) ?>"><strong><?= e($r['code']) ?></strong></td>
+                    <td data-label="<?= $kind === 'anggota' ? 'Nama' : 'Regu' ?>"><?= e($r['name']) ?></td>
                     <td data-label="<?= $kind === 'anggota' ? 'Regu' : 'Ketua' ?>"><?= e($r['extra']) ?></td>
                     <td data-label="Status"><span class="badge badge--<?= $r['active'] ? 'disetujui' : 'draft' ?>"><?= $r['active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
-                    <td class="cell-actions"><button type="submit" form="<?= e($fid) ?>" class="btn btn--secondary btn--sm">Simpan</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

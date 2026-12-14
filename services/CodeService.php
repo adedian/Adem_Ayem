@@ -8,19 +8,23 @@ use App\Core\Gate;
 use App\Core\Request;
 
 /**
- * Master Kode: kode anggota, kode regu, dan kode ketua regu yang bisa diatur sendiri.
+ * Master Kode: kode anggota, kode regu, dan kode ketua regu.
+ *
+ * Setiap kode berbentuk KODE-DEPAN + "-" + NOMOR (mis. AGT-001, RG-02, KR-02). Yang bisa diatur HANYA kode depannya; nomor di belakang
+ * tidak bisa diubah. Mengganti kode depan otomatis mengganti kode semua baris sejenis (nomor tetap), di satu transaksi.
  *
  * Kode tersimpan SATU kali di master (members.member_no, team_leaders.team_code, team_leaders.leader_code) dan semua halaman,
- * laporan, dan cetak membacanya dari sana lewat relasi, jadi mengubah kode di sini otomatis tampil di seluruh data tanpa
- * menyalin ulang. Kode harus unik per jenis. Mengubah kode tidak mengubah id/relasi, jadi tidak ada transaksi yang bergeser.
+ * laporan, dan cetak membacanya dari sana lewat relasi, jadi tidak ada salinan yang perlu disusul. Kode depan yang berlaku disimpan di tabel
+ * settings (kunci code_prefix_<jenis>) agar anggota/regu baru memakai kode depan yang sama. Mengubah kode tidak mengubah id/relasi,
+ * jadi tidak ada transaksi yang bergeser.
  */
 final class CodeService
 {
-    /** jenis => tabel, kolom kode, izin, teks. */
+    /** jenis => tabel, kolom kode, izin, teks, kode depan bawaan. */
     public const KINDS = [
-        'anggota' => ['table' => 'members',      'col' => 'member_no',   'perm' => 'member.manage',      'label' => 'Kode Anggota',      'short' => 'anggota',     'hint' => 'Kode unik tiap anggota (mis. AGT-001). Tampil di data anggota, transaksi, laporan, dan cetak.'],
-        'regu'    => ['table' => 'team_leaders', 'col' => 'team_code',   'perm' => 'team_leader.manage', 'label' => 'Kode Regu',         'short' => 'regu',        'hint' => 'Kode unik tiap regu (mis. RG-01).'],
-        'ketua'   => ['table' => 'team_leaders', 'col' => 'leader_code', 'perm' => 'team_leader.manage', 'label' => 'Kode Ketua Regu',   'short' => 'ketua regu',  'hint' => 'Kode unik tiap ketua regu (mis. KR-01).'],
+        'anggota' => ['table' => 'members',      'col' => 'member_no',   'perm' => 'member.manage',      'label' => 'Kode Anggota',     'short' => 'anggota',    'default' => 'AGT', 'hint' => 'Kode tiap anggota, mis. AGT-001.'],
+        'regu'    => ['table' => 'team_leaders', 'col' => 'team_code',   'perm' => 'team_leader.manage', 'label' => 'Kode Regu',        'short' => 'regu',       'default' => 'RG',  'hint' => 'Kode tiap regu, mis. RG-01.'],
+        'ketua'   => ['table' => 'team_leaders', 'col' => 'leader_code', 'perm' => 'team_leader.manage', 'label' => 'Kode Ketua Regu',  'short' => 'ketua regu', 'default' => 'KR',  'hint' => 'Kode tiap ketua regu, mis. KR-01.'],
     ];
 
     public const MAX_LEN = 12;
@@ -31,24 +35,69 @@ final class CodeService
         return array_filter(self::KINDS, static fn (array $k): bool => Gate::allows($user, $k['perm']));
     }
 
-    /** @return array{0:?string,1:string} [galat|null, kode bersih (huruf besar)] */
-    public static function parse(mixed $raw): array
+    /** Pisahkan kode menjadi [kode depan, nomor]; null bila tidak berpola KODE-NOMOR. @return array{0:string,1:string}|null */
+    public static function split(string $code): ?array
     {
-        $code = strtoupper(trim(is_scalar($raw) ? (string) $raw : ''));
-        if ($code === '') {
-            return ['Kode wajib diisi.', ''];
+        return preg_match('/^(.+)-(\d+)$/', $code, $m) === 1 ? [$m[1], $m[2]] : null;
+    }
+
+    /** Kode depan yang berlaku untuk jenis ini: pengaturan tersimpan, kalau belum ada diambil dari data, kalau kosong kode bawaan. */
+    public static function prefix(string $kind): string
+    {
+        $cfg = self::KINDS[$kind];
+        $row = Database::select('SELECT setting_value FROM settings WHERE setting_key = ?', ['code_prefix_' . $kind]);
+        if ($row !== []) {
+            return (string) $row[0]['setting_value'];
         }
-        if (strlen($code) > self::MAX_LEN) {
-            return ['Kode paling banyak ' . self::MAX_LEN . ' karakter.', $code];
+        foreach (Database::select("SELECT {$cfg['col']} AS c FROM {$cfg['table']} WHERE {$cfg['col']} IS NOT NULL ORDER BY id LIMIT 20") as $r) {
+            $p = self::split((string) $r['c']);
+            if ($p !== null) {
+                return $p[0];
+            }
         }
-        if (preg_match('/^[A-Z0-9][A-Z0-9._\/-]*$/', $code) !== 1) {
-            return ['Kode hanya boleh huruf, angka, titik, garis miring, atau tanda hubung (tanpa spasi).', $code];
+        return $cfg['default'];
+    }
+
+    /** Panjang nomor terpanjang yang ada (menentukan panjang maksimum kode depan). */
+    private static function longestNumber(string $kind): int
+    {
+        $cfg = self::KINDS[$kind];
+        $max = 3;
+        foreach (Database::select("SELECT {$cfg['col']} AS c FROM {$cfg['table']} WHERE {$cfg['col']} IS NOT NULL") as $r) {
+            $p = self::split((string) $r['c']);
+            if ($p !== null) {
+                $max = max($max, strlen($p[1]));
+            }
         }
-        return [null, $code];
+        return $max;
+    }
+
+    /** Panjang maksimum kode depan agar seluruh kode muat dalam MAX_LEN. */
+    public static function maxPrefixLen(string $kind): int
+    {
+        return max(1, self::MAX_LEN - 1 - self::longestNumber($kind));
+    }
+
+    /** @return array{0:?string,1:string} [galat|null, kode depan bersih (huruf besar)] */
+    public static function parsePrefix(string $kind, mixed $raw): array
+    {
+        $p = strtoupper(trim(is_scalar($raw) ? (string) $raw : ''));
+        $label = self::KINDS[$kind]['label'];
+        if ($p === '') {
+            return ["{$label}: kode depan wajib diisi.", ''];
+        }
+        $max = self::maxPrefixLen($kind);
+        if (strlen($p) > $max) {
+            return ["{$label}: kode depan paling banyak {$max} karakter (kode lengkap paling banyak " . self::MAX_LEN . ' karakter).', $p];
+        }
+        if (preg_match('/^[A-Z0-9][A-Z0-9._\/]*$/', $p) !== 1) {
+            return ["{$label}: kode depan hanya boleh huruf, angka, titik, atau garis miring (tanpa spasi dan tanpa tanda hubung; tanda hubung dan nomor ditambahkan otomatis).", $p];
+        }
+        return [null, $p];
     }
 
     /**
-     * Daftar untuk halaman Master Kode.
+     * Daftar (hanya baca) untuk halaman Master Kode.
      * @return array<int,array{id:int,code:string,name:string,extra:string,active:bool}>
      */
     public static function rows(string $kind, string $q = ''): array
@@ -74,43 +123,91 @@ final class CodeService
     }
 
     /**
-     * Simpan satu kode. Unik per jenis (anggota yang sudah dihapus tetap menahan kodenya karena kunci unik berlaku untuk semua baris).
+     * Ganti kode depan satu atau beberapa jenis sekaligus (semua atau tidak sama sekali). Nomor di belakang tidak berubah.
+     * Kode yang tidak berpola KODE-NOMOR dibiarkan apa adanya. Kode lengkap harus unik (anggota yang sudah dihapus tetap menahan kodenya).
+     *
      * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @param array<string,mixed> $prefixes jenis => kode depan baru (hanya jenis yang boleh dikelola $actor yang diproses)
+     * @return array<string,array{changed:int,skipped:int}> per jenis yang diproses
      */
-    public static function save(Request $request, array $actor, string $kind, int $id, mixed $raw): void
+    public static function changePrefixes(Request $request, array $actor, array $prefixes): array
     {
-        $cfg = self::KINDS[$kind] ?? throw RuleViolation::field('_form', 'Jenis kode tidak dikenal.');
-        [$error, $code] = self::parse($raw);
-        if ($error !== null) {
-            throw RuleViolation::field('code', $error);
+        $allowed = self::allowedKinds($actor);
+        $clean   = [];
+        $errors  = [];
+        foreach ($prefixes as $kind => $raw) {
+            if (!isset($allowed[$kind])) {
+                continue;
+            }
+            [$err, $p] = self::parsePrefix((string) $kind, $raw);
+            if ($err !== null) {
+                $errors[(string) $kind] = $err;
+            } else {
+                $clean[(string) $kind] = $p;
+            }
         }
-        Database::transaction(static function (\PDO $pdo) use ($request, $actor, $kind, $cfg, $id, $code): void {
-            $stmt = $pdo->prepare("SELECT * FROM {$cfg['table']} WHERE id = ? FOR UPDATE");
-            $stmt->execute([$id]);
-            $row = $stmt->fetch();
-            if ($row === false || ($kind === 'anggota' && $row['deleted_at'] !== null)) {
-                throw RuleViolation::field('_form', 'Data tidak ditemukan.');
+        if ($errors !== []) {
+            throw new RuleViolation($errors);
+        }
+        if ($clean === []) {
+            throw RuleViolation::field('_form', 'Tidak ada kode yang boleh Anda ubah.');
+        }
+
+        return Database::transaction(static function (\PDO $pdo) use ($request, $actor, $clean): array {
+            $result = [];
+            foreach ($clean as $kind => $new) {
+                $cfg  = self::KINDS[$kind];
+                $rows = $pdo->query("SELECT * FROM {$cfg['table']} ORDER BY id FOR UPDATE")->fetchAll();
+                $plan = [];
+                $final = [];
+                $skipped = 0;
+                foreach ($rows as $r) {
+                    $old = $r[$cfg['col']] === null ? null : (string) $r[$cfg['col']];
+                    $sp  = $old === null ? [$new, sprintf('%02d', (int) $r['id'])] : self::split($old);   // regu lama tanpa kode: nomor dari id regu
+                    if ($sp === null) {
+                        $skipped++;
+                        $final[(string) $old][] = (int) $r['id'];
+                        continue;
+                    }
+                    $code = $new . '-' . $sp[1];
+                    if (strlen($code) > self::MAX_LEN) {
+                        throw RuleViolation::field($kind, "{$cfg['label']}: kode {$code} lebih dari " . self::MAX_LEN . ' karakter. Pakai kode depan yang lebih pendek.');
+                    }
+                    $final[$code][] = (int) $r['id'];
+                    if ($code !== $old) {
+                        $plan[] = ['row' => $r, 'old' => $old, 'new' => $code];
+                    }
+                }
+                foreach ($final as $code => $ids) {
+                    if (count($ids) > 1) {
+                        throw RuleViolation::field($kind, "{$cfg['label']}: kode {$code} akan dipakai lebih dari satu {$cfg['short']}. Pilih kode depan yang berbeda.");
+                    }
+                }
+                // Dua jenis berbagi tabel (regu dan ketua): ubah satu kolom per jenis, tiap baris cukup satu UPDATE.
+                foreach ($plan as $p) {
+                    $pdo->prepare("UPDATE {$cfg['table']} SET {$cfg['col']} = ? WHERE id = ?")->execute([$p['new'], $p['row']['id']]);
+                    $action = $kind === 'anggota' ? 'MEMBER_UPDATED' : 'TEAM_UPDATED';
+                    $entity = $kind === 'anggota' ? 'member' : 'team';
+                    AuditLog::record($request, $actor, $action, $entity, (int) $p['row']['id'], $kind === 'anggota' ? (string) $p['new'] : (string) $p['row']['name'],
+                        [$cfg['col'] => $p['old']], [$cfg['col'] => $p['new']], $pdo);
+                }
+                $pdo->prepare("INSERT INTO settings (setting_key, setting_value, value_type, description, updated_by) VALUES (?, ?, 'STRING', ?, ?)
+                               ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)")
+                    ->execute(['code_prefix_' . $kind, $new, 'Kode depan ' . $cfg['short'] . ' (Master Kode)', (int) $actor['id']]);
+                $result[$kind] = ['changed' => count($plan), 'skipped' => $skipped];
             }
-            $old = (string) ($row[$cfg['col']] ?? '');
-            if ($old === $code) {
-                return;
-            }
-            $stmt = $pdo->prepare("SELECT 1 FROM {$cfg['table']} WHERE {$cfg['col']} = ? AND id <> ? LIMIT 1");
-            $stmt->execute([$code, $id]);
-            if ($stmt->fetchColumn() !== false) {
-                throw RuleViolation::field('code', "Kode {$code} sudah dipakai {$cfg['short']} lain. Pilih kode yang berbeda.");
-            }
-            $pdo->prepare("UPDATE {$cfg['table']} SET {$cfg['col']} = ? WHERE id = ?")->execute([$code, $id]);
-            $action = $kind === 'anggota' ? 'MEMBER_UPDATED' : 'TEAM_UPDATED';
-            $entity = $kind === 'anggota' ? 'member' : 'team';
-            AuditLog::record($request, $actor, $action, $entity, $id, $kind === 'anggota' ? $old : (string) $row['name'], [$cfg['col'] => $old], [$cfg['col'] => $code], $pdo);
+            return $result;
         });
     }
 
-    /** Kode awal regu baru (dalam transaksi pembuatnya): RG-nn / KR-nn, dengan akhiran bila kebetulan sudah dipakai. */
+    /** Kode berikutnya untuk anggota/regu baru: kode depan yang berlaku + nomor, dengan akhiran bila kebetulan sudah dipakai. */
     public static function assignTeamDefaults(\PDO $pdo, int $teamId): void
     {
-        foreach (['team_code' => 'RG', 'leader_code' => 'KR'] as $col => $prefix) {
+        foreach (['team_code' => 'regu', 'leader_code' => 'ketua'] as $col => $kind) {
+            $st = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = ?");
+            $st->execute(['code_prefix_' . $kind]);
+            $prefix = $st->fetchColumn();
+            $prefix = $prefix === false ? self::prefix($kind) : (string) $prefix;
             $base = sprintf('%s-%02d', $prefix, $teamId);
             $code = $base;
             for ($i = 2; $i < 50; $i++) {

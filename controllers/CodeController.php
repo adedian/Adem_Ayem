@@ -11,8 +11,8 @@ use App\Services\CodeService;
 use App\Services\RuleViolation;
 
 /**
- * Master Kode: kode anggota, kode regu, dan kode ketua regu yang diatur sendiri. Izin per jenis diperiksa di sini
- * (anggota = member.manage, regu dan ketua = team_leader.manage); route hanya membuka halaman bagi yang punya salah satunya.
+ * Master Kode: mengganti KODE DEPAN anggota, regu, dan ketua regu (nomor di belakang tidak bisa diubah). Izin per jenis diperiksa
+ * di layanan (anggota = member.manage, regu dan ketua = team_leader.manage); route hanya membuka halaman bagi yang punya salah satunya.
  */
 final class CodeController extends BaseController
 {
@@ -25,28 +25,37 @@ final class CodeController extends BaseController
         }
         $kind = array_key_exists($request->queryStr('jenis'), $kinds) ? $request->queryStr('jenis') : (string) array_key_first($kinds);
         $q    = $kind === 'anggota' ? mb_substr(trim($request->queryStr('q')), 0, 60) : '';
+        $prefixes = [];
+        foreach ($kinds as $k => $cfg) {
+            $prefixes[$k] = ['value' => CodeService::prefix($k), 'max' => CodeService::maxPrefixLen($k)];
+        }
         return $this->view($request, 'master/codes', [
-            'title' => 'Kode Anggota, Regu & Ketua',
-            'kinds' => $kinds,
-            'kind'  => $kind,
-            'q'     => $q,
-            'rows'  => CodeService::rows($kind, $q),
+            'title'    => 'Kode Anggota, Regu & Ketua',
+            'kinds'    => $kinds,
+            'kind'     => $kind,
+            'q'        => $q,
+            'rows'     => CodeService::rows($kind, $q),
+            'prefixes' => $prefixes,
         ]);
     }
 
     /** @param array<string,string> $params */
     public function update(Request $request, array $params = []): Response
     {
-        $kind  = (string) ($params['kind'] ?? '');
-        $kinds = CodeService::allowedKinds(Auth::user());
-        if (!array_key_exists($kind, $kinds)) {
-            $this->abort(404);
+        $input = [];
+        foreach (array_keys(CodeService::allowedKinds(Auth::user())) as $kind) {
+            if (isset($request->post['prefix'][$kind])) {
+                $input[$kind] = $request->post['prefix'][$kind];
+            }
         }
-        $id   = (int) $params['id'];
-        $back = '/master/kode?jenis=' . rawurlencode($kind) . ($request->str('q') !== '' ? '&q=' . rawurlencode(mb_substr($request->str('q'), 0, 60)) : '');
+        $back = '/master/kode?jenis=' . rawurlencode($request->str('jenis'));
         try {
-            CodeService::save($request, Auth::user(), $kind, $id, $request->post['code'] ?? '');
-            Session::flash('success', 'Kode disimpan. Perubahan langsung berlaku di semua data.');
+            $res = CodeService::changePrefixes($request, Auth::user(), $input);
+            $parts = [];
+            foreach ($res as $kind => $r) {
+                $parts[] = CodeService::KINDS[$kind]['label'] . ': ' . $r['changed'] . ' kode diperbarui' . ($r['skipped'] > 0 ? ' (' . $r['skipped'] . ' kode tidak berpola dibiarkan)' : '');
+            }
+            Session::flash('success', 'Kode depan disimpan. ' . implode('; ', $parts) . '. Daftar di bawah dan seluruh data langsung mengikuti.');
         } catch (RuleViolation $e) {
             Session::flash('danger', implode(' ', $e->errors));
         }

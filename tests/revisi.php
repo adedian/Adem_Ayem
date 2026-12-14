@@ -598,36 +598,49 @@ check('pdf: 150 baris menjadi lebih dari satu halaman', (int) ($cm[1] ?? 0) > 1)
 $empty = ReportPdf::build(['title' => 'Kosong', 'columns' => $cols, 'rows' => [], 'totals' => null], []);
 check('pdf: laporan tanpa data tetap menghasilkan PDF sah satu halaman', str_starts_with($empty, '%PDF') && preg_match('/\/Count 1\b/', $empty) === 1);
 
-// --- Master Kode: kode anggota, regu, dan ketua regu diatur sendiri, langsung mengikuti di semua data ---
+// --- Master Kode: hanya KODE DEPAN yang bisa diganti; nomor di belakang tetap; semua data langsung mengikuti ---
 use App\Services\CodeService;
-check('kode: format ditolak bila kosong, berspasi, simbol liar, atau lebih dari 12 karakter',
-    CodeService::parse('')[0] !== null && CodeService::parse('AB 1')[0] !== null && CodeService::parse("A'B")[0] !== null && CodeService::parse('ABCDEFGHIJKLM')[0] !== null && CodeService::parse(' br-01 ') === [null, 'BR-01']);
-$m3 = (string) one('SELECT member_no FROM members WHERE id = 3');
-CodeService::save(req(), $head, 'anggota', 3, 'bt-003');
-check('kode anggota: tersimpan huruf besar dan tercatat di audit (kode lama dan baru)', (string) one('SELECT member_no FROM members WHERE id = 3') === 'BT-003'
-    && lastAudit('MEMBER_UPDATED')['before']['member_no'] === $m3 && lastAudit('MEMBER_UPDATED')['after']['member_no'] === 'BT-003');
-$seen = array_column(App\Services\ReportService::members($head, ['team' => 0, 'q' => '', 'anggota' => 0]), 'member_no', 'id');
-check('kode anggota: laporan/daftar anggota langsung memakai kode baru (tanpa salinan lama)', ($seen[3] ?? '') === 'BT-003');
-$dup = false;
-try { CodeService::save(req(), $head, 'anggota', 4, 'BT-003'); } catch (App\Services\RuleViolation $e) { $dup = isset($e->errors['code']); }
-check('kode anggota: kode yang sudah dipakai anggota lain ditolak, kode anggota 4 tidak berubah', $dup && (string) one('SELECT member_no FROM members WHERE id = 4') !== 'BT-003');
-$nextBefore = (int) one("SELECT COALESCE(MAX(CAST(SUBSTRING(member_no, 5) AS UNSIGNED)), 0) + 1 FROM members WHERE member_no LIKE 'AGT-%'");
-Database::execute('UPDATE members SET member_no = ? WHERE id = 5', [sprintf('AGT-%03d', $nextBefore + 1)]);
+check('kode depan: wajib, huruf besar, tanpa spasi/tanda hubung/simbol liar, dan batas panjang mengikuti nomor terpanjang',
+    CodeService::parsePrefix('anggota', '')[0] !== null && CodeService::parsePrefix('anggota', 'AB 1')[0] !== null && CodeService::parsePrefix('anggota', 'A-B')[0] !== null && CodeService::parsePrefix('anggota', "A'B")[0] !== null
+    && CodeService::parsePrefix('anggota', 'ABCDEFGHIJ')[0] !== null && CodeService::parsePrefix('anggota', ' bt ') === [null, 'BT'] && CodeService::split('AGT-007') === ['AGT', '007'] && CodeService::split('ABC') === null);
+$noBefore = array_column(Database::select('SELECT id, member_no FROM members ORDER BY id'), 'member_no', 'id');
+$suffix = static fn (string $c): string => (string) (CodeService::split($c)[1] ?? '');
+$res = CodeService::changePrefixes(req(), $head, ['anggota' => 'bt']);
+$noAfter = array_column(Database::select('SELECT id, member_no FROM members ORDER BY id'), 'member_no', 'id');
+$allSame = true; $allNew = true;
+foreach ($noBefore as $id => $old) { $allSame = $allSame && $suffix($old) === $suffix($noAfter[$id]); $allNew = $allNew && str_starts_with($noAfter[$id], 'BT-'); }
+check('kode anggota: semua kode berganti ke kode depan baru, nomor di belakang TETAP sama untuk setiap anggota', $allNew && $allSame && $res['anggota']['changed'] === count($noBefore) && CodeService::prefix('anggota') === 'BT');
+check('kode anggota: tercatat di audit (kode lama dan baru) dan daftar/laporan langsung memakai kode baru (tanpa salinan lama)',
+    lastAudit('MEMBER_UPDATED')['before']['member_no'] !== lastAudit('MEMBER_UPDATED')['after']['member_no'] && str_starts_with((string) lastAudit('MEMBER_UPDATED')['after']['member_no'], 'BT-')
+    && (array_column(App\Services\ReportService::members($head, ['team' => 0, 'q' => '', 'anggota' => 0]), 'member_no', 'id')[3] ?? '') === $noAfter[3]
+    && array_column(CodeService::rows('anggota'), 'code', 'id')[3] === $noAfter[3]);
+$same = CodeService::changePrefixes(req(), $head, ['anggota' => 'BT']);
+check('kode anggota: menyimpan kode depan yang sama tidak mengubah apa pun', $same['anggota']['changed'] === 0);
+Database::execute('UPDATE members SET member_no = ? WHERE id = 6', ['XX-' . $suffix($noAfter[6])]);
+Database::execute('UPDATE members SET member_no = ? WHERE id = 5', ['BT-' . $suffix($noAfter[6])]);   // sengaja bentrok nomor: dua anggota akan jadi kode yang sama
+$dup = false; $before5 = (string) one('SELECT member_no FROM members WHERE id = 5');
+try { CodeService::changePrefixes(req(), $head, ['anggota' => 'NW']); } catch (App\Services\RuleViolation $e) { $dup = isset($e->errors['anggota']); }
+check('kode anggota: bila hasil akan kembar, seluruh perubahan ditolak dan tidak ada kode yang berubah', $dup && (string) one('SELECT member_no FROM members WHERE id = 5') === $before5 && (string) one('SELECT COUNT(*) FROM members WHERE member_no LIKE ?', ['NW-%']) === '0');
+Database::execute('UPDATE members SET member_no = ? WHERE id = 5', [$noAfter[5]]);
+Database::execute('UPDATE members SET member_no = ? WHERE id = 6', [$noAfter[6]]);
+$nextBefore = (int) one("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(member_no, '-', -1) AS UNSIGNED)), 0) + 1 FROM members");
 $pdoK = Database::pdo(); $pdoK->beginTransaction();
 $auto1 = App\Services\NumberSequence::nextMemberNo($pdoK); $auto2 = App\Services\NumberSequence::nextMemberNo($pdoK);
 $pdoK->rollBack();
-check('kode anggota: nomor otomatis melewati kode yang sudah diatur sendiri (tidak bertabrakan)', $auto1 !== $auto2 && (int) one('SELECT COUNT(*) FROM members WHERE member_no IN (?, ?)', [$auto1, $auto2]) === 0);
+check('kode anggota: anggota baru memakai kode depan yang berlaku dan nomor berikutnya (tidak bentrok)', str_starts_with($auto1, 'BT-') && str_starts_with($auto2, 'BT-') && $auto1 !== $auto2 && (int) one('SELECT COUNT(*) FROM members WHERE member_no IN (?, ?)', [$auto1, $auto2]) === 0);
+$rg = Database::select('SELECT id, team_code, leader_code FROM team_leaders ORDER BY id');
+CodeService::changePrefixes(req(), $head, ['regu' => 'blu', 'ketua' => 'kb']);
+$rg2 = array_column(Database::select('SELECT id, team_code, leader_code FROM team_leaders ORDER BY id'), null, 'id');
+$okT = true;
+foreach ($rg as $t) { $okT = $okT && str_starts_with((string) $rg2[$t['id']]['team_code'], 'BLU-') && str_starts_with((string) $rg2[$t['id']]['leader_code'], 'KB-') && ($suffix((string) $t['team_code']) ?: sprintf('%02d', $t['id'])) === $suffix((string) $rg2[$t['id']]['team_code']) && ($suffix((string) $t['leader_code']) ?: sprintf('%02d', $t['id'])) === $suffix((string) $rg2[$t['id']]['leader_code']); }
+check('kode regu dan ketua regu: kode depan berganti di semua regu, nomor tetap; tampil di data regu (master dan kartu dashboard)', $okT
+    && (array_column(App\Models\Team::all(), 'team_code', 'id')[$rg[0]['id']] ?? '') === $rg2[$rg[0]['id']]['team_code'] && (array_column(App\Models\Dashboard::teams(), 'code', 'id')[$rg[0]['id']] ?? '') === $rg2[$rg[0]['id']]['team_code']);
 $tNew = TeamService::create(req(), $head, TeamService::parse(['name' => 'Regu Kode Uji'])[1]);
-check('kode regu/ketua: regu baru otomatis dapat kode awal RG-nn / KR-nn yang unik', (string) one('SELECT team_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('RG-%02d', $tNew) && (string) one('SELECT leader_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('KR-%02d', $tNew));
-CodeService::save(req(), $head, 'regu', $tNew, 'blu-1');
-CodeService::save(req(), $head, 'ketua', $tNew, 'kb-1');
-check('kode regu/ketua: tersimpan dan tampil di data regu (daftar master dan kartu dashboard)', (string) one('SELECT team_code FROM team_leaders WHERE id = ?', [$tNew]) === 'BLU-1' && (string) one('SELECT leader_code FROM team_leaders WHERE id = ?', [$tNew]) === 'KB-1'
-    && (array_column(App\Models\Team::all(), 'team_code', 'id')[$tNew] ?? '') === 'BLU-1' && (array_column(App\Models\Dashboard::teams(), 'code', 'id')[$tNew] ?? '') === 'BLU-1');
-$dup2 = false;
-try { CodeService::save(req(), $head, 'regu', 1, 'BLU-1'); } catch (App\Services\RuleViolation $e) { $dup2 = true; }
-check('kode regu: kode ganda ditolak; jenis tak dikenal juga ditolak', $dup2);
-check('kode: izin per jenis (Ketua Regu tidak boleh mengelola; Superadmin boleh ketiganya)', array_keys(CodeService::allowedKinds($head)) === ['anggota', 'regu', 'ketua'] && CodeService::allowedKinds($beta) === [] && CodeService::allowedKinds($anggota4) === []);
-check('kode: keuangan tidak terpengaruh mengubah kode (selisih 0, integritas bersih)', (int) global_()['selisih'] === 0 && issues() === 0);
+check('kode regu/ketua: regu baru otomatis memakai kode depan yang berlaku (BLU-nn / KB-nn) dan unik', (string) one('SELECT team_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('BLU-%02d', $tNew) && (string) one('SELECT leader_code FROM team_leaders WHERE id = ?', [$tNew]) === sprintf('KB-%02d', $tNew));
+check('kode: izin per jenis (Ketua Regu tidak boleh mengelola; Superadmin boleh ketiganya) dan jenis di luar izin diabaikan',
+    array_keys(CodeService::allowedKinds($head)) === ['anggota', 'regu', 'ketua'] && CodeService::allowedKinds($beta) === [] && CodeService::allowedKinds($anggota4) === []
+    && (function () use ($beta): bool { try { CodeService::changePrefixes(req(), $beta, ['anggota' => 'ZZ']); } catch (App\Services\RuleViolation $e) { return true; } return false; })() && CodeService::prefix('anggota') === 'BT');
+check('kode: keuangan tidak terpengaruh mengganti kode (selisih 0, integritas bersih)', (int) global_()['selisih'] === 0 && issues() === 0);
 
 // --- Dashboard Ketua Regu: lima ringkasan seluruh koperasi ---
 $co = App\Services\TeamFinance::cooperative();

@@ -43,11 +43,11 @@ final class NumberSequence
             throw new \LogicException('NumberSequence::nextMemberNo harus dipanggil di dalam transaksi database.');
         }
         $pdo->exec("INSERT IGNORE INTO number_sequences (seq_key, last_value)
-                    SELECT 'MEMBER', COALESCE(MAX(CAST(SUBSTRING(member_no, 5) AS UNSIGNED)), 0) FROM members");
+                    SELECT 'MEMBER', COALESCE(MAX(CAST(SUBSTRING_INDEX(member_no, '-', -1) AS UNSIGNED)), 0) FROM members");
         // Kode anggota kini bisa diatur sendiri (Master Kode): lewati nomor otomatis yang kodenya sudah dipakai.
         do {
             $pdo->exec("UPDATE number_sequences SET last_value = LAST_INSERT_ID(last_value + 1) WHERE seq_key = 'MEMBER'");
-            $no   = sprintf('AGT-%03d', (int) $pdo->query('SELECT LAST_INSERT_ID()')->fetchColumn());
+            $no   = sprintf('%s-%03d', CodeService::prefix('anggota'), (int) $pdo->query('SELECT LAST_INSERT_ID()')->fetchColumn());   // kode depan diatur di Master Kode
             $used = $pdo->prepare('SELECT 1 FROM members WHERE member_no = ? LIMIT 1');
             $used->execute([$no]);
         } while ($used->fetchColumn() !== false);

@@ -2362,6 +2362,21 @@ check('dashboard/live: panel tunggakan dan indikator keuangan berada di dalam wi
     $k = strpos($dsa['body'], 'id="keuangan-regu"');
     return $a !== false && $t !== false && $k !== false && $a < $t && $a < $k;
 })());
+// Master Kode: hanya kode depan yang bisa diganti (daftar di bawah hanya baca); ganti lalu kembalikan agar tes lain tidak terpengaruh.
+$kodeBefore = $count("SELECT COUNT(*) FROM members WHERE member_no LIKE 'AGT-%'");
+$kodePage = $sh->get('/master/kode');
+check('master kode/web: kolom kode depan di atas untuk tiga jenis; daftar di bawah hanya baca (tanpa isian kode per baris)',
+    $kodePage['status'] === 200 && $has($kodePage, 'name="prefix[anggota]"') && $has($kodePage, 'name="prefix[regu]"') && $has($kodePage, 'name="prefix[ketua]"') && !$has($kodePage, 'name="code"') && $has($kodePage, 'AGT-001'));
+check('master kode/web: POST tanpa token = 419; Ketua Regu dan Anggota 403; kode depan tak sah (spasi, tanda hubung) ditolak tanpa mengubah data',
+    $sh->post('/master/kode', ['prefix' => ['anggota' => 'ZZ']], false)['status'] === 419 && $post($sa, '/master/kode', ['prefix' => ['anggota' => 'ZZ']])['status'] === 403 && $post($sm, '/master/kode', ['prefix' => ['anggota' => 'ZZ']])['status'] === 403
+    && $post($sh, '/master/kode', ['prefix' => ['anggota' => 'A B']])['status'] === 302 && $post($sh, '/master/kode', ['prefix' => ['anggota' => 'A-B']])['status'] === 302
+    && $count("SELECT COUNT(*) FROM members WHERE member_no LIKE 'AGT-%'") === $kodeBefore);
+$post($sh, '/master/kode', ['prefix' => ['anggota' => 'zz', 'regu' => 'rx', 'ketua' => 'kx']]);
+$kodeAfter = $sh->get('/master/kode?jenis=anggota'); $reguAfter = $sh->get('/master/kode?jenis=regu');
+check('master kode/web: setelah disimpan, daftar di bawah dan data lain langsung memakai kode depan baru, nomor belakang tetap',
+    $has($kodeAfter, 'Kode Anggota"><strong>ZZ-001</strong>') && !$has($kodeAfter, 'Kode Anggota"><strong>AGT-001</strong>') && $has($reguAfter, 'RX-') && $has($sh->get('/'), 'RX-') && $count("SELECT COUNT(*) FROM members WHERE member_no LIKE 'ZZ-%'") === $kodeBefore);
+$post($sh, '/master/kode', ['prefix' => ['anggota' => 'AGT', 'regu' => 'RG', 'ketua' => 'KR']]);
+check('master kode/web: kode depan bisa dikembalikan; semua kode kembali seperti semula', $count("SELECT COUNT(*) FROM members WHERE member_no LIKE 'AGT-%'") === $kodeBefore && $has($sh->get('/master/kode'), 'AGT-001'));
 // Lima ringkasan seluruh Ketua Regu: paling atas dashboard Ketua Regu, angka seluruh koperasi (sama untuk Alfa dan Beta), tidak untuk Anggota.
 $coopNow = App\Services\TeamFinance::cooperative();
 $posCoop = strpos($dsa['body'], 'id="ringkasan-ketua-regu"');

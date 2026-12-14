@@ -61,7 +61,7 @@ return static function (Router $r): void {
 
     // Master data: regu
     $r->get('/master/kode', [CodeController::class, 'index'], ['auth', 'can:member.manage|team_leader.manage']);
-    $r->post('/master/kode/{kind}/{id:\d+}', [CodeController::class, 'update'], ['auth', 'can:member.manage|team_leader.manage']);
+    $r->post('/master/kode', [CodeController::class, 'update'], ['auth', 'can:member.manage|team_leader.manage']);
     $r->get('/master/ketua-regu', [TeamController::class, 'index'], ['auth', 'can:team_leader.manage']);
     $r->get('/master/ketua-regu/baru', [TeamController::class, 'create'], ['auth', 'can:team_leader.manage']);
     $r->post('/master/ketua-regu', [TeamController::class, 'store'], ['auth', 'can:team_leader.manage']);

@@ -60,7 +60,7 @@ return [
             'children' => [
                 ['label' => 'Data Ketua Regu', 'desc' => 'Regu, ketua, dan anggotanya', 'path' => '/master/ketua-regu', 'icon' => 'users', 'can' => ['team_leader.manage']],
                 ['label' => 'Data Anggota', 'desc' => 'Anggota koperasi, blok, dan tanggal mulai aktif', 'path' => '/master/anggota', 'icon' => 'user', 'can' => ['member.view.all', 'member.view.team']],
-                ['label' => 'Kode Anggota, Regu & Ketua', 'desc' => 'Atur kode anggota, regu, dan ketua regu; langsung berlaku di semua data', 'path' => '/master/kode', 'icon' => 'sliders', 'can' => ['member.manage', 'team_leader.manage']],
+                ['label' => 'Kode Anggota, Regu & Ketua', 'desc' => 'Ganti kode depan anggota, regu, dan ketua regu; langsung berlaku di semua data', 'path' => '/master/kode', 'icon' => 'sliders', 'can' => ['member.manage', 'team_leader.manage']],
                 ['label' => 'Data Pengguna', 'desc' => 'Akun masuk, peran, dan kata sandi', 'path' => '/master/pengguna', 'icon' => 'key', 'can' => ['user.manage']],
                 ['label' => 'Periode dan Bulan', 'desc' => 'Periode 12 bulan, bulan setoran, dan jadwal pertemuan', 'path' => '/master/periode', 'icon' => 'clock', 'can' => ['option.manage']],
                 ['label' => 'Komponen Bunga', 'desc' => 'Persentase pembagian bunga per versi', 'path' => '/sistem/pembagian-bunga', 'icon' => 'chart', 'can' => ['settings.manage']],
