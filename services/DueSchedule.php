@@ -99,6 +99,29 @@ final class DueSchedule
     public static function reapply(\PDO $pdo, Request $request, array $actor): array
     {
         $rule = self::rule();
+        $upd = $pdo->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ?');
+        $loans = [];
+        $changed = 0;
+        $plan = self::plan($pdo);
+        foreach ($plan['changes'] as $c) {
+            $upd->execute([$c['new'], $c['id']]);
+            $changed++;
+            $loans[$c['loan_id']] = true;
+        }
+        $result = ['installments' => $changed, 'loans' => count($loans), 'unchanged' => $plan['unchanged']];
+        AuditLog::record($request, $actor, 'LOAN_SCHEDULE_REAPPLIED', 'setting', null, 'due_rule', null, $result + ['week' => $rule['week'], 'weekday' => $rule['weekday'], 'become_late' => $plan['become_late']], $pdo);
+        return $result;
+    }
+
+    /**
+     * Rencana penerapan aturan (TANPA menulis apa pun): cicilan mana yang bergeser, berapa pinjaman, dan berapa yang akan
+     * langsung berstatus Terlambat karena tanggal barunya sudah lewat (sebelumnya belum).
+     * @return array{changes:array<int,array{id:int,loan_id:int,old:?string,new:string}>,unchanged:int,loans:int,become_late:int}
+     */
+    public static function plan(\PDO $pdo, ?string $today = null): array
+    {
+        $today ??= date('Y-m-d');
+        $rule = self::rule();
         $rows = $pdo->query(
             "SELECT li.id, li.loan_id, li.seq, li.due_date, pm.month_date
              FROM loan_installments li
@@ -108,10 +131,10 @@ final class DueSchedule
              WHERE NOT EXISTS (SELECT 1 FROM installment_payments ip WHERE ip.installment_id = li.id)
              ORDER BY li.loan_id, li.seq"
         )->fetchAll();
-        $upd = $pdo->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ?');
-        $changed = 0;
+        $changes = [];
         $unchanged = 0;
         $loans = [];
+        $late = 0;
         foreach ($rows as $r) {
             $ref = (string) ($r['due_date'] ?? $r['month_date']);
             $new = self::weekdayOfMonth((int) substr($ref, 0, 4), (int) substr($ref, 5, 2), $rule['week'], $rule['weekday']);
@@ -119,13 +142,15 @@ final class DueSchedule
                 $unchanged++;
                 continue;
             }
-            $upd->execute([$new, (int) $r['id']]);
-            $changed++;
+            // tanggal lama cicilan tanpa tanggal = akhir bulan jatuh tempo (sama dengan v_installment_status)
+            $old = $r['due_date'] ?? date('Y-m-t', strtotime((string) $r['month_date']));
+            if ($new < $today && $old >= $today) {
+                $late++;
+            }
+            $changes[] = ['id' => (int) $r['id'], 'loan_id' => (int) $r['loan_id'], 'old' => $r['due_date'], 'new' => $new];
             $loans[(int) $r['loan_id']] = true;
         }
-        $result = ['installments' => $changed, 'loans' => count($loans), 'unchanged' => $unchanged];
-        AuditLog::record($request, $actor, 'LOAN_SCHEDULE_REAPPLIED', 'setting', null, 'due_rule', null, $result + ['week' => $rule['week'], 'weekday' => $rule['weekday']], $pdo);
-        return $result;
+        return ['changes' => $changes, 'unchanged' => $unchanged, 'loans' => count($loans), 'become_late' => $late];
     }
 
     /**

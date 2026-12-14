@@ -24,7 +24,18 @@ final class SettingController extends BaseController
             'groups' => $groups,
             'values' => $old !== [] ? ($old['s'] ?? []) : SettingsService::values(),
             'fromOld' => $old !== [],
+            'duePlan' => \App\Services\DueSchedule::plan(\App\Core\Database::pdo()),
         ]);
+    }
+
+    /** Terapkan aturan jatuh tempo yang berlaku ke cicilan yang belum dibayar (tanpa mengubah pengaturan). @param array<string,string> $params */
+    public function reapplyDue(Request $request, array $params = []): Response
+    {
+        $r = \App\Core\Database::transaction(fn (\PDO $pdo): array => \App\Services\DueSchedule::reapply($pdo, $request, Auth::user()));
+        Session::flash('success', $r['installments'] === 0
+            ? 'Semua cicilan yang belum dibayar sudah sesuai aturan jatuh tempo; tidak ada yang digeser.'
+            : 'Jatuh tempo ' . $r['installments'] . ' cicilan yang belum dibayar (' . $r['loans'] . ' pinjaman) digeser ke aturan baru; yang sudah ada pembayarannya tidak diubah.');
+        return $this->redirect('/sistem/pengaturan');
     }
 
     /** @param array<string,string> $params */

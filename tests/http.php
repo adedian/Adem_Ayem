@@ -2694,6 +2694,12 @@ $vpHead = $sh->get('/laporan/anggota/' . $mid(2) . '/pinjaman');
 check('kartu/ponsel: halaman kartu (Rekap Pinjaman, Tabungan, kartu anggota) memakai viewport selebar tablet agar tidak terpotong; halaman lain tetap lebar perangkat',
     $has($vpHead, 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2) . '/tabungan'), 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=820"') && $has($sh->get('/transaksi/simpanan'), 'content="width=device-width, initial-scale=1"'));
 $setPage = $sh->get('/sistem/pengaturan');
+$dueBtn = $sh->get('/sistem/pengaturan');
+check('pengaturan/terapkan jatuh tempo: ada bagian "Terapkan jatuh tempo ke cicilan yang belum dibayar" (pratinjau jumlah atau sudah sesuai); Admin 403',
+    $has($dueBtn, 'Terapkan jatuh tempo ke cicilan yang belum dibayar') && ($has($dueBtn, '/sistem/pengaturan/jatuh-tempo') || $has($dueBtn, 'sudah sesuai aturan')) && $post($sa, '/sistem/pengaturan/jatuh-tempo', [])['status'] === 403);
+$dueRun = $post($sh, '/sistem/pengaturan/jatuh-tempo', []);
+check('pengaturan/terapkan jatuh tempo: dialihkan ke Pengaturan; jalan kedua tidak menggeser apa pun (idempoten); tercatat di audit', $dueRun['status'] === 302 && $loc($dueRun) === '/sistem/pengaturan' && $audits('LOAN_SCHEDULE_REAPPLIED') >= 1
+    && $has($sh->get('/sistem/pengaturan'), 'sudah sesuai aturan') && $has($sh->get($loc($post($sh, '/sistem/pengaturan/jatuh-tempo', []))), 'tidak ada yang digeser'));
 check('pengaturan: Superadmin mengatur hari dan minggu jatuh tempo (bawaan Minggu, minggu pertama); Admin 403', $has($setPage, 'name="s[due_weekday]"') && $has($setPage, 'name="s[due_week_of_month]"') && $has($setPage, 'Minggu pertama') && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_weekday'") === 7
     && $count("SELECT setting_value FROM settings WHERE setting_key = 'due_week_of_month'") === 1 && $sa->get('/sistem/pengaturan')['status'] === 403);
 check('dashboard/ketua regu: kartu seragam (lima kartu, kelas stats--five) dan Superadmin juga lima kartu seragam', $has($sa->get('/'), 'id="ringkasan-ketua-regu"') && $has($sh->get('/'), 'class="stats stats--five"'));

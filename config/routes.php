@@ -215,6 +215,7 @@ return static function (Router $r): void {
     // Pengaturan koperasi
     $r->get('/sistem/pengaturan', [SettingController::class, 'index'], ['auth', 'can:settings.manage']);
     $r->post('/sistem/pengaturan', [SettingController::class, 'update'], ['auth', 'can:settings.manage']);
+    $r->post('/sistem/pengaturan/jatuh-tempo', [SettingController::class, 'reapplyDue'], ['auth', 'can:settings.manage']);
 
     // Pencarian anggota untuk kotak pilih anggota. Hak akses per konteks ditegakkan di MemberLookup (SQL); izin di sini hanya pintu masuk.
     $r->get('/api/anggota', [MemberLookupController::class, 'search'], ['auth', 'can:transaction.create|member.view.all|member.view.team|member.view.self|team_leader.manage|user.manage']);

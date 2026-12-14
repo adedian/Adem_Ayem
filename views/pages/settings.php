@@ -30,3 +30,17 @@
         <span class="muted">Setiap perubahan tercatat di audit log.</span>
     </div>
 </form>
+
+<section class="card">
+    <h2 class="card__title">Terapkan jatuh tempo ke cicilan yang belum dibayar</h2>
+    <p class="muted">Memindahkan tanggal jatuh tempo cicilan yang belum ada pembayarannya ke aturan di atas (di bulan jatuh tempo yang sama). Cicilan yang sudah dibayar, jumlah tagihan, dan riwayat tidak diubah.</p>
+    <?php if ($duePlan['changes'] === []): ?>
+        <p>Semua cicilan yang belum dibayar sudah sesuai aturan. Tidak ada yang perlu digeser.</p>
+    <?php else: ?>
+        <p><strong><?= (int) count($duePlan['changes']) ?> cicilan</strong> di <strong><?= (int) $duePlan['loans'] ?> pinjaman</strong> akan bergeser<?= $duePlan['become_late'] > 0 ? '; <strong>' . (int) $duePlan['become_late'] . ' cicilan</strong> akan langsung berstatus Terlambat karena tanggal barunya sudah lewat' : '' ?>.</p>
+        <form method="post" action="<?= e(url('/sistem/pengaturan/jatuh-tempo')) ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn--secondary" data-confirm="Geser jatuh tempo cicilan yang belum dibayar ke aturan di atas?">Terapkan sekarang</button>
+        </form>
+    <?php endif; ?>
+</section>

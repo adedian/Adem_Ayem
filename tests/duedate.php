@@ -300,6 +300,23 @@ $restored = $dueOf($loanId);
 check('aturan: dikembalikan ke Minggu pertama menggeser cicilan belum dibayar kembali; yang sudah dibayar tetap', $restored === $sunday && $dueOf($nl['loan']) !== $nlDue && (int) $back['reapply']['installments'] >= 3);
 check('aturan: tanggal baru tetap menghasilkan status terlambat/belum sesuai tanggal', DueSchedule::status($restored[1], 1, date('Y-m-d', strtotime($restored[1] . ' +1 day')))['key'] === 'TERLAMBAT' && DueSchedule::status($restored[1], 1, $restored[1])['key'] === 'HARI_INI');
 
+// rencana penerapan: hanya membaca, dan cocok dengan hasil penerapan sebenarnya
+$pdoPlan = Database::pdo();
+$saveRule(2, 3);   // geser dulu ke aturan lain supaya ada yang perlu digeser kembali
+$saveRule(1, 7);
+$beforePlan = $dueOf($loanId);
+$p0 = DueSchedule::plan($pdoPlan);
+check('rencana: sesudah semuanya sesuai aturan, tidak ada yang perlu digeser', $p0['changes'] === [] && $p0['loans'] === 0 && $p0['become_late'] === 0);
+$unpaidId = (int) $pdoPlan->query('SELECT li.id FROM loan_installments li WHERE li.loan_id = ' . (int) $loanId . ' AND NOT EXISTS (SELECT 1 FROM installment_payments ip WHERE ip.installment_id = li.id) ORDER BY li.seq DESC LIMIT 1')->fetchColumn();
+$unpaidDue = (string) $pdoPlan->query('SELECT due_date FROM loan_installments WHERE id = ' . $unpaidId)->fetchColumn();
+$pdoPlan->prepare('UPDATE loan_installments SET due_date = ? WHERE id = ?')->execute([date('Y-m-t', strtotime($unpaidDue)), $unpaidId]);
+$p1 = DueSchedule::plan($pdoPlan, '2099-01-01');
+check('rencana: cicilan yang tanggalnya menyimpang dihitung (belum menulis apa pun), dan yang sudah lewat dihitung akan Terlambat',
+    count($p1['changes']) >= 1 && $p1['loans'] >= 1 && $p1['become_late'] === 0 && DueSchedule::plan($pdoPlan, '2000-01-01')['become_late'] === 0
+    && (string) $pdoPlan->query('SELECT due_date FROM loan_installments WHERE id = ' . $unpaidId)->fetchColumn() === date('Y-m-t', strtotime($unpaidDue)));
+$ap = DueSchedule::reapply($pdoPlan, new Request('POST', '/x', [], [], ['REMOTE_ADDR' => '10.1.1.1']), ['id' => 1, 'username' => 'uji', 'roles' => ['HEAD']]);
+check('rencana: penerapan menggeser persis sejumlah rencana lalu rencana kosong lagi', $ap['installments'] === count($p1['changes']) && DueSchedule::plan($pdoPlan)['changes'] === []);
+
 echo "\n";
 if ($failed === []) {
     echo "Semua {$passed} pemeriksaan lulus.\n";
