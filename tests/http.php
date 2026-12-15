@@ -2693,8 +2693,15 @@ check('nominal: kolom nominal memakai pemisah ribuan otomatis (data-money) di si
     && $has($sh->get('/biaya/baru'), 'data-money') && $has($sh->get('/sistem/pengaturan'), 'data-money') && $has($sa->get('/transaksi/simpanan/baru'), 'data-money') && $has($sh->get('/'), 'money-input.js'));
 check('nominal: tenor dan angka non-uang tidak diberi pemisah ribuan', !preg_match('/name="tenor"[^>]*data-money/', $sh->get('/transaksi/pinjaman/baru')['body']));
 $vpHead = $sh->get('/laporan/anggota/' . $mid(2) . '/pinjaman');
-check('kartu/ponsel: halaman kartu (Rekap Pinjaman, Tabungan, kartu anggota) memakai viewport selebar tablet agar tidak terpotong; halaman lain tetap lebar perangkat',
-    $has($vpHead, 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2) . '/tabungan'), 'content="width=820"') && $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=820"') && $has($sh->get('/transaksi/simpanan'), 'content="width=device-width, initial-scale=1"'));
+check('kartu/ponsel: kartu anggota memakai viewport selebar tablet; halaman formulir (Rekap Pinjaman, Tabungan, kartu Anggota sendiri) memakai lebar perangkat dengan sheet-fit.js agar menu dan tombol tidak mengecil; halaman lain tetap lebar perangkat',
+    $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=820"')
+    && $has($vpHead, 'content="width=device-width, initial-scale=1"') && $has($vpHead, 'data-sheet-fit') && $has($vpHead, 'js/sheet-fit.js') && $has($sh->get('/laporan/anggota/' . $mid(2) . '/tabungan'), 'data-sheet-fit')
+    && $has($sm->get('/laporan/kartu/tabungan'), 'data-sheet-fit') && $has($sm->last, 'card__head--stack') && substr_count($sm->last['body'], 'data-print') === 1
+    && $has($sh->get('/transaksi/simpanan'), 'content="width=device-width, initial-scale=1"')
+    && str_contains((string) file_get_contents(BASE_PATH . '/public/assets/js/sheet-fit.js'), 'beforeprint'));
+$revJs = (string) file_get_contents(BASE_PATH . '/public/assets/js/revisi.js');
+check('cetak/jendela: tombol X, Batal, latar, dan Esc menutup jendela Cetak (closeModal membuang elemen akar modal, bukan objek modal)',
+    str_contains($revJs, 'modal.root.remove()') && !preg_match('/\bmodal\.remove\(\)/', $revJs) && substr_count($revJs, 'closeModal') >= 4);
 $setPage = $sh->get('/sistem/pengaturan');
 $dueBtn = $sh->get('/sistem/pengaturan');
 check('pengaturan/terapkan jatuh tempo: ada bagian "Terapkan jatuh tempo ke cicilan yang belum dibayar" (pratinjau jumlah atau sudah sesuai); Admin 403',
@@ -2884,7 +2891,7 @@ $kTab = $sm->get('/laporan/kartu/tabungan');
 $namaAnggota4 = $str('SELECT name FROM members WHERE id = ?', [$mid(4)]);
 check('revisi/kartu anggota: Kartu Rincian Pinjaman dan Kartu Rincian Tabungan dan Bunga milik sendiri, bisa dicetak, tanpa Unduh Excel',
     $kPin['status'] === 200 && $has($kPin, 'Kartu Rincian Pinjaman') && $has($kPin, 'REKAP PINJAMAN') && $has($kPin, $namaAnggota4) && $has($kPin, 'data-print') && !$has($kPin, 'Unduh Excel') && $has($kPin, 'href="/laporan/kartu/tabungan"')
-    && $kTab['status'] === 200 && $has($kTab, 'Kartu Rincian Tabungan dan Bunga') && $has($kTab, 'Bagi Hasil Tabungan') && $has($kTab, 'Total di Terima') && $has($kTab, $namaAnggota4) && $has($kTab, 'data-print') && !$has($kTab, 'Unduh Excel') && $has($kTab, 'content="width=820"'));
+    && $kTab['status'] === 200 && $has($kTab, 'Kartu Rincian Tabungan dan Bunga') && $has($kTab, 'Bagi Hasil Tabungan') && $has($kTab, 'Total di Terima') && $has($kTab, $namaAnggota4) && $has($kTab, 'data-print') && !$has($kTab, 'Unduh Excel') && $has($kTab, 'content="width=device-width, initial-scale=1"'));
 check('revisi/kartu anggota: tidak memuat anggota lain; selain Anggota 403, tamu dialihkan ke login, jenis ngawur 404, tautan staf tidak muncul',
     !$has($kPin, 'Anggota Alfa Dua') && !$has($kTab, 'Anggota Alfa Dua') && !$has($kPin, '/laporan/anggota') && !$has($kTab, '/laporan/anggota')
     && $sa->get('/laporan/kartu/pinjaman')['status'] === 403 && $sh->get('/laporan/kartu/tabungan')['status'] === 403

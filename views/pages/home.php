@@ -39,7 +39,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
                 <h2 class="card__title" id="cetak-kartu-title">Cetak kartu</h2>
                 <p class="muted">Kartu milik Anda, siap dicetak ukuran A4.</p>
             </div>
-            <div class="actions">
+            <div class="print-cards">
                 <a class="btn btn--primary" href="<?= e(url('/laporan/kartu/pinjaman')) ?>">Kartu Rincian Pinjaman</a>
                 <a class="btn btn--primary" href="<?= e(url('/laporan/kartu/tabungan')) ?>">Kartu Rincian Tabungan dan Bunga</a>
             </div>

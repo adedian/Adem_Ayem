@@ -21,7 +21,7 @@
 
     function closeModal() {
         if (!modal) { return; }
-        modal.remove();
+        modal.root.remove();   // modal = { root, main, foot } dari buildModal, bukan elemen DOM
         modal = null;
         body.classList.remove('pv-open', 'pv-printing');
         if (lastFocus && lastFocus.focus) { lastFocus.focus(); }

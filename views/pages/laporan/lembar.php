@@ -15,12 +15,15 @@ $names   = $self
 $other   = $kind === 'pinjaman' ? 'tabungan' : 'pinjaman';
 ?>
 <section class="card no-print">
-    <div class="card__head">
-        <h2 class="card__title"><?= e($names[$kind]) ?><?php if ($self): ?> <span class="muted">· <?= e($single['member']['name']) ?></span><?php else: ?><?= $single !== null ? ' · ' . e($single['member']['name']) : ' · semua anggota' ?> <span class="muted">· <?= count($sheets) ?> formulir</span><?php endif; ?></h2>
+    <div class="card__head<?= $self ? ' card__head--stack' : '' ?>">
+        <h2 class="card__title"><?= e($names[$kind]) ?><?php if ($self): ?> <span class="muted"><?= e($single['member']['name']) ?></span><?php else: ?><?= $single !== null ? ' · ' . e($single['member']['name']) : ' · semua anggota' ?> <span class="muted">· <?= count($sheets) ?> formulir</span><?php endif; ?></h2>
         <div class="actions">
             <?php if ($self): ?>
-                <a class="btn btn--link" href="<?= e(url('/laporan')) ?>">Laporan</a>
-                <a class="btn btn--secondary" href="<?= e(url('/laporan/kartu/' . $other)) ?>"><?= e($names[$other]) ?></a>
+                <?php /* dua tombol sama ukuran (kelas .print-cards); kembali ke Laporan lewat tombol Kembali di atas */ ?>
+                <div class="print-cards">
+                    <a class="btn btn--secondary" href="<?= e(url('/laporan/kartu/' . $other)) ?>"><?= e($names[$other]) ?></a>
+                    <button type="button" class="btn btn--primary" data-print>Cetak</button>
+                </div>
             <?php elseif ($single !== null): ?>
                 <a class="btn btn--link" href="<?= e(url('/laporan/anggota/' . (int) $single['member']['id'])) ?>">Kartu anggota</a>
                 <a class="btn btn--secondary" href="<?= e(url('/laporan/anggota/' . (int) $single['member']['id'] . '/' . $other)) ?>"><?= e($names[$other]) ?></a>
@@ -29,7 +32,7 @@ $other   = $kind === 'pinjaman' ? 'tabungan' : 'pinjaman';
                 <a class="btn btn--secondary" href="<?= e(url('/laporan/anggota/cetak/' . $other . ($query !== '' ? '?' . $query : ''))) ?>"><?= e($names[$other]) ?></a>
             <?php endif; ?>
             <?php if ($canExport): ?><a class="btn btn--secondary" href="<?= e(url('/laporan/anggota/unduh' . ($single !== null ? '?anggota=' . (int) $single['member']['id'] : ($query !== '' ? '?' . $query : '')))) ?>">Unduh Excel</a><?php endif; ?>
-            <button type="button" class="btn btn--primary" data-print>Cetak</button>
+            <?php if (!$self): ?><button type="button" class="btn btn--primary" data-print>Cetak</button><?php endif; ?>
         </div>
     </div>
     <?php if (is_head()): ?><p class="muted">Ukuran A4 tegak. Pada kotak cetak peramban, matikan "Header dan footer" dan nyalakan "Background graphics" agar warna kepala tabel ikut tercetak.</p><?php endif; ?>
@@ -54,9 +57,13 @@ $other   = $kind === 'pinjaman' ? 'tabungan' : 'pinjaman';
 <?php if ($sheets === []): ?>
     <section class="card no-print"><p class="empty">Tidak ada anggota yang cocok.</p></section>
 <?php else: ?>
-<div class="sheet-page sheet-grid sheet-grid--<?= e($kind) ?>">
-    <?php foreach ($sheets as $sheet): ?>
-        <div class="sheet-cell"><?= View::include($partial, ['sheet' => $sheet]) ?></div>
-    <?php endforeach; ?>
+<?php /* lebar rancangan lembar (px) sebelum diperkecil di layar sempit: Rekap Pinjaman 640; Tabungan satu anggota 360 (satu kolom), massal 700 (dua kolom) */
+      $fitWidth = $kind === 'pinjaman' ? 640 : (count($sheets) > 1 ? 700 : 360); ?>
+<div class="sheet-fit" data-sheet-fit="<?= $fitWidth ?>">
+    <div class="sheet-page sheet-grid sheet-grid--<?= e($kind) ?>">
+        <?php foreach ($sheets as $sheet): ?>
+            <div class="sheet-cell"><?= View::include($partial, ['sheet' => $sheet]) ?></div>
+        <?php endforeach; ?>
+    </div>
 </div>
 <?php endif; ?>

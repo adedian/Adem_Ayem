@@ -314,7 +314,7 @@ final class ReportController extends BaseController
         return $this->view($request, 'laporan/lembar', [
             'title'   => $self ? $label : $label . ($single !== null ? ' · ' . $single['member']['name'] : ' · semua anggota'),
             'self'    => $self,
-            'viewport' => self::CARD_VIEWPORT,
+            'scripts' => ['js/sheet-fit.js'],   // viewport lebar perangkat (menu dan tombol berukuran normal); lembar formulir diperkecil oleh skrip ini
             'canExport' => Gate::allows(Auth::user(), 'report.export'),
             'kind'    => $kind,
             'sheets'  => $sheets,
