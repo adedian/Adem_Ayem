@@ -102,7 +102,7 @@ final class HomeController extends BaseController
     }
 
     /**
-     * Dashboard Anggota: sengaja ringkas, hanya tiga angka milik anggota itu sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh).
+     * Dashboard Anggota: sengaja ringkas, tiga angka milik anggota itu sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh) dan dua grafik dirinya.
      * Kartu rincian pinjaman dan tabungan dicetak dari menu Laporan. Cakupan tetap dari akun (member_id), bukan dari masukan.
      *
      * @param array<string,mixed>|null $user
@@ -117,6 +117,8 @@ final class HomeController extends BaseController
         ];
         $memberId = (int) ($user['member_id'] ?? 0);
         if ($memberId > 0) {
+            $d['charts']     = true;
+            $d['flowCharts'] = $this->flowCharts(Dashboard::monthly($user));   // dicakup ke anggota ini di query (Scope), bukan di tampilan
             $d['me'] = Dashboard::member($memberId);
             // Bunga yang diperoleh anggota ini (bagi hasil penabung + peminjam, sesudah cadangan) pada periode aktif; hanya angka dirinya.
             $detail = \App\Services\ProfitReport::memberDetail($user, $memberId, \App\Services\ReportService::filters([], $user));

@@ -5,8 +5,8 @@ $isGlobal = $level === 'all';
 $hasTeam  = isset($team);
 $types    = \App\Models\Transaction::TYPE_LABELS;
 $chart    = static fn (?array $c): string => $c === null ? '' : View::include('partials/chart', ['c' => $c]);
-$stat     = static fn (string $label, int $value, string $hint = '', bool $negativeIsBad = false): string =>
-    '<div class="stat"><span class="stat__label">' . e($label) . '</span><strong class="stat__value' . ($negativeIsBad && $value < 0 ? ' stat__value--negative' : '') . '">' . e(money($value)) . '</strong>'
+$stat     = static fn (string $label, int $value, string $hint = '', bool $negativeIsBad = false, bool $highlight = false): string =>
+    '<div class="stat' . ($highlight ? ' stat--cash' : '') . '"><span class="stat__label">' . e($label) . '</span><strong class="stat__value' . ($negativeIsBad && $value < 0 ? ' stat__value--negative' : '') . '">' . e(money($value)) . '</strong>'
     . ($hint !== '' ? '<span class="stat__hint">' . e($hint) . '</span>' : '') . '</div>';
 $count    = static fn (string $label, int $value, string $hint = ''): string =>
     '<div class="stat"><span class="stat__label">' . e($label) . '</span><strong class="stat__value">' . e(number_format($value, 0, ',', '.')) . '</strong>'
@@ -20,7 +20,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     </p>
 </section>
 
-<?php /* ---------- Anggota: tampilan ringkas, hanya tiga angka milik sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh).
+<?php /* ---------- Anggota: tampilan ringkas, tiga angka milik sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh) dan dua grafik dirinya.
           Kartu rincian pinjaman dan tabungan dicetak dari menu Laporan. ---------- */ ?>
 <?php if ($level === 'self'): ?>
     <?php if (isset($me)): $bi = $me['interest'] ?? null; ?>
@@ -32,6 +32,11 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             <?= $stat('Bunga diperoleh', (int) ($bi['total'] ?? 0), $bi === null ? 'Belum ada bagi hasil' : ($bi['final'] ? 'Sudah ditetapkan' : 'Perkiraan') . ' · tabungan ' . money((int) $bi['saver']) . ', pinjaman ' . money((int) $bi['borrower'])) ?>
         </div>
     </section>
+
+    <section class="charts" id="grafik-saya">
+        <?= $chart($flowCharts['flow']) ?>
+        <?= $chart($flowCharts['growth']) ?>
+    </section>
     <?php endif; ?>
     <?php return; ?>
 <?php endif; ?>
@@ -42,7 +47,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 <section class="section" id="ringkasan-ketua-regu" aria-labelledby="ringkasan-kr-title">
     <h2 class="section__title" id="ringkasan-kr-title">Ringkasan koperasi</h2>
     <div class="stats stats--five">
-        <?= $stat('Kas tersedia', (int) $co['cash'], 'Siap dipinjamkan atau dikeluarkan', true) ?>
+        <?= $stat('Kas tersedia', (int) $co['cash'], 'Siap dipinjamkan atau dikeluarkan', true, true) ?>
         <?= $stat('Saldo tabungan', (int) $co['savings'], 'Seluruh anggota') ?>
         <?= $stat('Piutang beredar', (int) $co['outstanding'], 'Sisa tagihan pinjaman') ?>
         <?= $stat('Bunga dibukukan', (int) $co['interest_booked'], 'Dari pinjaman yang berlaku') ?>
@@ -87,7 +92,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 <section class="section" id="ringkasan">
     <h2 class="section__title">Ringkasan koperasi</h2>
     <div class="stats stats--five">
-        <?= $stat('Kas tersedia', $summary['kas_tersedia'], 'Siap dipinjamkan atau dikeluarkan', true) ?>
+        <?= $stat('Kas tersedia', $summary['kas_tersedia'], 'Siap dipinjamkan atau dikeluarkan', true, true) ?>
         <?= $stat('Saldo tabungan', $summary['saldo_tabungan'], 'Seluruh anggota') ?>
         <?= $stat('Piutang beredar', $summary['piutang_beredar'], 'Sisa tagihan pinjaman') ?>
         <?= $stat('Bunga dibukukan', $summary['bunga_dibukukan'], 'Dari pinjaman yang berlaku') ?>

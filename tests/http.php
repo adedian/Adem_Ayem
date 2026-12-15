@@ -2432,7 +2432,7 @@ $posCoop = strpos($dsa['body'], 'id="ringkasan-ketua-regu"');
 check('dashboard/ketua regu: lima kartu ringkasan seluruh Ketua Regu ada, di atas Ringkasan Keuangan Regu dan grafik, dan di dalam wilayah pembaruan langsung',
     $posCoop !== false && $posCoop > strpos($dsa['body'], 'data-live-region') && $posCoop < strpos($dsa['body'], 'id="keuangan-regu"') && $posCoop < (strpos($dsa['body'], 'class="chart') ?: PHP_INT_MAX)
     && $has($dsa, 'Ringkasan koperasi') && $has($dsa, 'Kas tersedia') && $has($dsa, 'Saldo tabungan') && $has($dsa, 'Piutang beredar') && $has($dsa, 'Bunga dibukukan') && !$has($dsa, 'Bunga Diperoleh') && $has($dsa, 'Biaya')
-    && substr_count(substr($dsa['body'], $posCoop, strpos($dsa['body'], '</section>', $posCoop) - $posCoop), 'class="stat"') === 5 && !$has($dsa, 'stat--coop'));
+    && substr_count(substr($dsa['body'], $posCoop, strpos($dsa['body'], '</section>', $posCoop) - $posCoop), 'class="stat"') === 4 && substr_count($dsa['body'], 'class="stat stat--cash"') >= 1 && !$has($dsa, 'stat--coop'));
 check('dashboard/ketua regu: kelima angka mencakup seluruh koperasi (bukan regu yang login): Alfa dan Beta melihat angka yang sama',
     $has($dsa, $rp($coopNow['savings'])) && $has($dsa, $rp($coopNow['outstanding'])) && $has($dsa, $rp($coopNow['interest_booked'])) && $has($dsa, $rp($coopNow['shu_expense'])) && $has($dsa, $rp($coopNow['cash']))
     && $has($dsb, $rp($coopNow['savings'])) && $has($dsb, $rp($coopNow['cash'])) && $coopNow['savings'] >= $finA['savings'] + $finB['savings']);
@@ -2874,10 +2874,10 @@ $lapK = $sa->get('/laporan');
 check('laporan/hub: Ketua Regu melihat kartu Jasa Pinjaman dan Kas SHU, tidak Per Ketua Regu dan Pencairan Akhir', $lapK['status'] === 200 && $has($lapK, 'href="/laporan/anggota"') && $has($lapK, 'href="/laporan/simpanan"') && $has($lapK, 'href="/laporan/shu"') && !$has($lapK, 'href="/laporan/regu"') && !$has($lapK, 'href="/pencairan"'));
 $dashA = $sm->get('/');
 check('dashboard/anggota: kartu "Bunga diperoleh" milik anggota itu tampil di Tabungan dan pinjaman saya (tanpa tautan ke laporan yang disembunyikan); Ketua Regu tidak memilikinya', $dashA['status'] === 200 && $has($dashA, 'Bunga diperoleh') && !$has($dashA, 'href="/laporan/bagihasil"') && !$has($sa->get('/'), 'Bunga diperoleh'));
-check('revisi/dashboard anggota: tampilan simpel, hanya Saldo tabungan, Sisa pinjaman, dan Bunga diperoleh (tanpa cicilan, tunggakan, pengumuman, grafik, rincian, transaksi, regu)',
+check('revisi/dashboard anggota: tampilan simpel, tiga kartu angka Saldo tabungan, Sisa pinjaman, dan Bunga diperoleh (tanpa cicilan, tunggakan, pengumuman, rincian, transaksi, regu) dan dua grafik milik sendiri',
     $dashA['status'] === 200 && $has($dashA, 'Saldo tabungan') && $has($dashA, 'Sisa pinjaman') && $has($dashA, 'Bunga diperoleh') && substr_count($dashA['body'], 'class="stat"') === 3
     && !$has($dashA, 'Cicilan berikutnya') && !$has($dashA, 'Tunggakan') && !$has($dashA, 'Pengumuman terbaru') && !$has($dashA, 'Transaksi terbaru') && !$has($dashA, 'Rincian simpanan')
-    && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && !$has($dashA, 'chart.umd'));
+    && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && $has($dashA, 'id="grafik-saya"') && $has($dashA, 'chart.umd'));
 $kPin = $sm->get('/laporan/kartu/pinjaman');
 $kTab = $sm->get('/laporan/kartu/tabungan');
 $namaAnggota4 = $str('SELECT name FROM members WHERE id = ?', [$mid(4)]);
