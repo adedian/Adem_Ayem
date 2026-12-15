@@ -21,7 +21,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 </section>
 
 <?php /* ---------- Anggota: tampilan ringkas, tiga angka milik sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh) dan dua grafik dirinya.
-          Kartu rincian pinjaman dan tabungan dicetak dari menu Laporan. ---------- */ ?>
+          Dua tombol cetak kartu (pinjaman; tabungan dan bunga) ada di dashboard dan di menu Laporan. ---------- */ ?>
 <?php if ($level === 'self'): ?>
     <?php if (isset($me)): $bi = $me['interest'] ?? null; ?>
     <section class="section" id="saya" aria-labelledby="saya-title">
@@ -30,6 +30,19 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
             <?= $stat('Saldo tabungan', (int) $me['savings']) ?>
             <?= $stat('Sisa pinjaman', (int) $me['outstanding'], $me['loans'] === [] ? 'Tidak ada pinjaman berlaku' : '') ?>
             <?= $stat('Bunga diperoleh', (int) ($bi['total'] ?? 0), $bi === null ? 'Belum ada bagi hasil' : ($bi['final'] ? 'Sudah ditetapkan' : 'Perkiraan') . ' · tabungan ' . money((int) $bi['saver']) . ', pinjaman ' . money((int) $bi['borrower'])) ?>
+        </div>
+    </section>
+
+    <section class="card card--tight" id="cetak-kartu" aria-labelledby="cetak-kartu-title">
+        <div class="card__head">
+            <div>
+                <h2 class="card__title" id="cetak-kartu-title">Cetak kartu</h2>
+                <p class="muted">Kartu milik Anda, siap dicetak ukuran A4.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn--primary" href="<?= e(url('/laporan/kartu/pinjaman')) ?>">Kartu Rincian Pinjaman</a>
+                <a class="btn btn--primary" href="<?= e(url('/laporan/kartu/tabungan')) ?>">Kartu Rincian Tabungan dan Bunga</a>
+            </div>
         </div>
     </section>
 

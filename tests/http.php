@@ -2877,7 +2877,8 @@ check('dashboard/anggota: kartu "Bunga diperoleh" milik anggota itu tampil di Ta
 check('revisi/dashboard anggota: tampilan simpel, tiga kartu angka Saldo tabungan, Sisa pinjaman, dan Bunga diperoleh (tanpa cicilan, tunggakan, pengumuman, rincian, transaksi, regu) dan dua grafik milik sendiri',
     $dashA['status'] === 200 && $has($dashA, 'Saldo tabungan') && $has($dashA, 'Sisa pinjaman') && $has($dashA, 'Bunga diperoleh') && substr_count($dashA['body'], 'class="stat"') === 3
     && !$has($dashA, 'Cicilan berikutnya') && !$has($dashA, 'Tunggakan') && !$has($dashA, 'Pengumuman terbaru') && !$has($dashA, 'Transaksi terbaru') && !$has($dashA, 'Rincian simpanan')
-    && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && $has($dashA, 'id="grafik-saya"') && $has($dashA, 'chart.umd'));
+    && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && $has($dashA, 'id="grafik-saya"') && $has($dashA, 'chart.umd')
+    && $has($dashA, 'id="cetak-kartu"') && $has($dashA, 'href="/laporan/kartu/pinjaman"') && $has($dashA, 'href="/laporan/kartu/tabungan"') && !$has($sa->get('/'), 'id="cetak-kartu"') && !$has($sh->get('/'), 'id="cetak-kartu"'));
 $kPin = $sm->get('/laporan/kartu/pinjaman');
 $kTab = $sm->get('/laporan/kartu/tabungan');
 $namaAnggota4 = $str('SELECT name FROM members WHERE id = ?', [$mid(4)]);
