@@ -8,14 +8,20 @@ use App\Core\View;
  * @var array<string,mixed>|null $single anggota tunggal (null = massal)
  */
 $partial = $kind === 'pinjaman' ? 'partials/sheet-pinjaman' : 'partials/sheet-tabungan';
-$names   = ['pinjaman' => 'Rekap Pinjaman', 'tabungan' => 'Tabungan Hari Raya'];
+$self    = !empty($self);   // kartu milik Anggota sendiri
+$names   = $self
+    ? ['pinjaman' => 'Kartu Rincian Pinjaman', 'tabungan' => 'Kartu Rincian Tabungan dan Bunga']
+    : ['pinjaman' => 'Rekap Pinjaman', 'tabungan' => 'Tabungan Hari Raya'];
 $other   = $kind === 'pinjaman' ? 'tabungan' : 'pinjaman';
 ?>
 <section class="card no-print">
     <div class="card__head">
-        <h2 class="card__title"><?= e($names[$kind]) ?><?= $single !== null ? ' · ' . e($single['member']['name']) : ' · semua anggota' ?> <span class="muted">· <?= count($sheets) ?> formulir</span></h2>
+        <h2 class="card__title"><?= e($names[$kind]) ?><?php if ($self): ?> <span class="muted">· <?= e($single['member']['name']) ?></span><?php else: ?><?= $single !== null ? ' · ' . e($single['member']['name']) : ' · semua anggota' ?> <span class="muted">· <?= count($sheets) ?> formulir</span><?php endif; ?></h2>
         <div class="actions">
-            <?php if ($single !== null): ?>
+            <?php if ($self): ?>
+                <a class="btn btn--link" href="<?= e(url('/laporan')) ?>">Laporan</a>
+                <a class="btn btn--secondary" href="<?= e(url('/laporan/kartu/' . $other)) ?>"><?= e($names[$other]) ?></a>
+            <?php elseif ($single !== null): ?>
                 <a class="btn btn--link" href="<?= e(url('/laporan/anggota/' . (int) $single['member']['id'])) ?>">Kartu anggota</a>
                 <a class="btn btn--secondary" href="<?= e(url('/laporan/anggota/' . (int) $single['member']['id'] . '/' . $other)) ?>"><?= e($names[$other]) ?></a>
             <?php else: ?>

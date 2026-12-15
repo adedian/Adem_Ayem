@@ -48,6 +48,8 @@ return [
                 ['label' => 'Jasa Pinjaman dan Kas SHU', 'desc' => 'Jasa pinjaman, biaya, dan saldo kas SHU', 'path' => '/laporan/shu', 'icon' => 'chart', 'can' => ['report.view.shu']],
                 ['label' => 'Laporan Transaksi', 'desc' => 'Semua transaksi dengan saringan tanggal dan jenis', 'path' => '/laporan/transaksi', 'icon' => 'file', 'can' => ['report.view.global', 'report.view.team']],
                 ['label' => 'Laporan Per Ketua Regu', 'desc' => 'Ringkasan tiap regu: setoran, pinjaman, tunggakan', 'path' => '/laporan/regu', 'icon' => 'users', 'can' => ['report.view.global']],
+                ['label' => 'Kartu Rincian Pinjaman', 'desc' => 'Cetak kartu pinjaman, bunga, angsuran, dan sisa pinjaman Anda', 'path' => '/laporan/kartu/pinjaman', 'icon' => 'file', 'can' => ['report.view.self']],
+                ['label' => 'Kartu Rincian Tabungan dan Bunga', 'desc' => 'Cetak kartu tabungan Anda beserta bunga yang diperoleh', 'path' => '/laporan/kartu/tabungan', 'icon' => 'file', 'can' => ['report.view.self']],
                 ['label' => 'Laporan Per Anggota', 'desc' => 'Kartu dan lembar tabungan atau pinjaman tiap anggota', 'path' => '/laporan/anggota', 'icon' => 'user', 'can' => ['report.view.global', 'report.view.team']],
             ]],
     ]],

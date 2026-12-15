@@ -2176,6 +2176,8 @@ $matrix = [
     ['/laporan/anggota/' . $anggotaBeta . '/tabungan',  'ok', 'x',  'x', 'r'],
     ['/laporan/anggota/cetak/pinjaman',         'ok', 'ok', 'x',  'r'],
     ['/laporan/anggota/cetak/tabungan',         'ok', 'ok', 'x',  'r'],
+    ['/laporan/kartu/pinjaman',                 'x',  'x',  'ok', 'r'],   // kartu cetak milik Anggota sendiri
+    ['/laporan/kartu/tabungan',                 'x',  'x',  'ok', 'r'],
     ['/transaksi/' . $newId,                    'ok', 'ok', 'x',  'r'],   // transaksi anggota regu Alfa
     ['/master/anggota/' . $ketuaPeriksa . '/ubah', 'ok', 'x',  'x',  'r'],
     ['/master/ketua-regu/1/ubah',               'ok', 'x',  'x',  'r'],
@@ -2872,8 +2874,23 @@ $lapK = $sa->get('/laporan');
 check('laporan/hub: Ketua Regu melihat kartu Jasa Pinjaman dan Kas SHU, tidak Per Ketua Regu dan Pencairan Akhir', $lapK['status'] === 200 && $has($lapK, 'href="/laporan/anggota"') && $has($lapK, 'href="/laporan/simpanan"') && $has($lapK, 'href="/laporan/shu"') && !$has($lapK, 'href="/laporan/regu"') && !$has($lapK, 'href="/pencairan"'));
 $dashA = $sm->get('/');
 check('dashboard/anggota: kartu "Bunga diperoleh" milik anggota itu tampil di Tabungan dan pinjaman saya (tanpa tautan ke laporan yang disembunyikan); Ketua Regu tidak memilikinya', $dashA['status'] === 200 && $has($dashA, 'Bunga diperoleh') && !$has($dashA, 'href="/laporan/bagihasil"') && !$has($sa->get('/'), 'Bunga diperoleh'));
+check('revisi/dashboard anggota: tampilan simpel, hanya Saldo tabungan, Sisa pinjaman, dan Bunga diperoleh (tanpa cicilan, tunggakan, pengumuman, grafik, rincian, transaksi, regu)',
+    $dashA['status'] === 200 && $has($dashA, 'Saldo tabungan') && $has($dashA, 'Sisa pinjaman') && $has($dashA, 'Bunga diperoleh') && substr_count($dashA['body'], 'class="stat"') === 3
+    && !$has($dashA, 'Cicilan berikutnya') && !$has($dashA, 'Tunggakan') && !$has($dashA, 'Pengumuman terbaru') && !$has($dashA, 'Transaksi terbaru') && !$has($dashA, 'Rincian simpanan')
+    && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && !$has($dashA, 'chart.umd'));
+$kPin = $sm->get('/laporan/kartu/pinjaman');
+$kTab = $sm->get('/laporan/kartu/tabungan');
+$namaAnggota4 = $str('SELECT name FROM members WHERE id = ?', [$mid(4)]);
+check('revisi/kartu anggota: Kartu Rincian Pinjaman dan Kartu Rincian Tabungan dan Bunga milik sendiri, bisa dicetak, tanpa Unduh Excel',
+    $kPin['status'] === 200 && $has($kPin, 'Kartu Rincian Pinjaman') && $has($kPin, 'REKAP PINJAMAN') && $has($kPin, $namaAnggota4) && $has($kPin, 'data-print') && !$has($kPin, 'Unduh Excel') && $has($kPin, 'href="/laporan/kartu/tabungan"')
+    && $kTab['status'] === 200 && $has($kTab, 'Kartu Rincian Tabungan dan Bunga') && $has($kTab, 'Bagi Hasil Tabungan') && $has($kTab, 'Total di Terima') && $has($kTab, $namaAnggota4) && $has($kTab, 'data-print') && !$has($kTab, 'Unduh Excel') && $has($kTab, 'content="width=820"'));
+check('revisi/kartu anggota: tidak memuat anggota lain; selain Anggota 403, tamu dialihkan ke login, jenis ngawur 404, tautan staf tidak muncul',
+    !$has($kPin, 'Anggota Alfa Dua') && !$has($kTab, 'Anggota Alfa Dua') && !$has($kPin, '/laporan/anggota') && !$has($kTab, '/laporan/anggota')
+    && $sa->get('/laporan/kartu/pinjaman')['status'] === 403 && $sh->get('/laporan/kartu/tabungan')['status'] === 403
+    && (new Browser())->get('/laporan/kartu/pinjaman')['status'] === 302 && $sm->get('/laporan/kartu/lain')['status'] === 404
+    && $sm->get('/laporan/kartu/pinjaman?anggota=' . $mid(2))['status'] === 200 && !$has($sm->last, 'Anggota Alfa Dua'));
 $lapA = $sm->get('/laporan');
-check('laporan/hub: Anggota hanya melihat 4 kartu laporan miliknya; tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 4 && !$has($lapA, 'href="/laporan/anggota"') && !$has($lapA, 'href="/laporan/bagihasil"') && !$has($lapA, 'href="/laporan/transaksi"') && (new Browser())->get('/laporan')['status'] === 302);
+check('laporan/hub: Anggota hanya melihat 6 kartu miliknya (4 laporan + 2 kartu cetak); tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 6 && $has($lapA, 'href="/laporan/kartu/pinjaman"') && $has($lapA, 'href="/laporan/kartu/tabungan"') && !$has($lapA, 'href="/laporan/anggota"') && !$has($lapA, 'href="/laporan/bagihasil"') && !$has($lapA, 'href="/laporan/transaksi"') && (new Browser())->get('/laporan')['status'] === 302);
 $navL = $navOf($sh->get('/profil'));
 check('menu: satu menu Laporan (tanpa sepuluh item) dan menyala di halaman laporan dan Pencairan Akhir', substr_count($navL, '<span>Laporan</span>') === 1 && !$has(['body' => $navL], 'Rekap Simpanan') && !$has(['body' => $navL], 'Pencairan Akhir') && $has(['body' => $navL], 'href="/laporan"')
     && array_reduce(['/laporan', '/laporan/simpanan', '/laporan/anggota', '/pencairan'], static fn (bool $ok, string $path): bool => $ok && preg_match('#<a class="nav__item is-active" href="/laporan"#', $navOf($sh->get($path))) === 1, true));

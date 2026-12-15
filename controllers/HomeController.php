@@ -17,7 +17,7 @@ use App\Services\ValidationService;
  * Dashboard per peran. Cakupan data mengikuti peran, dan ditegakkan di query (Scope), bukan di tampilan:
  *   Superadmin       : seluruh koperasi (+ antrean validasi, integritas);
  *   Ketua Regu       : regu yang dipimpin (+ pekerjaan sendiri);
- *   Anggota          : dirinya sendiri.
+ *   Anggota          : dirinya sendiri (tampilan ringkas: saldo tabungan, sisa pinjaman, bunga diperoleh).
  * Purwati (Head + Ketua Regu) mendapat tampilan global ditambah bagian "Regu Saya".
  */
 final class HomeController extends BaseController
@@ -29,6 +29,9 @@ final class HomeController extends BaseController
     {
         $user  = Auth::user();
         $level = Scope::level($user, 'transaction');
+        if ($level === Scope::SELF) {
+            return $this->memberDashboard($request, $user);
+        }
         $d = [
             'title'  => 'Dashboard',
             'level'  => $level,
@@ -95,19 +98,35 @@ final class HomeController extends BaseController
             ];
         }
 
-        if ($level === Scope::SELF && ($user['member_id'] ?? null) !== null) {
-            $d['me'] = Dashboard::member((int) $user['member_id']);
-            // Bunga yang diperoleh anggota ini (bagi hasil penabung + peminjam, sesudah cadangan) pada periode aktif; hanya angka dirinya.
-            $detail = \App\Services\ProfitReport::memberDetail($user, (int) $user['member_id'], \App\Services\ReportService::filters([], $user));
-            $d['me']['interest'] = $detail === null ? null : [
-                'total'  => (int) $detail['sum']['total'],
-                'saver'  => (int) $detail['sum']['saver'],
-                'borrower' => (int) $detail['sum']['borrower'],
-                'final'  => $detail['data']['source'] === \App\Services\ProfitReport::SOURCE_SNAPSHOT && $detail['data']['voided'] === null,
-            ];
-            $d['myTeam'] = Dashboard::memberTeamCard((int) $user['member_id']);
-        }
+        return $this->view($request, 'home', $d);
+    }
 
+    /**
+     * Dashboard Anggota: sengaja ringkas, hanya tiga angka milik anggota itu sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh).
+     * Kartu rincian pinjaman dan tabungan dicetak dari menu Laporan. Cakupan tetap dari akun (member_id), bukan dari masukan.
+     *
+     * @param array<string,mixed>|null $user
+     */
+    private function memberDashboard(Request $request, ?array $user): Response
+    {
+        $d = [
+            'title'  => 'Dashboard',
+            'level'  => Scope::SELF,
+            'period' => Dashboard::activePeriod(),
+            'month'  => month_label(date('Y-m-01')),
+        ];
+        $memberId = (int) ($user['member_id'] ?? 0);
+        if ($memberId > 0) {
+            $d['me'] = Dashboard::member($memberId);
+            // Bunga yang diperoleh anggota ini (bagi hasil penabung + peminjam, sesudah cadangan) pada periode aktif; hanya angka dirinya.
+            $detail = \App\Services\ProfitReport::memberDetail($user, $memberId, \App\Services\ReportService::filters([], $user));
+            $d['me']['interest'] = $detail === null ? null : [
+                'total'    => (int) $detail['sum']['total'],
+                'saver'    => (int) $detail['sum']['saver'],
+                'borrower' => (int) $detail['sum']['borrower'],
+                'final'    => $detail['data']['source'] === \App\Services\ProfitReport::SOURCE_SNAPSHOT && $detail['data']['voided'] === null,
+            ];
+        }
         return $this->view($request, 'home', $d);
     }
 

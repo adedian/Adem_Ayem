@@ -226,6 +226,22 @@ final class ReportController extends BaseController
         return $this->sheetView($request, (string) $params['kind'], [$sheet], $sheet, ReportService::filters([], $user), []);
     }
 
+    /**
+     * Kartu cetak milik Anggota sendiri: Kartu Rincian Pinjaman (Rekap Pinjaman) dan Kartu Rincian Tabungan dan Bunga (Tabungan Hari Raya).
+     * Anggota yang dipakai selalu member_id akun yang masuk, tidak pernah dari URL, dan MemberSheet menegakkan cakupannya lagi di SQL.
+     * @param array<string,string> $params
+     */
+    public function mySheet(Request $request, array $params = []): Response
+    {
+        $user     = Auth::user();
+        $memberId = (int) ($user['member_id'] ?? 0);
+        $sheet    = $memberId > 0 ? \App\Services\MemberSheet::build($user, $memberId) : null;
+        if ($sheet === null) {
+            $this->abort(404);
+        }
+        return $this->sheetView($request, (string) $params['kind'], [$sheet], $sheet, ReportService::filters([], $user), [], true);
+    }
+
     /** Formulir cetak massal: semua anggota dalam cakupan, bisa disaring regu atau nama. @param array<string,string> $params */
     public function sheets(Request $request, array $params = []): Response
     {
@@ -287,13 +303,17 @@ final class ReportController extends BaseController
      * @param array<string,mixed>|null $single
      * @param array<string,mixed> $filters
      * @param array<int,array{id:int,name:string}> $teams
+     * @param bool $self kartu milik Anggota sendiri (tombol dan judul khusus Anggota)
      */
-    private function sheetView(Request $request, string $kind, array $sheets, ?array $single, array $filters, array $teams): Response
+    private function sheetView(Request $request, string $kind, array $sheets, ?array $single, array $filters, array $teams, bool $self = false): Response
     {
-        $label = $kind === 'pinjaman' ? 'Rekap Pinjaman' : 'Tabungan Hari Raya';
+        $label = $self
+            ? ($kind === 'pinjaman' ? 'Kartu Rincian Pinjaman' : 'Kartu Rincian Tabungan dan Bunga')
+            : ($kind === 'pinjaman' ? 'Rekap Pinjaman' : 'Tabungan Hari Raya');
         $keep  = array_filter(['regu' => $filters['team'] > 0 ? (string) $filters['team'] : '', 'anggota' => ($filters['anggota'] ?? 0) > 0 ? (string) $filters['anggota'] : '', 'q' => $filters['q']], static fn (string $v): bool => $v !== '');
         return $this->view($request, 'laporan/lembar', [
-            'title'   => $label . ($single !== null ? ' · ' . $single['member']['name'] : ' · semua anggota'),
+            'title'   => $self ? $label : $label . ($single !== null ? ' · ' . $single['member']['name'] : ' · semua anggota'),
+            'self'    => $self,
             'viewport' => self::CARD_VIEWPORT,
             'canExport' => Gate::allows(Auth::user(), 'report.export'),
             'kind'    => $kind,

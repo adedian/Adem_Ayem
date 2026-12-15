@@ -183,6 +183,8 @@ return static function (Router $r): void {
     // Formulir cetak per anggota (Rekap Pinjaman, Tabungan Hari Raya): satu anggota, atau massal per regu/pencarian.
     $r->get('/laporan/anggota/{id:\d+}/{kind:pinjaman|tabungan}', [ReportController::class, 'sheet'], ['auth', 'can:report.view.global|report.view.team']);
     $r->get('/laporan/anggota/cetak/{kind:pinjaman|tabungan}', [ReportController::class, 'sheets'], ['auth', 'can:report.view.global|report.view.team']);
+    // Kartu cetak milik sendiri untuk Anggota: Kartu Rincian Pinjaman dan Kartu Rincian Tabungan dan Bunga. Data selalu dari member_id akun, bukan dari URL.
+    $r->get('/laporan/kartu/{kind:pinjaman|tabungan}', [ReportController::class, 'mySheet'], ['auth', 'can:report.view.self']);
     $r->get('/laporan/{key:[a-z]+}/unduh', [ReportController::class, 'download'], ['auth', 'can:report.export']);
     // Alur cetak (PDF/Excel dengan pratinjau): izin sama dengan halaman laporannya, dicek ulang di PrintController.
     $r->get('/cetak/{key:catatan|jadwal|biaya}/excel', [PrintController::class, 'excel'], ['auth', 'can:report.export']);

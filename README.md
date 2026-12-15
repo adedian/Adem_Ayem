@@ -33,7 +33,7 @@ milik koperasi dan tidak ikut repositori.
 |---|---|
 | Superadmin (kode `HEAD`) | Mengelola master data, pengguna, pengaturan; menyetujui atau menolak SEMUA transaksi; melihat semua; laporan dan audit |
 | Admin (kode `KETUA_REGU`) | Mencatat simpanan, pinjaman, angsuran, dan koreksi untuk regunya |
-| Anggota | Hanya melihat data dan laporan dirinya (tidak bisa mengubah apa pun) |
+| Anggota | Hanya melihat data dan laporan dirinya (tidak bisa mengubah apa pun). Dashboard ringkas: saldo tabungan, sisa pinjaman, bunga diperoleh. Dari menu Laporan bisa mencetak **Kartu Rincian Pinjaman** dan **Kartu Rincian Tabungan dan Bunga** miliknya sendiri |
 
 Tidak ada peran Pemeriksa: Superadmin menyetujui semua transaksi, termasuk yang ia catat sendiri sebagai Admin. Matriks izin: `config/permissions.php`.
 

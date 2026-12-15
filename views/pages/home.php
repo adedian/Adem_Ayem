@@ -3,7 +3,6 @@ use App\Core\View;
 
 $isGlobal = $level === 'all';
 $hasTeam  = isset($team);
-$hasMe    = isset($me);
 $types    = \App\Models\Transaction::TYPE_LABELS;
 $chart    = static fn (?array $c): string => $c === null ? '' : View::include('partials/chart', ['c' => $c]);
 $stat     = static fn (string $label, int $value, string $hint = '', bool $negativeIsBad = false): string =>
@@ -17,9 +16,25 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     <h2 class="hero__title">Halo, <?= e($user['name'] ?? '') ?></h2>
     <p class="hero__text">
         <?= e($roleLabel) ?><?= $period !== null ? ' · ' . e($period) : '' ?> · <?= e($month) ?>.
-        <?php if ($level === 'none'): ?>Akun Anda belum tertaut ke data anggota, jadi belum ada angka yang bisa ditampilkan. Hubungi Superadmin koperasi.<?php else: ?>Semua angka dihitung dari transaksi yang sudah disetujui.<?php endif; ?>
+        <?php if ($level === 'none' || ($level === 'self' && !isset($me))): ?>Akun Anda belum tertaut ke data anggota, jadi belum ada angka yang bisa ditampilkan. Hubungi Superadmin koperasi.<?php else: ?>Semua angka dihitung dari transaksi yang sudah disetujui.<?php endif; ?>
     </p>
 </section>
+
+<?php /* ---------- Anggota: tampilan ringkas, hanya tiga angka milik sendiri (saldo tabungan, sisa pinjaman, bunga diperoleh).
+          Kartu rincian pinjaman dan tabungan dicetak dari menu Laporan. ---------- */ ?>
+<?php if ($level === 'self'): ?>
+    <?php if (isset($me)): $bi = $me['interest'] ?? null; ?>
+    <section class="section" id="saya" aria-labelledby="saya-title">
+        <h2 class="section__title" id="saya-title">Tabungan dan pinjaman saya</h2>
+        <div class="stats">
+            <?= $stat('Saldo tabungan', (int) $me['savings']) ?>
+            <?= $stat('Sisa pinjaman', (int) $me['outstanding'], $me['loans'] === [] ? 'Tidak ada pinjaman berlaku' : '') ?>
+            <?= $stat('Bunga diperoleh', (int) ($bi['total'] ?? 0), $bi === null ? 'Belum ada bagi hasil' : ($bi['final'] ? 'Sudah ditetapkan' : 'Perkiraan') . ' · tabungan ' . money((int) $bi['saver']) . ', pinjaman ' . money((int) $bi['borrower'])) ?>
+        </div>
+    </section>
+    <?php endif; ?>
+    <?php return; ?>
+<?php endif; ?>
 
 <?php /* ---------- Ringkasan koperasi di dashboard Ketua Regu: lima angka yang SAMA dengan dashboard Superadmin (v_global_summary).
           Superadmin yang juga Ketua Regu sudah memiliki blok yang sama di bagian global, jadi tidak ditampilkan dua kali. ---------- */ ?>
@@ -194,78 +209,6 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
                     <td data-label="Tabungan" class="num"><?= e(money($m['savings'])) ?></td>
                     <td data-label="Sisa pinjaman" class="num"><?= $m['outstanding'] > 0 ? e(money($m['outstanding'])) : '<span class="muted">-</span>' ?></td>
                     <td data-label="Tunggakan" class="num"><?= $m['overdue'] > 0 ? '<span class="badge badge--ditolak">' . e(money($m['overdue'])) . '</span>' : '<span class="muted">-</span>' ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    <?php endif; ?>
-</section>
-<?php endif; ?>
-
-<?php /* ---------- saya: Anggota ---------- */ ?>
-<?php if ($hasMe): ?>
-<section class="card card--tight" id="regu-anggota">
-    <h2 class="card__title">Regu saya</h2>
-    <?php $na = '<span class="muted">Belum tersedia</span>'; ?>
-    <?php if (empty($myTeam['team'])): ?>
-        <p class="empty">Anda belum terdaftar di regu mana pun. Hubungi Superadmin koperasi.</p>
-    <?php else: ?>
-    <dl class="dl dl--contact">
-        <div><dt>Regu</dt><dd><?= e($myTeam['team']) ?></dd></div>
-        <div><dt>Ketua regu</dt><dd><?= $myTeam['leader'] !== null ? e($myTeam['leader']) : $na ?></dd></div>
-        <div><dt>Nomor HP</dt><dd><?= $myTeam['phone'] !== null ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $myTeam['phone'])) . '">' . e($myTeam['phone']) . '</a>' : $na ?></dd></div>
-        <div><dt>Nomor rekening</dt><dd><?= $myTeam['bank_account_no'] !== null ? e(trim(($myTeam['bank_name'] ?? '') . ' ' . $myTeam['bank_account_no'])) : $na ?></dd></div>
-    </dl>
-    <?php endif; ?>
-</section>
-<section class="section" id="saya">
-    <h2 class="section__title">Tabungan dan pinjaman saya</h2>
-    <div class="stats">
-        <?= $stat('Saldo tabungan', $me['savings']) ?>
-        <?= $stat('Sisa pinjaman', $me['outstanding'], $me['loans'] === [] ? 'Tidak ada pinjaman berlaku' : '') ?>
-        <?= $stat('Cicilan berikutnya', $me['next']['remaining'] ?? 0, $me['next'] !== null ? 'Jatuh tempo ' . date_id($me['next']['due_date']) : 'Tidak ada tagihan') ?>
-        <?= $stat('Tunggakan', $me['overdue'], $me['overdue'] > 0 ? 'Cicilan lewat jatuh tempo' : 'Tidak ada tunggakan') ?>
-        <?php if (!empty($me['interest'])): $bi = $me['interest']; ?>
-            <?= $stat('Bunga diperoleh', $bi['total'], ($bi['final'] ? 'Sudah ditetapkan' : 'Perkiraan') . ' · tabungan ' . money($bi['saver']) . ', pinjaman ' . money($bi['borrower'])) ?>
-        <?php endif; ?>
-    </div>
-</section>
-
-<section class="charts">
-    <?= $chart($flowCharts['flow']) ?>
-    <?= $chart($flowCharts['growth']) ?>
-</section>
-
-<section class="card">
-    <h2 class="card__title">Rincian simpanan</h2>
-    <?php if ($me['byKind'] === []): ?>
-        <p class="empty">Belum ada simpanan yang disetujui.</p>
-    <?php else: $kindLabels = \App\Services\SavingService::KIND_LABELS; ?>
-        <dl class="dl">
-            <?php foreach ($me['byKind'] as $kind => $total): ?>
-                <div><dt><?= e($kindLabels[$kind] ?? $kind) ?></dt><dd><?= e(money((int) $total)) ?></dd></div>
-            <?php endforeach; ?>
-        </dl>
-    <?php endif; ?>
-</section>
-
-<section class="card">
-    <h2 class="card__title">Pinjaman saya</h2>
-    <?php if ($me['loans'] === []): ?>
-        <p class="empty">Tidak ada pinjaman yang berlaku.</p>
-    <?php else: ?>
-    <div class="table-wrap">
-        <table class="table table--stack">
-            <thead><tr><th>Pinjaman</th><th class="num">Total tagihan</th><th class="num">Terbayar</th><th class="num">Sisa</th><th>Status</th></tr></thead>
-            <tbody>
-            <?php foreach ($me['loans'] as $l): ?>
-                <tr>
-                    <td data-label="Pinjaman"><a href="<?= e(url('/transaksi/' . (int) $l['transaction_id'])) ?>"><?= e($l['loan_no']) ?></a></td>
-                    <td data-label="Total tagihan" class="num"><?= e(money((int) $l['total_due'])) ?></td>
-                    <td data-label="Terbayar" class="num"><?= e(money((int) $l['paid'])) ?></td>
-                    <td data-label="Sisa" class="num"><strong><?= e(money((int) $l['outstanding'])) ?></strong></td>
-                    <td data-label="Status"><?= $l['loan_status'] === 'LUNAS' ? '<span class="badge badge--disetujui">Lunas</span>' : '<span class="badge badge--menunggu-validasi">Aktif</span>' ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
