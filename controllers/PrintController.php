@@ -116,8 +116,8 @@ final class PrintController extends BaseController
             }
             return InstallmentScheduleService::report($user, InstallmentScheduleService::filters($request->query, $user));
         }
-        if ($key === 'biaya') {   // bukti satu biaya (?id=): hanya yang berhak mencatat biaya (Superadmin)
-            if (!Gate::allows($user, 'expense.manage')) {
+        if ($key === 'biaya') {   // bukti satu biaya (?id=): hanya yang berhak mencatat biaya (Superadmin) atau melihatnya (Bendahara)
+            if (!Gate::allows($user, 'expense.manage') && !Gate::allows($user, 'expense.view')) {
                 $this->abort(403);
             }
             return \App\Services\ExpenseService::report((int) ($request->query['id'] ?? 0)) ?? $this->abort(404);

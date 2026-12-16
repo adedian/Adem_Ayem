@@ -8,6 +8,7 @@
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
+    <?php if (can('option.manage')): ?>
     <form class="form form--wide" method="post" action="<?= e(url('/master/periode')) ?>" novalidate>
         <?= csrf_field() ?>
         <div class="form__row">
@@ -18,6 +19,7 @@
         </div>
         <div class="actions"><button type="submit" class="btn btn--primary">Buat periode</button></div>
     </form>
+    <?php endif; ?>
 
     <?php if ($periods === []): ?>
         <p class="muted">Belum ada periode. Buat di atas, atau ketik bulannya langsung di dropdown Bulan saat mencatat transaksi.</p>
@@ -33,7 +35,7 @@
                     <td data-label="Bulan" class="num"><?= (int) $p['months'] ?></td>
                     <td data-label="Transaksi" class="num"><?= (int) $p['trx_count'] ?></td>
                     <td data-label="Status"><span class="badge badge--<?= $p['status'] === 'AKTIF' ? 'disetujui' : 'draft' ?>"><?= $p['status'] === 'AKTIF' ? 'Aktif' : 'Ditutup' ?></span></td>
-                    <td class="cell-actions"><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/periode/' . (int) $p['id'])) ?>">Atur pertemuan</a></td>
+                    <td class="cell-actions"><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/periode/' . (int) $p['id'])) ?>"><?= can('option.manage') ? 'Atur pertemuan' : 'Lihat pertemuan' ?></a></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

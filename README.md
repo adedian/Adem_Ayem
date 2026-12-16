@@ -32,6 +32,7 @@ milik koperasi dan tidak ikut repositori.
 | Peran | Ringkas |
 |---|---|
 | Superadmin (kode `HEAD`) | Mengelola master data, pengguna, pengaturan; menyetujui atau menolak SEMUA transaksi; melihat semua; laporan dan audit |
+| Bendahara (kode `BENDAHARA`) | Semua akses, **tanpa edit**: melihat semua data, transaksi, laporan, master, pencairan, biaya, validasi, dan audit seperti Superadmin, tetapi tidak bisa mencatat, memvalidasi, menghapus, mengatur, atau mengelola akun (tombol ubah disembunyikan, formulir tampil baca-saja, dan semua rute tulis ditolak 403). Tidak melihat Catatan Internal Superadmin. Migrasi `024_role_bendahara.sql`; pasangan izin baca `*.view` di `config/permissions.php` |
 | Admin (kode `KETUA_REGU`) | Mencatat simpanan, pinjaman, angsuran, dan koreksi untuk regunya |
 | Anggota | Hanya melihat data dan laporan dirinya (tidak bisa mengubah apa pun). Dashboard ringkas: saldo tabungan, sisa pinjaman, bunga diperoleh. Dari menu Laporan bisa mencetak **Kartu Rincian Pinjaman** dan **Kartu Rincian Tabungan dan Bunga** miliknya sendiri |
 

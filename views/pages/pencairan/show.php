@@ -84,6 +84,8 @@ $receivedSum = (int) array_sum(array_map(static fn (array $l): int => $l['receiv
                         <td data-label="Penerimaan">
                             <?php if ($l['received_on'] !== null): ?>
                                 <span class="badge badge--disetujui">Diterima <?= e(date_id((string) $l['received_on'])) ?></span> <span class="muted">dicatat <?= e((string) ($l['received_by'] ?? '-')) ?><?= $l['received_note'] !== null && $l['received_note'] !== '' ? ' · ' . e((string) $l['received_note']) : '' ?></span>
+                            <?php elseif (!can('payout.manage')): ?>
+                                <span class="muted">Belum diterima</span>
                             <?php else: ?>
                                 <form method="post" action="<?= e(url('/pencairan/' . (int) $p['id'] . '/terima')) ?>" class="toolbar">
                                     <?= csrf_field() ?>
@@ -102,7 +104,7 @@ $receivedSum = (int) array_sum(array_map(static fn (array $l): int => $l['receiv
     <?php endif; ?>
 </section>
 
-<?php if (!$voided): ?>
+<?php if (!$voided && can('payout.manage')): ?>
 <section class="card no-print">
     <h2 class="card__title">Batalkan pencairan</h2>
     <?php if ($received > 0): ?>

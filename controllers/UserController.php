@@ -45,6 +45,7 @@ final class UserController extends BaseController
         'ketua-regu' => ['label' => 'Ketua Regu', 'hint' => 'Akun admin regu; tertaut ke anggota yang memimpin regu aktif.', 'role' => 'KETUA_REGU'],
         'anggota'    => ['label' => 'Anggota', 'hint' => 'Akun anggota koperasi; hanya melihat data miliknya.', 'role' => 'ANGGOTA'],
         'superadmin' => ['label' => 'Superadmin', 'hint' => 'Pengelola sistem dengan akses penuh.', 'role' => 'HEAD'],
+        'bendahara'  => ['label' => 'Bendahara', 'hint' => 'Melihat semua data dan laporan, tanpa hak mengubah apa pun.', 'role' => 'BENDAHARA'],
     ];
 
     /** Satu pengguna masuk satu kelompok: Superadmin lebih dulu, lalu Ketua Regu, selebihnya Anggota. */
@@ -53,6 +54,9 @@ final class UserController extends BaseController
         $roles = explode(',', $roleCodes);
         if (in_array('HEAD', $roles, true)) {
             return 'superadmin';
+        }
+        if (in_array('BENDAHARA', $roles, true)) {
+            return 'bendahara';
         }
         return in_array('KETUA_REGU', $roles, true) ? 'ketua-regu' : 'anggota';
     }

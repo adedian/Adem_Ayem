@@ -64,30 +64,30 @@ return static function (Router $r): void {
     // Master data: regu
     $r->get('/master/kode', [CodeController::class, 'index'], ['auth', 'can:member.manage|team_leader.manage']);
     $r->post('/master/kode', [CodeController::class, 'update'], ['auth', 'can:member.manage|team_leader.manage']);
-    $r->get('/master/ketua-regu', [TeamController::class, 'index'], ['auth', 'can:team_leader.manage']);
+    $r->get('/master/ketua-regu', [TeamController::class, 'index'], ['auth', 'can:team_leader.manage|team_leader.view']);
     $r->get('/master/ketua-regu/baru', [TeamController::class, 'create'], ['auth', 'can:team_leader.manage']);
     $r->post('/master/ketua-regu', [TeamController::class, 'store'], ['auth', 'can:team_leader.manage']);
     $r->get('/master/ketua-regu/{id:\d+}/ubah', [TeamController::class, 'edit'], ['auth', 'can:team_leader.manage']);
     $r->post('/master/ketua-regu/{id:\d+}', [TeamController::class, 'update'], ['auth', 'can:team_leader.manage']);
 
     // Master data: pilihan dropdown (kategori biaya, blok / alamat). Tambah cepat dari formulir ada di /api/pilihan dan /api/regu.
-    $r->get('/master/pilihan', [OptionController::class, 'index'], ['auth', 'can:option.manage']);
+    $r->get('/master/pilihan', [OptionController::class, 'index'], ['auth', 'can:option.manage|option.view']);
     $r->post('/master/pilihan', [OptionController::class, 'store'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}', [OptionController::class, 'update'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}/status', [OptionController::class, 'setStatus'], ['auth', 'can:option.manage']);
     $r->post('/master/pilihan/{id:\d+}/hapus', [OptionController::class, 'destroy'], ['auth', 'can:option.manage']);
 
     // Master Data: halaman induk (kartu menuju tiap master). Tiap master tetap dijaga izinnya sendiri.
-    $r->get('/master', [MasterController::class, 'index'], ['auth', 'can:team_leader.manage|member.view.all|member.view.team|user.manage|option.manage|settings.manage']);
+    $r->get('/master', [MasterController::class, 'index'], ['auth', 'can:team_leader.manage|team_leader.view|member.view.all|member.view.team|user.manage|user.view|option.manage|option.view|settings.manage|settings.view']);
 
     // Master data: periode (12 bulan) dan bulan setoran. Tambah cepat dari dropdown bulan di /api/bulan.
-    $r->get('/master/periode', [PeriodController::class, 'index'], ['auth', 'can:option.manage']);
+    $r->get('/master/periode', [PeriodController::class, 'index'], ['auth', 'can:option.manage|option.view']);
     $r->post('/master/periode', [PeriodController::class, 'store'], ['auth', 'can:option.manage']);
-    $r->get('/master/periode/{id:\d+}', [PeriodController::class, 'show'], ['auth', 'can:option.manage']);
+    $r->get('/master/periode/{id:\d+}', [PeriodController::class, 'show'], ['auth', 'can:option.manage|option.view']);
     $r->post('/master/periode/{id:\d+}/pertemuan', [PeriodController::class, 'saveMeetings'], ['auth', 'can:option.manage']);
 
     // Master data: pengguna
-    $r->get('/master/pengguna', [UserController::class, 'index'], ['auth', 'can:user.manage']);
+    $r->get('/master/pengguna', [UserController::class, 'index'], ['auth', 'can:user.manage|user.view']);
     $r->get('/master/pengguna/baru', [UserController::class, 'create'], ['auth', 'can:user.manage']);
     $r->post('/master/pengguna', [UserController::class, 'store'], ['auth', 'can:user.manage']);
     $r->get('/master/pengguna/{id:\d+}/ubah', [UserController::class, 'edit'], ['auth', 'can:user.manage']);
@@ -152,12 +152,12 @@ return static function (Router $r): void {
     $r->post('/informasi/{id:\d+}', [AnnouncementController::class, 'update'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
     $r->post('/informasi/{id:\d+}/hapus', [AnnouncementController::class, 'destroy'], ['auth', 'can:announcement.manage.all|announcement.manage.team']);
     $r->get('/transaksi/catatan', [NoteController::class, 'index'], ['auth', 'can:transaction.view.all|transaction.view.team']);
-    $r->get('/transaksi/dihapus', [TransactionController::class, 'deleted'], ['auth', 'can:transaction.delete']);
+    $r->get('/transaksi/dihapus', [TransactionController::class, 'deleted'], ['auth', 'can:transaction.delete|deletion.view']);
     $r->get('/transaksi/{id:\d+}', [TransactionController::class, 'show'], ['auth', $viewTrx]);
 
     // Validasi transaksi (Superadmin). Kewenangan per transaksi ditegakkan lagi di ValidationService.
-    $r->get('/validasi', [ValidationController::class, 'queue'], ['auth', 'can:transaction.validate']);
-    $r->get('/validasi/riwayat', [ValidationController::class, 'history'], ['auth', 'can:transaction.validate']);
+    $r->get('/validasi', [ValidationController::class, 'queue'], ['auth', 'can:transaction.validate|validation.view']);
+    $r->get('/validasi/riwayat', [ValidationController::class, 'history'], ['auth', 'can:transaction.validate|validation.view']);
     // Validasi massal: setujui banyak sekaligus; tiap transaksi tetap lewat aturan persetujuan satuan.
     $r->post('/validasi/massal', [ValidationController::class, 'bulk'], ['auth', 'can:transaction.validate']);
     $r->post('/validasi/{id:\d+}/setujui', [ValidationController::class, 'approve'], ['auth', 'can:transaction.validate']);
@@ -197,9 +197,9 @@ return static function (Router $r): void {
     $r->get('/cetak/{key:[a-z]+}/pdf', [PrintController::class, 'pdf'], ['auth', 'can:report.view.global|report.view.team|report.view.self|transaction.view.all|transaction.view.team|transaction.view.self']);
 
     // Biaya operasional (Superadmin), dibebankan ke Kas SHU. Validasi tetap lewat /validasi.
-    $r->get('/biaya', [BiayaController::class, 'index'], ['auth', 'can:expense.manage']);
+    $r->get('/biaya', [BiayaController::class, 'index'], ['auth', 'can:expense.manage|expense.view']);
     $r->get('/biaya/baru', [BiayaController::class, 'create'], ['auth', 'can:expense.manage']);
-    $r->get('/biaya/{id:\d+}', [BiayaController::class, 'show'], ['auth', 'can:expense.manage']);
+    $r->get('/biaya/{id:\d+}', [BiayaController::class, 'show'], ['auth', 'can:expense.manage|expense.view']);
     $r->post('/biaya', [BiayaController::class, 'store'], ['auth', 'can:expense.manage']);
     $r->get('/biaya/{id:\d+}/ubah', [BiayaController::class, 'edit'], ['auth', 'can:expense.manage']);
     $r->post('/biaya/{id:\d+}', [BiayaController::class, 'update'], ['auth', 'can:expense.manage']);
@@ -207,11 +207,11 @@ return static function (Router $r): void {
     $r->post('/biaya/{id:\d+}/batal', [BiayaController::class, 'cancel'], ['auth', 'can:expense.manage']);
 
     // Pencairan Akhir (Superadmin). Disusun dari snapshot bagi hasil; hanya-tambah, pembatalan wajib beralasan.
-    $r->get('/pencairan', [PayoutController::class, 'index'], ['auth', 'can:payout.manage']);
+    $r->get('/pencairan', [PayoutController::class, 'index'], ['auth', 'can:payout.manage|payout.view']);
     $r->get('/pencairan/baru', [PayoutController::class, 'create'], ['auth', 'can:payout.manage']);
     $r->post('/pencairan', [PayoutController::class, 'store'], ['auth', 'can:payout.manage']);
-    $r->get('/pencairan/{id:\d+}', [PayoutController::class, 'show'], ['auth', 'can:payout.manage']);
-    $r->get('/pencairan/{id:\d+}/unduh', [PayoutController::class, 'download'], ['auth', 'can:payout.manage']);   // unduhan juga butuh report.export (dicek di controller)
+    $r->get('/pencairan/{id:\d+}', [PayoutController::class, 'show'], ['auth', 'can:payout.manage|payout.view']);
+    $r->get('/pencairan/{id:\d+}/unduh', [PayoutController::class, 'download'], ['auth', 'can:payout.manage|payout.view']);   // unduhan juga butuh report.export (dicek di controller)
     $r->post('/pencairan/{id:\d+}/terima', [PayoutController::class, 'receive'], ['auth', 'can:payout.manage']);
     $r->post('/pencairan/{id:\d+}/batal', [PayoutController::class, 'void'], ['auth', 'can:payout.manage']);
 
@@ -221,11 +221,11 @@ return static function (Router $r): void {
     $r->get('/sistem/audit/{id:\d+}', [AuditController::class, 'show'], ['auth', 'can:audit.view']);
 
     // Komponen pembagian bunga (Superadmin): versi baru berlaku mulai bulan tertentu, versi lama tidak berubah.
-    $r->get('/sistem/pembagian-bunga', [ProfitConfigController::class, 'index'], ['auth', 'can:settings.manage']);
+    $r->get('/sistem/pembagian-bunga', [ProfitConfigController::class, 'index'], ['auth', 'can:settings.manage|settings.view']);
     $r->post('/sistem/pembagian-bunga', [ProfitConfigController::class, 'store'], ['auth', 'can:settings.manage']);
 
     // Pengaturan koperasi
-    $r->get('/sistem/pengaturan', [SettingController::class, 'index'], ['auth', 'can:settings.manage']);
+    $r->get('/sistem/pengaturan', [SettingController::class, 'index'], ['auth', 'can:settings.manage|settings.view']);
     $r->post('/sistem/pengaturan', [SettingController::class, 'update'], ['auth', 'can:settings.manage']);
     $r->post('/sistem/pengaturan/jatuh-tempo', [SettingController::class, 'reapplyDue'], ['auth', 'can:settings.manage']);
 

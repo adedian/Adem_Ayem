@@ -1,6 +1,7 @@
 <?php
 /** Pilihan master. Parameter: $kinds (jenis => konfigurasi), $kind (jenis terpilih), $rows (pilihan + pemakaian), $errors. */
 $cfg = $kinds[$kind];
+$canEdit = can('option.manage');   // Bendahara hanya melihat daftar
 ?>
 <section class="card">
     <div class="card__head">
@@ -18,6 +19,7 @@ $cfg = $kinds[$kind];
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
+    <?php if ($canEdit): ?>
     <form class="toolbar" method="post" action="<?= e(url('/master/pilihan')) ?>" novalidate>
         <?= csrf_field() ?>
         <input type="hidden" name="kind" value="<?= e($kind) ?>">
@@ -25,7 +27,8 @@ $cfg = $kinds[$kind];
         <input id="opt_new" class="input toolbar__search" type="text" name="name" value="<?= e($old['name'] ?? '') ?>" maxlength="<?= (int) $cfg['max'] ?>" placeholder="Nama <?= e($cfg['short']) ?> baru" autocomplete="off"<?= !empty($errors['name']) ? ' aria-invalid="true" aria-describedby="opt_new_err"' : '' ?>>
         <button type="submit" class="btn btn--primary">Tambah</button>
     </form>
-    <?php if (!empty($errors['name'])): ?><small class="field__error" id="opt_new_err"><?= e($errors['name']) ?></small><?php endif; ?>
+    <?php endif; ?>
+    <?php if ($canEdit && !empty($errors['name'])): ?><small class="field__error" id="opt_new_err"><?= e($errors['name']) ?></small><?php endif; ?>
 
     <?php if ($rows === []): ?>
         <p class="muted">Belum ada <?= e($cfg['short']) ?>. Tambahkan di atas, atau langsung dari formulirnya.</p>
@@ -37,7 +40,7 @@ $cfg = $kinds[$kind];
             <?php foreach ($rows as $r): $locked = (int) $r['used'] > 0; ?>
                 <tr>
                     <td data-label="Nama">
-                        <?php if ($locked): ?>
+                        <?php if ($locked || !$canEdit): ?>
                             <strong><?= e($r['name']) ?></strong>
                         <?php else: ?>
                             <form class="opt-rename" method="post" action="<?= e(url('/master/pilihan/' . (int) $r['id'])) ?>">
@@ -51,6 +54,7 @@ $cfg = $kinds[$kind];
                     <td data-label="Dipakai" class="num"><?= $locked ? (int) $r['used'] . ' data' : '<span class="muted">Belum</span>' ?></td>
                     <td data-label="Status"><span class="badge badge--<?= $r['is_active'] ? 'disetujui' : 'draft' ?>"><?= $r['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
                     <td class="cell-actions">
+                        <?php if ($canEdit): ?>
                         <form class="inline" method="post" action="<?= e(url('/master/pilihan/' . (int) $r['id'] . '/status')) ?>">
                             <?= csrf_field() ?><input type="hidden" name="active" value="<?= $r['is_active'] ? '0' : '1' ?>">
                             <button type="submit" class="btn btn--secondary btn--sm"><?= $r['is_active'] ? 'Nonaktifkan' : 'Aktifkan' ?></button>
@@ -60,6 +64,7 @@ $cfg = $kinds[$kind];
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn btn--secondary btn--sm" data-confirm="Hapus &quot;<?= e($r['name']) ?>&quot; dari daftar?">Hapus</button>
                             </form>
+                        <?php endif; ?>
                         <?php endif; ?>
                     </td>
                 </tr>

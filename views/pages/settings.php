@@ -1,5 +1,7 @@
+<?php $canEdit = can('settings.manage');   // Bendahara melihat pengaturan, tanpa bisa menyimpan ?>
 <form method="post" action="<?= e(url('/sistem/pengaturan')) ?>" novalidate class="settings">
     <?= csrf_field() ?>
+    <fieldset class="ro-set"<?= $canEdit ? '' : ' disabled' ?>>
 
     <?php foreach ($groups as $group => $defs): ?>
         <section class="card">
@@ -24,11 +26,14 @@
             <?php endforeach; ?>
         </section>
     <?php endforeach; ?>
+    </fieldset>
 
+    <?php if ($canEdit): ?>
     <div class="actions actions--sticky">
         <button type="submit" class="btn btn--primary">Simpan pengaturan</button>
         <span class="muted">Setiap perubahan tercatat di audit log.</span>
     </div>
+    <?php endif; ?>
 </form>
 
 <section class="card">
@@ -36,6 +41,8 @@
     <p class="muted">Memindahkan tanggal jatuh tempo cicilan yang belum ada pembayarannya ke aturan di atas (di bulan jatuh tempo cicilannya, yaitu bulan pinjaman + n; tanggal lama yang mengikuti tanggal validasi ikut dikoreksi). Cicilan yang sudah dibayar, jumlah tagihan, dan riwayat tidak diubah.</p>
     <?php if ($duePlan['changes'] === []): ?>
         <p>Semua cicilan yang belum dibayar sudah sesuai aturan. Tidak ada yang perlu digeser.</p>
+    <?php elseif (!$canEdit): ?>
+        <p><strong><?= (int) count($duePlan['changes']) ?> cicilan</strong> di <strong><?= (int) $duePlan['loans'] ?> pinjaman</strong> belum sesuai aturan jatuh tempo. Hanya Superadmin yang bisa menerapkannya.</p>
     <?php else: ?>
         <p><strong><?= (int) count($duePlan['changes']) ?> cicilan</strong> di <strong><?= (int) $duePlan['loans'] ?> pinjaman</strong> akan bergeser<?= $duePlan['become_late'] > 0 ? '; <strong>' . (int) $duePlan['become_late'] . ' cicilan</strong> akan langsung berstatus Terlambat karena tanggal barunya sudah lewat' : '' ?>.</p>
         <form method="post" action="<?= e(url('/sistem/pengaturan/jatuh-tempo')) ?>">

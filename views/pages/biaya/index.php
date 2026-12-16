@@ -4,7 +4,7 @@
 <section class="card">
     <div class="card__head">
         <h2 class="card__title">Biaya <span class="muted">· <?= count($rows) ?></span></h2>
-        <a class="btn btn--primary" href="<?= e(url('/biaya/baru')) ?>">Catat biaya</a>
+        <?php if (can('expense.manage')): ?><a class="btn btn--primary" href="<?= e(url('/biaya/baru')) ?>">Catat biaya</a><?php endif; ?>
     </div>
     <p class="muted">Biaya operasional (buku tabungan, cetak laporan, dan sejenisnya) dibebankan ke Kas SHU. Biaya baru memengaruhi kas dan Kas SHU setelah disetujui di Validasi; draft dan yang menunggu belum dihitung.</p>
 

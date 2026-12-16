@@ -27,7 +27,7 @@ $checked = (array) ($values['roles'] ?? []);
             <?php endforeach; ?>
             <small class="field__hint">
                 <?php if ($isSelf): ?>Anda tidak bisa mengubah peran akun Anda sendiri.<?php else: ?>
-                    Superadmin menyetujui transaksi dan mengelola data. Admin (ketua regu) mencatat transaksi regunya dan harus ditautkan ke anggota yang memimpin regu. Anggota hanya bisa melihat data dirinya dan harus ditautkan ke data anggota.<?php endif; ?>
+                    Superadmin menyetujui transaksi dan mengelola data. Bendahara melihat semua data dan laporan tetapi tidak bisa mengubah apa pun. Admin (ketua regu) mencatat transaksi regunya dan harus ditautkan ke anggota yang memimpin regu. Anggota hanya bisa melihat data dirinya dan harus ditautkan ke data anggota.<?php endif; ?>
             </small>
             <?php if (!empty($errors['roles'])): ?><small class="field__error"><?= e($errors['roles']) ?></small><?php endif; ?>
         </fieldset>

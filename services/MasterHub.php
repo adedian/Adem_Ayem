@@ -50,16 +50,16 @@ final class MasterHub
     {
         $n = static fn (string $sql): int => (int) (Database::select($sql)[0]['n'] ?? 0);
         $stats = [];
-        if (Gate::allows($user, 'team_leader.manage')) {
+        if (Gate::allows($user, 'team_leader.manage') || Gate::allows($user, 'team_leader.view')) {
             $stats[] = ['label' => 'Regu', 'value' => $n('SELECT COUNT(*) AS n FROM team_leaders WHERE is_active = 1'), 'hint' => 'regu aktif'];
         }
         if (Gate::allows($user, 'member.view.all')) {
             $stats[] = ['label' => 'Anggota', 'value' => $n("SELECT COUNT(*) AS n FROM members WHERE deleted_at IS NULL AND status = 'AKTIF'"), 'hint' => 'anggota aktif'];
         }
-        if (Gate::allows($user, 'user.manage')) {
+        if (Gate::allows($user, 'user.manage') || Gate::allows($user, 'user.view')) {
             $stats[] = ['label' => 'Pengguna', 'value' => $n('SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL AND is_active = 1'), 'hint' => 'akun aktif'];
         }
-        if (Gate::allows($user, 'option.manage')) {
+        if (Gate::allows($user, 'option.manage') || Gate::allows($user, 'option.view')) {
             $stats[] = ['label' => 'Periode', 'value' => $n('SELECT COUNT(*) AS n FROM periods'), 'hint' => $n('SELECT COUNT(*) AS n FROM period_months') . ' bulan setoran'];
             $stats[] = ['label' => 'Pilihan Master', 'value' => $n('SELECT COUNT(*) AS n FROM master_options WHERE is_active = 1'), 'hint' => 'kategori biaya, blok, lokasi'];
         }

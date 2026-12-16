@@ -123,7 +123,14 @@ check('gate: anggota TIDAK input transaksi', !Gate::allows($anggota, 'transactio
 check('gate: ketua regu input transaksi', Gate::allows($ketua, 'transaction.create'));
 check('gate: head (Superadmin) boleh mencatat transaksi untuk regu mana pun', Gate::allows($head, 'transaction.create'));
 check('gate: peran PEMERIKSA sudah dihapus: tidak punya izin apa pun (validasi, audit, ekspor, pengaturan)', !Gate::allows($bekas, 'transaction.validate') && !Gate::allows($bekas, 'audit.view') && !Gate::allows($bekas, 'report.export') && !Gate::allows($bekas, 'settings.manage') && !Gate::allows($bekas, 'dashboard.view'));
-check('gate: hanya tiga peran bagi pengguna: Superadmin (HEAD), Admin (KETUA_REGU), Anggota; tanpa Pemeriksa', array_keys((array) Config::get('permissions.labels')) === ['HEAD', 'KETUA_REGU', 'ANGGOTA'] && array_keys((array) Config::get('permissions.roles')) === ['HEAD', 'KETUA_REGU', 'ANGGOTA'] && Config::get('permissions.labels.HEAD') === 'Superadmin' && Config::get('permissions.labels.KETUA_REGU') === 'Admin');
+check('gate: empat peran bagi pengguna: Superadmin (HEAD), Admin (KETUA_REGU), Anggota, Bendahara; tanpa Pemeriksa', array_keys((array) Config::get('permissions.labels')) === ['HEAD', 'KETUA_REGU', 'ANGGOTA', 'BENDAHARA'] && array_keys((array) Config::get('permissions.roles')) === ['HEAD', 'KETUA_REGU', 'BENDAHARA', 'ANGGOTA'] && Config::get('permissions.labels.HEAD') === 'Superadmin' && Config::get('permissions.labels.KETUA_REGU') === 'Admin' && Config::get('permissions.labels.BENDAHARA') === 'Bendahara');
+$bendahara = ['roles' => ['BENDAHARA']];
+$tulis = ['transaction.create', 'transaction.validate', 'transaction.delete', 'transaction.revise_approved', 'member.manage', 'user.manage', 'team_leader.manage', 'settings.manage', 'option.manage',
+          'expense.manage', 'payout.manage', 'profit.snapshot', 'internal_note.manage', 'announcement.manage.all', 'announcement.manage.team', 'due.notify'];
+check('gate: Bendahara baca saja: tidak punya SATU pun izin mengubah (catat, validasi, hapus, kelola, atur, snapshot)', array_filter($tulis, static fn (string $p): bool => Gate::allows($bendahara, $p)) === []);
+$lihat = ['dashboard.view', 'member.view.all', 'transaction.view.all', 'report.view.global', 'report.view.shu', 'report.export', 'audit.view', 'team_leader.view', 'user.view', 'option.view', 'settings.view', 'expense.view', 'payout.view', 'validation.view', 'deletion.view', 'announcement.view'];
+check('gate: Bendahara boleh MELIHAT semua data, laporan, dan master (cakupan seluruh koperasi)', array_filter($lihat, static fn (string $p): bool => !Gate::allows($bendahara, $p)) === [] && \App\Services\Scope::level($bendahara, 'transaction') === 'all' && \App\Services\Scope::level($bendahara, 'member') === 'all');
+check('gate: izin baca-saja tidak ada di Superadmin-saja secara terbalik: Ketua Regu dan Anggota tidak mendapat izin *.view master', !Gate::allows($ketua, 'user.view') && !Gate::allows($anggota, 'settings.view') && !Gate::allows($ketua, 'expense.view'));
 check('gate: Anggota hanya melihat (izin .self dan tanpa izin tulis, validasi, kelola, ekspor)', Gate::allows($anggota, 'transaction.view.self') && Gate::allows($anggota, 'member.view.self') && Gate::allows($anggota, 'report.view.self')
     && !Gate::allows($anggota, 'transaction.create') && !Gate::allows($anggota, 'transaction.validate') && !Gate::allows($anggota, 'member.manage') && !Gate::allows($anggota, 'user.manage') && !Gate::allows($anggota, 'settings.manage') && !Gate::allows($anggota, 'report.export') && !Gate::allows($anggota, 'transaction.view.all') && !Gate::allows($anggota, 'transaction.view.team'));
 check('gate: peran ganda digabung', Gate::allows($purwati, 'transaction.validate') && Gate::allows($purwati, 'transaction.create'));
@@ -374,7 +381,7 @@ foreach ($trxRoutes as $route) {
 }
 check('struktur: ' . count($trxRoutes) . ' route transaksi; tulis/ubah HANYA can:transaction.create (Superadmin/Anggota tidak bisa)', count($trxRoutes) === 23 && $writeOk);   // ubah-tervalidasi (2 route) diperiksa terpisah di bawah
 check('struktur: route baca transaksi memakai izin lihat (all|team|self), tanpa izin tulis', $readOk);
-check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat penghapusan can:transaction.delete; catatan can:transaction.view.all|team (tanpa anggota)', (function () use ($trxExtra): bool {
+check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat penghapusan can:transaction.delete|deletion.view (baca saja); catatan can:transaction.view.all|team (tanpa anggota)', (function () use ($trxExtra): bool {
     $seen = 0;
     foreach ($trxExtra as $route) {
         $can = array_values(array_filter($route['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:')));
@@ -383,7 +390,7 @@ check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat peng
             if ($route['method'] !== 'POST' || $can !== ['can:transaction.delete']) { return false; }
         } elseif (str_contains($route['regex'], '/dihapus')) {
             $seen++;
-            if ($route['method'] !== 'GET' || $can !== ['can:transaction.delete']) { return false; }
+            if ($route['method'] !== 'GET' || $can !== ['can:transaction.delete|deletion.view']) { return false; }   // Bendahara boleh melihat riwayat, tidak menghapus
         } elseif (str_contains($route['regex'], '/catatan')) {
             $seen++;
             if ($route['method'] !== 'GET' || $can !== ['can:transaction.view.all|transaction.view.team']) { return false; }
@@ -424,7 +431,8 @@ check('kalkulator: masukan tidak sah ditolak', (function (): bool {
 })());
 check('route: /transaksi/angsuran/tagihan dan /baru tidak tertelan rute lain', $guard->match('GET', '/transaksi/angsuran/tagihan')['handler'][1] === 'dues' && $guard->match('GET', '/transaksi/angsuran/baru')['handler'][1] === 'createPayment' && $guard->match('POST', '/transaksi/angsuran/9')['handler'][1] === 'updatePayment' && $guard->match('GET', '/transaksi/angsuran/9/ubah')['handler'][1] === 'editPayment');
 $valRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_contains($r['regex'], '/validasi')));
-check('struktur: 7 route validasi (antrean, riwayat, setujui, tolak, ubah GET+POST, validasi massal), SEMUA hanya can:transaction.validate (Ketua Regu dan Anggota tidak bisa)', count($valRoutes) === 7 && count(array_filter($valRoutes, static fn (array $r): bool => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === ['can:transaction.validate'])) === 7);
+check('struktur: 7 route validasi (antrean, riwayat, setujui, tolak, ubah GET+POST, validasi massal), hanya can:transaction.validate; hanya dua GET baca (antrean, riwayat) yang juga terbuka bagi can validation.view (Bendahara baca saja)', count($valRoutes) === 7 && count(array_filter($valRoutes, static fn (array $r): bool => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === ['can:transaction.validate'])) === 5
+    && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'GET' && array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === ['can:transaction.validate|validation.view'])) === 2);
 check('struktur: aksi setujui, tolak, simpan ubah, dan validasi massal hanya POST', count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4 && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST' && str_contains($r['regex'], 'massal'))) === 1 && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST' && (str_contains($r['regex'], 'setujui') || str_contains($r['regex'], 'tolak')))) === 2);
 check('izin: hanya Superadmin (HEAD) yang punya transaction.validate; Admin (ketua regu), Anggota, dan peran Pemeriksa lama tidak; Superadmin ikut punya izin mencatat', Gate::allows(['roles' => ['HEAD']], 'transaction.validate') && !Gate::allows(['roles' => ['KETUA_REGU']], 'transaction.validate') && !Gate::allows(['roles' => ['ANGGOTA']], 'transaction.validate') && !Gate::allows(['roles' => ['PEMERIKSA']], 'transaction.validate') && Gate::allows(['roles' => ['HEAD']], 'transaction.create'));
 // ---- Laporan (Phase 12): hanya baca; unduhan hanya report.export ----
@@ -445,12 +453,14 @@ check('struktur: satu-satunya route laporan yang mengubah data (tetapkan dan bat
     return $posts === 2;
 })() && Gate::allows(['roles' => ['HEAD']], 'profit.snapshot') && !Gate::allows(['roles' => ['KETUA_REGU']], 'profit.snapshot') && !Gate::allows(['roles' => ['ANGGOTA']], 'profit.snapshot'));
 $expRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/biaya')));
-check('struktur: 8 route Biaya (4 GET: daftar, baru, rincian, ubah; 4 POST), SEMUA auth + HANYA can:expense.manage; hanya Superadmin (HEAD) yang punya izinnya, dan HEAD (selain mencatat transaksi) punya transaction.create', count($expRoutes) === 8 && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4
-    && count(array_filter($expRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:expense.manage'])) === 8
+check('struktur: 8 route Biaya (4 GET: daftar, baru, rincian, ubah; 4 POST), SEMUA auth; 6 route hanya can:expense.manage dan 2 GET baca (daftar, rincian) can:expense.manage|expense.view; hanya Superadmin (HEAD) punya expense.manage yang punya izinnya, dan HEAD (selain mencatat transaksi) punya transaction.create', count($expRoutes) === 8 && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4
+    && count(array_filter($expRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:expense.manage'])) === 6
+    && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'GET' && $canOf($r) === ['can:expense.manage|expense.view'])) === 2
     && Gate::allows(['roles' => ['HEAD']], 'expense.manage') && !Gate::allows(['roles' => ['KETUA_REGU']], 'expense.manage') && !Gate::allows(['roles' => ['ANGGOTA']], 'expense.manage') && Gate::allows(['roles' => ['HEAD']], 'transaction.create'));
 $payRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/pencairan')));
-check('struktur: 7 route Pencairan Akhir (4 GET, 3 POST), SEMUA auth + HANYA can:payout.manage; hanya Superadmin (HEAD) yang punya izinnya', count($payRoutes) === 7 && count(array_filter($payRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 3
-    && count(array_filter($payRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:payout.manage'])) === 7
+check('struktur: 7 route Pencairan Akhir (4 GET, 3 POST), SEMUA auth; 4 route hanya can:payout.manage dan 3 GET baca (daftar, rincian, unduh) can:payout.manage|payout.view; hanya Superadmin (HEAD) punya payout.manage', count($payRoutes) === 7 && count(array_filter($payRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 3
+    && count(array_filter($payRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:payout.manage'])) === 4
+    && count(array_filter($payRoutes, static fn (array $r): bool => $r['method'] === 'GET' && $canOf($r) === ['can:payout.manage|payout.view'])) === 3
     && Gate::allows(['roles' => ['HEAD']], 'payout.manage') && !Gate::allows(['roles' => ['KETUA_REGU']], 'payout.manage') && !Gate::allows(['roles' => ['ANGGOTA']], 'payout.manage'));
 check('struktur: unduhan HANYA can:report.export; laporan per regu HANYA global; kartu anggota global|team', (function () use ($repRoutes, $canOf): bool {
     foreach ($repRoutes as $r) {

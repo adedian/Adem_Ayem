@@ -8,6 +8,7 @@ use App\Services\ProfitConfig;
 $fixed = ['PENABUNG' => 'Dibagi ke anggota menurut saldo tabungan', 'PEMINJAM' => 'Dibagi ke anggota menurut dasar pinjaman', 'SHU' => 'Kas SHU: sumber laporan Jasa Pinjaman dan Kas SHU'];
 $err = static fn (string $k): ?string => $errors[$k] ?? null;
 $effMonth = $effective !== '' ? substr($effective, 0, 7) : '';
+$canEdit = can('settings.manage');   // Bendahara melihat komponen dan riwayat versi, tanpa bisa menyimpan
 ?>
 <section class="card">
     <h2 class="card__title">Komponen pembagian bunga</h2>
@@ -22,6 +23,7 @@ $effMonth = $effective !== '' ? substr($effective, 0, 7) : '';
     <form method="post" action="<?= e(url('/sistem/pembagian-bunga')) ?>" novalidate class="comp" data-comp-form>
         <?= csrf_field() ?>
         <input type="hidden" name="_form_id" value="<?= e($formId) ?>">
+        <fieldset class="ro-set"<?= $canEdit ? '' : ' disabled' ?>>
 
         <div class="comp__head" aria-hidden="true"><span>Nama komponen</span><span>Persentase</span><span class="comp__preview-head">Pratinjau</span><span></span></div>
         <div class="comp__rows" data-comp-rows>
@@ -118,10 +120,14 @@ $effMonth = $effective !== '' ? substr($effective, 0, 7) : '';
             <input id="c_note" class="input" type="text" name="note" value="<?= e($note) ?>" maxlength="255" placeholder="Mis. rapat anggota 1 November: tambah Dana Operasional" autocomplete="off">
         </div>
 
+        </fieldset>
+
+        <?php if ($canEdit): ?>
         <div class="actions actions--sticky">
             <button type="submit" class="btn btn--primary" data-save>Simpan komponen</button>
             <span class="muted">Disimpan sebagai versi baru dan tercatat di audit log. Versi lama tidak diubah.</span>
         </div>
+        <?php endif; ?>
     </form>
 </section>
 

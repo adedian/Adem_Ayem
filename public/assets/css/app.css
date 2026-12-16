@@ -1095,6 +1095,10 @@ textarea.input { resize: vertical; min-height: 84px; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
+/* Formulir tampil baca-saja (peran Bendahara): isian dinonaktifkan, tombol simpan disembunyikan di tampilan. */
+.ro-set { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ro-set[disabled] { opacity: .88; }
+
 /* ---------- Animasi pembuka (splash) ---------- */
 /* Cerita: latar digital biru gelap muncul -> celengan kaca naik -> banyak koin dan uang kertas masuk (Simpan) -> berhamburan keluar (Pinjam) -> logo.
    Hanya opacity dan transform pada elemen gerak (ringan untuk HP lama). Total ~4,5 dtk, lalu hilang sendiri tanpa JavaScript. */

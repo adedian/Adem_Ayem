@@ -14,7 +14,7 @@ $addUrl = '/master/pengguna/baru' . ($selected !== '' ? '?kelompok=' . rawurlenc
 <section class="card">
     <div class="card__head">
         <h2 class="card__title">Pengguna <span class="muted">· <?= (int) $total ?></span></h2>
-        <a class="btn btn--primary" href="<?= e(url($addUrl)) ?>">Tambah pengguna</a>
+        <?php if (can('user.manage')): ?><a class="btn btn--primary" href="<?= e(url($addUrl)) ?>">Tambah pengguna</a><?php endif; ?>
     </div>
 
     <div class="chips" role="tablist" aria-label="Kelompok pengguna">
@@ -32,7 +32,7 @@ $addUrl = '/master/pengguna/baru' . ($selected !== '' ? '?kelompok=' . rawurlenc
             <h3 class="card__title"><?= e($g['label']) ?> <span class="muted">· <?= count($g['users']) ?></span></h3>
             <p class="muted"><?= e($g['hint']) ?></p>
         </div>
-        <a class="btn btn--secondary btn--sm" href="<?= e(url('/master/pengguna/baru?kelompok=' . rawurlencode($code))) ?>">Tambah <?= e(mb_strtolower($g['label'])) ?></a>
+        <?php if (can('user.manage')): ?><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/pengguna/baru?kelompok=' . rawurlencode($code))) ?>">Tambah <?= e(mb_strtolower($g['label'])) ?></a><?php endif; ?>
     </div>
 
     <?php if ($g['users'] === []): ?>
@@ -54,8 +54,8 @@ $addUrl = '/master/pengguna/baru' . ($selected !== '' ? '?kelompok=' . rawurlenc
                         <?php if ($u['is_locked']): ?><span class="badge badge--ditolak">Terkunci</span><?php endif; ?>
                     </td>
                     <td class="cell-actions">
-                        <a class="btn btn--secondary btn--sm" href="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/ubah')) ?>">Ubah</a>
-                        <?php if (!$self): ?>
+                        <?php if (can('user.manage')): ?><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/ubah')) ?>">Ubah</a><?php endif; ?>
+                        <?php if (!$self && can('user.manage')): ?>
                             <details class="menu">
                                 <summary class="btn btn--secondary btn--sm">Lainnya</summary>
                                 <div class="menu__list">

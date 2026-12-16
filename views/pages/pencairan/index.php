@@ -4,7 +4,7 @@
 <section class="card">
     <div class="card__head">
         <h2 class="card__title">Pencairan Akhir</h2>
-        <?php if ($active === null && $snapshot !== null): ?>
+        <?php if ($active === null && $snapshot !== null && can('payout.manage')): ?>
             <a class="btn btn--primary" href="<?= e(url('/pencairan/baru?periode=' . (int) $period)) ?>">Susun pencairan</a>
         <?php endif; ?>
     </div>

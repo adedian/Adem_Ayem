@@ -1,7 +1,7 @@
 <section class="card">
     <div class="card__head">
         <h2 class="card__title">Regu <span class="muted">· <?= count($teams) ?></span></h2>
-        <a class="btn btn--primary" href="<?= e(url('/master/ketua-regu/baru')) ?>">Tambah regu</a>
+        <?php if (can('team_leader.manage')): ?><a class="btn btn--primary" href="<?= e(url('/master/ketua-regu/baru')) ?>">Tambah regu</a><?php endif; ?>
     </div>
     <p class="muted">Saldo dan jumlah anggota dihitung dari keanggotaan regu saat ini, hanya dari transaksi yang sudah disetujui.</p>
 
@@ -27,7 +27,7 @@
                     <td data-label="Saldo tabungan" class="num"><?= e(money((int) $t['savings_total'])) ?></td>
                     <td data-label="Sisa pinjaman" class="num"><?= e(money((int) $t['outstanding_total'])) ?></td>
                     <td data-label="Status"><span class="badge badge--<?= $t['is_active'] ? 'disetujui' : 'draft' ?>"><?= $t['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
-                    <td class="cell-actions"><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/ketua-regu/' . (int) $t['id'] . '/ubah')) ?>">Ubah</a></td>
+                    <td class="cell-actions"><?php if (can('team_leader.manage')): ?><a class="btn btn--secondary btn--sm" href="<?= e(url('/master/ketua-regu/' . (int) $t['id'] . '/ubah')) ?>">Ubah</a><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

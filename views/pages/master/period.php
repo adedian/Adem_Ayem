@@ -1,5 +1,6 @@
 <?php /** Jadwal pertemuan satu periode. Parameter: $period, $months, $locations (nilai => label, hanya yang aktif), $errors, $old. */
 $open = $period['status'] === 'AKTIF';
+$canEdit = $open && can('option.manage');   // Bendahara hanya melihat jadwal
 $oldMeeting = is_array($old['meeting'] ?? null) ? $old['meeting'] : [];
 ?>
 <section class="card">
@@ -29,12 +30,12 @@ $oldMeeting = is_array($old['meeting'] ?? null) ? $old['meeting'] : [];
         ?>
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => "meeting[$id][date]", 'label' => $label . ': tanggal pertemuan', 'type' => 'date', 'value' => $date, 'min' => $first, 'max' => $last,
-                'error' => $errors["meeting_{$id}_date"] ?? null, 'disabled' => !$open]]) ?>
+                'error' => $errors["meeting_{$id}_date"] ?? null, 'disabled' => !$canEdit]]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => "meeting[$id][location]", 'label' => $label . ': lokasi', 'type' => 'select', 'options' => $opts, 'value' => $loc,
-                'quick' => $open ? ['url' => url('/api/pilihan'), 'label' => 'lokasi pertemuan', 'kind' => 'LOKASI', 'max' => 60] : null,
-                'error' => $errors["meeting_{$id}_location"] ?? null, 'disabled' => !$open]]) ?>
+                'quick' => $canEdit ? ['url' => url('/api/pilihan'), 'label' => 'lokasi pertemuan', 'kind' => 'LOKASI', 'max' => 60] : null,
+                'error' => $errors["meeting_{$id}_location"] ?? null, 'disabled' => !$canEdit]]) ?>
         </div>
         <?php endforeach; ?>
-        <?php if ($open): ?><div class="actions"><button type="submit" class="btn btn--primary">Simpan jadwal</button></div><?php endif; ?>
+        <?php if ($canEdit): ?><div class="actions"><button type="submit" class="btn btn--primary">Simpan jadwal</button></div><?php endif; ?>
     </form>
 </section>

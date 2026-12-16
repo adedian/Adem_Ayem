@@ -112,6 +112,21 @@ function clean_text(mixed $value): string
 }
 
 /**
+ * Pengguna yang sedang masuk punya SALAH SATU izin ini? Dipakai tampilan untuk menyembunyikan tombol ubah/tambah/hapus
+ * dari peran baca-saja (Bendahara). Menyembunyikan tombol BUKAN pengamanan: route tetap dijaga middleware 'can:'.
+ */
+function can(string ...$permissions): bool
+{
+    $user = \App\Services\Auth::user();
+    foreach ($permissions as $permission) {
+        if (\App\Core\Gate::allows($user, $permission)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Pengguna yang sedang masuk adalah Superadmin? Catatan keterangan (teks penjelas di bawah halaman, komponen, dan laporan)
  * hanya DIRENDER untuk Superadmin: bagi peran lain teksnya tidak pernah dibuat, jadi tidak ikut terkirim ke peramban.
  */

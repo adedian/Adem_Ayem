@@ -59,8 +59,9 @@ UserService::create('alfa', 'Ketua Alfa', ['KETUA_REGU'], 'AGT-001', PASS);
 UserService::create('beta', 'Ketua Beta', ['KETUA_REGU'], 'AGT-003', PASS);
 UserService::create('kepala', 'Kepala Koperasi', ['HEAD'], null, PASS);               // tanpa tautan anggota
 UserService::create('anggota4', 'Anggota Beta Dua', ['ANGGOTA'], 'AGT-004', PASS);
+UserService::create('bendahara', 'Bendahara Koperasi', ['BENDAHARA'], null, PASS);        // baca saja, tanpa tautan anggota
 UserService::create('baru', 'Pengguna Baru', ['ANGGOTA'], 'AGT-002', PASS);   // masih kata sandi sementara
-$pdo->exec("UPDATE users SET must_change_password = 0 WHERE username IN ('alfa','beta','anggota4','kepala')");
+$pdo->exec("UPDATE users SET must_change_password = 0 WHERE username IN ('alfa','beta','anggota4','kepala','bendahara')");
 
 // ---------- jalankan server ----------
 $proc = proc_open(
@@ -431,6 +432,25 @@ check('master/akses: anggota biasa -> daftar anggota = 403', $an->get('/master/a
 $g = new Browser();
 check('master/akses: tamu -> daftar anggota dialihkan ke login', $g->get('/master/anggota')['status'] === 302 && $loc($g->last) === '/login');
 check('master/akses: tamu -> pengaturan dialihkan ke login', $g->get('/sistem/pengaturan')['status'] === 302);
+
+// ---- 12a2. Bendahara: melihat semua, tidak mengubah apa pun ----
+$bd = new Browser();
+check('bendahara: bisa masuk tanpa tautan anggota', $bd->login('bendahara')['status'] === 302);
+foreach (['/', '/master', '/master/anggota', '/master/ketua-regu', '/master/pengguna', '/master/periode', '/master/pilihan', '/sistem/pengaturan', '/sistem/pembagian-bunga',
+          '/biaya', '/pencairan', '/transaksi/dihapus', '/validasi', '/validasi/riwayat', '/sistem/audit', '/laporan', '/laporan/shu', '/laporan/regu', '/transaksi/simpanan', '/transaksi/pinjaman', '/transaksi/angsuran', '/jadwal-cicilan', '/transaksi/catatan', '/informasi'] as $p) {
+    check("bendahara: GET {$p} = 200", $bd->get($p)['status'] === 200);
+}
+check('bendahara: melihat anggota regu mana pun', $bd->get('/anggota/' . $mid(2))['status'] === 200 && $bd->get('/anggota/' . $mid(4))['status'] === 200);
+foreach (['/master/anggota/baru', '/master/ketua-regu/baru', '/master/pengguna/baru', '/master/kode', '/biaya/baru', '/pencairan/baru', '/transaksi/simpanan/baru', '/transaksi/pinjaman/baru', '/transaksi/angsuran/baru', '/catatan-internal'] as $p) {
+    check("bendahara: GET {$p} = 403", $bd->get($p)['status'] === 403);
+}
+foreach (['/master/anggota' => ['name' => 'X'], '/master/pengguna' => ['username' => 'x'], '/sistem/pengaturan' => ['s' => ['loan_tenor_max' => '12']], '/transaksi/simpanan' => ['member_no' => 'AGT-002'],
+          '/validasi/massal' => ['ids' => ['1']], '/biaya' => ['category' => 'X'], '/pencairan' => ['period' => '1'], '/laporan/bagihasil/snapshot' => ['period' => '1'],
+          '/master/pilihan' => ['kind' => 'BLOK', 'name' => 'X'], '/master/periode' => ['start' => '2026-03'], '/sistem/pembagian-bunga' => ['note' => 'x']] as $p => $form) {
+    check("bendahara: POST {$p} = 403", $bd->post($p, $form)['status'] === 403);
+}
+check('bendahara: tombol ubah tidak tampil (pengguna, pengaturan, biaya)', !$has($bd->get('/master/pengguna'), 'Tambah pengguna') && !$has($bd->get('/sistem/pengaturan'), 'Simpan pengaturan') && !$has($bd->get('/biaya'), 'Catat biaya'));
+check('bendahara: peran tampil sebagai Bendahara', $has($bd->get('/'), 'Bendahara'));
 
 // ---- 12b. Head: anggota ----
 $hd = new Browser();
