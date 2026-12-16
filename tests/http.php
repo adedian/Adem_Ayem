@@ -3009,6 +3009,7 @@ $ruVer = $str('SELECT updated_at FROM transactions WHERE id = ?', [$ru]);
 $ruBase = ['_version' => $ruVer, 'member_id' => (string) $mid(2), 'period_month_id' => (string) $payMonth, 'kind' => 'SUKARELA', 'amount' => '45.678', 'trx_date' => $today, 'description' => ''];
 $noChg = $post($sh, '/validasi/' . $ru . '/ubah', $ruBase);
 check('ubah-validator/simpan: tanpa perubahan = pesan "tidak ada yang berubah", tidak ada riwayat/audit baru', $noChg['status'] === 302 && $has($sh->get($loc($noChg)), 'Tidak ada yang berubah') && $audits('SAVING_REVISED') === 0);
+sleep(1);   // updated_at beresolusi detik: ubah di detik yang sama dengan pembuatan tidak mengganti versi, jadi kirim ulang versi lama tidak terdeteksi
 $okRu = $post($sh, '/validasi/' . $ru . '/ubah', ['amount' => '54.321', 'description' => 'Dikoreksi validator'] + $ruBase);
 check('ubah-validator/simpan: berhasil, kembali ke detail bagian Validasi dengan pesan tetap menunggu validasi', $okRu['status'] === 302 && str_contains($loc($okRu), '/transaksi/' . $ru) && $has($sh->get($loc($okRu)), 'tetap menunggu validasi'));
 check('ubah-validator/simpan: nominal baru, status tetap menunggu, audit dan riwayat tercatat', $count('SELECT amount FROM transactions WHERE id = ?', [$ru]) === 54321 && $str('SELECT status FROM transactions WHERE id = ?', [$ru]) === 'MENUNGGU_VALIDASI'

@@ -658,6 +658,14 @@ textarea.input { resize: vertical; min-height: 84px; }
 .table--report td:first-child, .table--report th:first-child { position: sticky; left: 0; background: var(--surface); }
 .table--report thead th:first-child, .table--report tfoot th:first-child { background: var(--brand-50); }
 .table--report tbody tr:nth-child(even) td:first-child { background: #f8fbfe; }
+/* Rekap per bulan (banyak kolom angka): judul tidak patah baris (tinggi judul sama), semua kolom angka selebar sama,
+   tabel selebar isinya dan digeser ke samping di dalam kartu; No. Anggota tetap menempel di kiri. */
+@media screen {
+    .table--wide { width: max-content; min-width: 100%; }
+    .table--wide th, .table--wide th.num { white-space: nowrap; vertical-align: middle; }
+    .table--wide th.num, .table--wide td.num { min-width: 124px; }
+    .table--wide td:nth-child(2) { white-space: nowrap; }
+}
 
 /* Saringan laporan: kolom pencarian melebar mengisi sisa baris, pilihan seukuran isinya */
 .report .toolbar { gap: 10px 12px; }

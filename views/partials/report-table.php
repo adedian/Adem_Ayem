@@ -16,7 +16,9 @@ $cell = static function (array $col, mixed $v): string {
     };
 };
 $numeric = static fn (array $c): bool => in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
-$band = !empty($report['band']);   // gaya Laporan Kas SHU: baris TOTAL dan SISA berpita biru
+$band = !empty($report['band']);
+// Laporan dengan banyak kolom angka (rekap per bulan): judul kolom satu baris dan lebar kolom seragam; tabel digeser ke samping.
+$wide = count(array_filter($report['columns'], $numeric)) >= 6;   // gaya Laporan Kas SHU: baris TOTAL dan SISA berpita biru
 // Lebar kolom mengikuti isi: kolom teks yang isinya pendek (regu, status, bulan, jenis) menyusut sebesar isinya dan tidak patah;
 // kolom teks panjang (nama, anggota) mengambil sisa lebar. Ambang berdasarkan isi sebenarnya, bukan angka tetap per laporan.
 $fit = [];
@@ -33,7 +35,7 @@ foreach ($report['columns'] as $c) {
 $cls = static fn (array $c, bool $isNum, array $fit): string => $isNum ? ' class="num"' : (!empty($fit[$c['key']]) ? ' class="fit"' : '');
 ?>
 <div class="table-wrap table-wrap--report">
-    <table class="table table--report<?= $band ? ' table--band' : '' ?>">
+    <table class="table table--report<?= $band ? ' table--band' : '' ?><?= $wide ? ' table--wide' : '' ?>">
         <thead>
             <tr><?php foreach ($report['columns'] as $c): ?><th<?= $cls($c, $numeric($c), $fit) ?>><?= e($c['label']) ?></th><?php endforeach; ?></tr>
         </thead>
