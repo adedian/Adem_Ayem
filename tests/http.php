@@ -620,6 +620,49 @@ check('master/pengguna: reset akun sendiri ditolak server', (function () use ($h
     return str_contains($hd->get('/master/pengguna')['body'], 'Ganti Kata Sandi di Profil');
 })());
 
+// hapus akun
+UserService::create('sementara', 'Akun Sementara', ['BENDAHARA'], null, PASS);
+$delId = $count("SELECT id FROM users WHERE username = 'sementara'");
+$delSess = new Browser();
+$delSess->login('sementara');
+$delVer = (string) Database::pdo()->query("SELECT updated_at FROM users WHERE id = {$delId}")->fetchColumn();   // setelah login: last_login_at ikut mengubah updated_at
+check('master/hapus: akun sementara aktif sebelum dihapus', $delSess->get('/profil')['status'] === 200);
+check('master/hapus: menu Lainnya memuat tombol Hapus akun dengan konfirmasi', $has($hd->get('/master/pengguna'), '/master/pengguna/' . $delId . '/hapus') && $has($hd->last, 'Hapus akun'));
+$ka2 = new Browser();
+$ka2->login('alfa');
+check('master/hapus: Ketua Regu -> POST hapus = 403 dan akun utuh', $ka2->get('/profil')['status'] === 200 && $ka2->post('/master/pengguna/' . $delId . '/hapus', ['_version' => $delVer])['status'] === 403 && $count('SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NULL', [$delId]) === 1);
+check('master/hapus: Bendahara -> POST hapus = 403 dan akun utuh', (function () use ($delId, $delVer, $count): bool {
+    $b = new Browser();
+    $b->login('bendahara');
+    $b->get('/profil');
+    return $b->post('/master/pengguna/' . $delId . '/hapus', ['_version' => $delVer])['status'] === 403 && $count('SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NULL', [$delId]) === 1;
+})());
+$hd->get('/master/pengguna');
+$hd->post('/master/pengguna/' . $delId . '/hapus', ['_version' => 'versi-basi']);
+check('master/hapus: versi basi ditolak, akun tetap ada', $count('SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NULL', [$delId]) === 1);
+$hd->get('/master/pengguna');
+$rd = $hd->post('/master/pengguna/' . $delId . '/hapus', ['_version' => $delVer]);
+check('master/hapus: Superadmin menghapus akun (dialihkan)', $rd['status'] === 302 && $count('SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NOT NULL AND is_active = 0', [$delId]) === 1);
+check('master/hapus: akun hilang dari daftar Data Pengguna', !$has($hd->get('/master/pengguna'), '>sementara<') && !$has($hd->last, 'Akun Sementara'));
+check('master/hapus: sesi akun yang dihapus langsung mati', $delSess->get('/profil')['status'] === 302);
+check('master/hapus: akun yang dihapus tidak bisa masuk lagi', $has((function () { $b = new Browser(); $b->login('sementara'); return $b->get('/login'); })(), 'Nama pengguna atau kata sandi salah.'));
+check('master/hapus: baris tetap ada (riwayat utuh), nama pengguna dilepas', $count("SELECT COUNT(*) FROM users WHERE id = ? AND username = CONCAT('sementara~', id)", [$delId]) === 1);
+check('master/hapus: tercatat di audit', $audits('USER_DELETED') === 1);
+check('master/hapus: nama pengguna yang sama bisa dibuat lagi', (function (): bool { try { UserService::create('sementara', 'Akun Sementara Baru', ['BENDAHARA'], null, PASS); return true; } catch (\Throwable $e) { return false; } })());
+$meDel = $count("SELECT id FROM users WHERE username = 'kepala'");
+$vmDel = (string) Database::pdo()->query("SELECT updated_at FROM users WHERE id = {$meDel}")->fetchColumn();
+$hd->get('/master/pengguna');
+$hd->post('/master/pengguna/' . $meDel . '/hapus', ['_version' => $vmDel]);
+check('master/hapus: akun sendiri tidak bisa dihapus', $count('SELECT COUNT(*) FROM users WHERE id = ? AND deleted_at IS NULL', [$meDel]) === 1 && $has($hd->get('/master/pengguna'), 'tidak bisa menghapus akun Anda sendiri'));
+check('master/hapus: Superadmin aktif terakhir tidak bisa dihapus (layanan)', (function () use ($meDel, $vmDel): bool {
+    try {
+        UserService::delete(new \App\Core\Request('POST', '/x', [], [], [], []), ['id' => 999999, 'username' => 'x', 'roles' => ['HEAD']], $meDel, $vmDel);
+        return false;
+    } catch (\InvalidArgumentException $e) {
+        return str_contains($e->getMessage(), 'minimal satu Superadmin');
+    }
+})());
+
 // nonaktifkan / aktifkan
 $ang3 = new Browser();
 $ang3->login('beta');

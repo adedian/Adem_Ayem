@@ -167,6 +167,36 @@ final class UserService
     }
 
     /**
+     * Hapus akun. Akun tidak benar-benar dibuang dari database (transaksi, validasi, dan audit yang pernah dibuatnya tetap menunjuk
+     * ke baris ini): ia diberi tanda hapus, dinonaktifkan, dan SEMUA sesinya mati seketika. Nama pengguna dilepas (diberi akhiran
+     * "~id") dan tautan anggotanya dilepas, jadi nama pengguna yang sama bisa dipakai lagi dan anggotanya bisa dibuatkan akun baru.
+     * Aturan: bukan akun sendiri, dan bukan Superadmin aktif terakhir.
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     */
+    public static function delete(Request $request, array $actor, int $id, string $version): void
+    {
+        if (!Gate::allows($actor, 'user.manage')) {
+            throw new \InvalidArgumentException('Akun Anda tidak berhak menghapus akun.');
+        }
+        if ($id === $actor['id']) {
+            throw new \InvalidArgumentException('Anda tidak bisa menghapus akun Anda sendiri.');
+        }
+        Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $version): void {
+            $row   = self::lock($pdo, $id, $version);
+            $roles = self::rolesOf($pdo, $id);
+            if (in_array('HEAD', $roles, true) && (int) $row['is_active'] === 1) {
+                self::assertAnotherHead($pdo, $id);
+            }
+            $memberNo = self::memberNoOf($pdo, $row['member_id'] === null ? null : (int) $row['member_id']);
+            $pdo->prepare(
+                "UPDATE users SET deleted_at = NOW(), is_active = 0, member_id = NULL, username = CONCAT(username, '~', id), credentials_changed_at = NOW(), locked_until = NULL WHERE id = ?"
+            )->execute([$id]);
+            AuditLog::record($request, $actor, 'USER_DELETED', 'user', $id, (string) $row['username'],
+                ['username' => $row['username'], 'name' => $row['name'], 'roles' => $roles, 'member_no' => $memberNo, 'was_active' => (int) $row['is_active']], null, $pdo);
+        });
+    }
+
+    /**
      * Setel ulang kata sandi ke kata sandi awal (nama pengguna + "123", tidak dipaksa diganti) dan SEMUA sesi akun itu mati.
      * @param array{id:int,username:string,roles:array<int,string>} $actor
      * @return string kata sandi awal yang baru dipasang (tampilkan sekali saja)

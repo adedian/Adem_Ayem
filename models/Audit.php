@@ -73,6 +73,7 @@ final class Audit
         'USER_UPDATED'        => ['Pengguna diubah', 'master'],
         'USER_ACTIVATED'      => ['Pengguna diaktifkan', 'master'],
         'USER_DEACTIVATED'    => ['Pengguna dinonaktifkan', 'master'],
+        'USER_DELETED'        => ['Pengguna dihapus', 'master', 'keamanan'],
         'USER_PASSWORD_RESET' => ['Kata sandi pengguna direset', 'master', 'keamanan'],
         'USER_UNLOCKED'       => ['Kunci akun dibuka', 'master', 'keamanan'],
         'SETTING_UPDATED'     => ['Pengaturan diubah', 'pengaturan'],

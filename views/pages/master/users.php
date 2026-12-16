@@ -66,6 +66,10 @@ $addUrl = '/master/pengguna/baru' . ($selected !== '' ? '?kelompok=' . rawurlenc
                                     <?php if ($u['is_locked']): ?>
                                         <form method="post" action="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/buka-kunci')) ?>"><?= csrf_field() ?><button type="submit" class="menu__item">Buka kunci</button></form>
                                     <?php endif; ?>
+                                    <form method="post" action="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/hapus')) ?>">
+                                        <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($u['updated_at']) ?>">
+                                        <button type="submit" class="menu__item menu__item--danger" data-confirm="Hapus akun <?= e($u['username']) ?> (<?= e($u['name']) ?>)? Orang ini tidak bisa masuk lagi dan akunnya hilang dari daftar. Riwayat transaksi dan audit yang pernah ia buat tetap tersimpan. Tindakan ini tidak bisa diurungkan.">Hapus akun</button>
+                                    </form>
                                     <form method="post" action="<?= e(url('/master/pengguna/' . (int) $u['id'] . '/status')) ?>">
                                         <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($u['updated_at']) ?>"><input type="hidden" name="active" value="<?= $u['is_active'] ? '0' : '1' ?>">
                                         <button type="submit" class="menu__item<?= $u['is_active'] ? ' menu__item--danger' : '' ?>" <?= $u['is_active'] ? 'data-confirm="Nonaktifkan akun ' . e($u['username']) . '? Orang ini tidak bisa masuk lagi."' : '' ?>><?= $u['is_active'] ? 'Nonaktifkan akun' : 'Aktifkan akun' ?></button>

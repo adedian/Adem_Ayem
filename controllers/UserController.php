@@ -128,6 +128,17 @@ final class UserController extends BaseController
     }
 
     /** @param array<string,string> $params */
+    public function destroy(Request $request, array $params = []): Response
+    {
+        $id = (int) $params['id'];
+        $u  = User::findForAdmin($id);
+        if ($u === null) {
+            $this->abort(404);
+        }
+        return $this->act(fn () => UserService::delete($request, Auth::user(), $id, $request->str('_version')), 'Akun ' . $u['username'] . ' dihapus.');
+    }
+
+    /** @param array<string,string> $params */
     public function resetPassword(Request $request, array $params = []): Response
     {
         $id = (int) $params['id'];

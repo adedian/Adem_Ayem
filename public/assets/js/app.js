@@ -27,6 +27,47 @@
         if (mq.matches) { setDrawer(false); }
     });
 
+    // ---- Menu "Lainnya" (<details class="menu">): daftar dilepas dari kotak tabel ----
+    // Daftar menu berada di dalam .table-wrap yang bisa menggulir, sehingga posisi absolut membuatnya terpotong dan ikut menggulir di dalam tabel.
+    // Saat dibuka, daftar dipasang "fixed" pada koordinat tombolnya (naik ke atas bila ruang di bawah kurang), lalu ditutup saat layar
+    // digulir/diubah ukurannya, klik di luar, atau Escape. Gaya diatur lewat CSSOM (aman untuk CSP, bukan atribut style).
+    function placeMenu(menu) {
+        var list = menu.querySelector('.menu__list');
+        var btn = menu.querySelector('summary');
+        if (!list || !btn) { return; }
+        list.style.position = 'fixed';
+        list.style.right = 'auto';
+        list.style.visibility = 'hidden';
+        var b = btn.getBoundingClientRect();
+        var w = list.offsetWidth;
+        var h = list.offsetHeight;
+        var left = Math.max(8, Math.min(b.right - w, window.innerWidth - w - 8));
+        var top = b.bottom + 6;
+        if (top + h > window.innerHeight - 8 && b.top - 6 - h >= 8) { top = b.top - 6 - h; }
+        list.style.left = left + 'px';
+        list.style.top = Math.max(8, top) + 'px';
+        list.style.visibility = '';
+    }
+    function closeMenus(except) {
+        document.querySelectorAll('details.menu[open]').forEach(function (m) { if (m !== except) { m.removeAttribute('open'); } });
+    }
+    document.addEventListener('toggle', function (event) {
+        var menu = event.target;
+        if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains('menu')) { return; }
+        if (menu.open) { closeMenus(menu); placeMenu(menu); }
+    }, true);
+    document.addEventListener('click', function (event) {
+        var t = event.target;
+        if (t instanceof Element && !t.closest('details.menu')) { closeMenus(null); }
+    });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeMenus(null); } });
+    window.addEventListener('resize', function () { closeMenus(null); });
+    window.addEventListener('scroll', function (event) {
+        var t = event.target;
+        if (t instanceof Element && t.closest && t.closest('.menu__list')) { return; }   // menggulir DI DALAM daftar tidak menutupnya
+        closeMenus(null);
+    }, true);
+
     // ---- Konfirmasi untuk aksi berisiko: <button data-confirm="pesan"> ----
     document.addEventListener('click', function (event) {
         var target = event.target;

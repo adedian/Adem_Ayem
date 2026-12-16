@@ -93,6 +93,7 @@ return static function (Router $r): void {
     $r->get('/master/pengguna/{id:\d+}/ubah', [UserController::class, 'edit'], ['auth', 'can:user.manage']);
     $r->post('/master/pengguna/{id:\d+}', [UserController::class, 'update'], ['auth', 'can:user.manage']);
     $r->post('/master/pengguna/{id:\d+}/status', [UserController::class, 'setStatus'], ['auth', 'can:user.manage']);
+    $r->post('/master/pengguna/{id:\d+}/hapus', [UserController::class, 'destroy'], ['auth', 'can:user.manage']);
     $r->post('/master/pengguna/{id:\d+}/reset-password', [UserController::class, 'resetPassword'], ['auth', 'can:user.manage']);
     $r->post('/master/pengguna/{id:\d+}/buka-kunci', [UserController::class, 'unlock'], ['auth', 'can:user.manage']);
 
