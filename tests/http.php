@@ -1417,6 +1417,12 @@ check('laporan/saringan: isian pencarian dipantulkan sebagai teks (XSS)', !$has(
 check('laporan/transaksi: default hanya Disetujui; filter jenis dan tanggal; memuat simpanan yang disetujui', $has($sh->get('/laporan/transaksi'), 'Laporan Transaksi') && $has($sh->last, 'Disetujui') && !$has($sh->last, '<td>Menunggu Validasi</td>') && $has($sh->get('/laporan/transaksi?jenis=SIMPANAN&dari=2026-01-01&sampai=2099-01-01&status='), 'Simpanan'));
 check('catat/saldo bulan lalu: formulir simpanan memuat tempat saldo di bawah kotak anggota; API konteks catat membawa teks saldo; konteks lihat tidak', $has($sh->get('/transaksi/simpanan/baru'), 'data-mp-balance')
     && $has($sh->get('/api/anggota?konteks=catat&q=a'), 'balance_text') && !$has($sh->get('/api/anggota?konteks=lihat&q=a'), 'balance_text'));
+$svSaldo = $sh->get('/api/anggota/saldo?anggota=' . $mid(2) . '&bulan=1');
+check('catat/saldo per bulan: Superadmin 200 dengan teks saldo akhir bulan sebelum bulan terpilih (JSON)', $svSaldo['status'] === 200 && $has($svSaldo, 'Saldo tabungan akhir') && $has($svSaldo, '"balance"'));
+check('catat/saldo per bulan: bulan tak dikenal = 404', $sh->get('/api/anggota/saldo?anggota=' . $mid(2) . '&bulan=999999')['status'] === 404);
+check('catat/saldo per bulan: anggota tak dikenal = 404', $sh->get('/api/anggota/saldo?anggota=999999&bulan=1')['status'] === 404);
+check('catat/saldo per bulan: Anggota = 403', $sm->get('/api/anggota/saldo?anggota=' . $mid(2) . '&bulan=1')['status'] === 403);
+check('catat/saldo per bulan: tamu tidak mendapat data (dialihkan 302 atau 401)', in_array((new Browser())->get('/api/anggota/saldo?anggota=1&bulan=1')['status'], [302, 401], true));
 check('laporan/pinjaman dan regu: kolom bulanan seperti rekap simpanan (Jumlah, Sisa pinjaman, Tunggakan) dan ringkasan per regu', $has($sh->get('/laporan/pinjaman'), 'Rekap Pinjaman') && $has($sh->last, 'Sisa pinjaman') && $has($sh->last, 'Tunggakan') && !$has($sh->last, 'Bulan cair') && $has($sh->get('/laporan/regu'), 'Regu Alfa') && $has($sh->last, 'Regu Beta') && $has($sh->last, 'Ketua regu'));
 
 // kartu anggota

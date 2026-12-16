@@ -81,13 +81,47 @@
         var api = { wrap: wrap, close: close, settle: settle, position: position };
         wrap._mp = api;
 
+        // Keterangan saldo mengikuti BULAN yang dipilih di formulir (select period_month_id): saldo akhir bulan sebelumnya.
+        // Tanpa pilihan bulan, dipakai teks bawaan dari server (akhir bulan kalender lalu).
+        var balanceSeq = 0;
+        var monthSelect = null;
+        function showNote(text) {
+            if (!note) { return; }
+            note.textContent = text;
+            note.hidden = text === '';
+        }
+        function refreshBalance() {
+            if (!note) { return; }
+            var mine = ++balanceSeq;
+            if (hidden.value === '' || !committed) { showNote(''); return; }
+            var monthId = monthSelect ? monthSelect.value : '';
+            if (!monthId) { showNote(committed.note || ''); return; }
+            if (committed.byMonth && committed.byMonth[monthId] !== undefined) { showNote(committed.byMonth[monthId]); return; }
+            var who = committed.value;
+            window.AdemAyem.request(endpoint + '/saldo?anggota=' + encodeURIComponent(who) + '&bulan=' + encodeURIComponent(monthId))
+                .then(function (data) {
+                    if (mine !== balanceSeq || !committed || committed.value !== who) { return; }
+                    committed.byMonth = committed.byMonth || {};
+                    committed.byMonth[monthId] = data.text || '';
+                    showNote(data.text || '');
+                })
+                .catch(function () { if (mine === balanceSeq) { showNote(committed.note || ''); } });
+        }
+        var form0 = wrap.closest('form');
+        if (note && form0) {
+            monthSelect = form0.querySelector('[name="period_month_id"]');
+            if (monthSelect) { monthSelect.addEventListener('change', refreshBalance); }
+        }
+        if (note && committed && monthSelect && monthSelect.value) { refreshBalance(); }   // anggota sudah terpilih saat halaman dimuat (ubah draft)
+
         function sync() {
             wrap.classList.toggle('has-value', hidden.value !== '');
             if (clearBtn) { clearBtn.hidden = input.value === '' || input.disabled; }
             if (note) {
-                var text = committed && hidden.value !== '' ? committed.note : '';
-                note.textContent = text;
-                note.hidden = text === '';
+                if (hidden.value === '' || !committed) { balanceSeq++; showNote(''); }
+                else if (!monthSelect || !monthSelect.value) { showNote(committed.note || ''); }
+                else if (committed.byMonth && committed.byMonth[monthSelect.value] !== undefined) { showNote(committed.byMonth[monthSelect.value]); }
+                else { refreshBalance(); }
             }
         }
 

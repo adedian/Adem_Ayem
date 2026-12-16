@@ -34,4 +34,23 @@ final class MemberLookupController extends BaseController
         );
         return Response::json($result)->withHeader('Cache-Control', 'no-store');
     }
+
+    /**
+     * Saldo tabungan akhir bulan sebelum bulan siklus terpilih, untuk keterangan di bawah kotak anggota pada form catat.
+     * Anggota harus termasuk himpunan "catat" pengguna (cakupan regu ditegakkan di find()).
+     * @param array<string,string> $params
+     */
+    public function balance(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        if (!MemberLookup::allowed($user, 'catat')) {
+            return Response::json(['error' => 'Tidak berhak.'], 403)->withHeader('Cache-Control', 'no-store');
+        }
+        $member = MemberLookup::find($user, 'catat', (int) $request->queryStr('anggota'));
+        $result = $member === null ? null : MemberLookup::balanceBeforeMonth((int) $member['id'], (int) $request->queryStr('bulan'));
+        if ($result === null) {
+            return Response::json(['error' => 'Anggota atau bulan tidak ditemukan.'], 404)->withHeader('Cache-Control', 'no-store');
+        }
+        return Response::json($result)->withHeader('Cache-Control', 'no-store');
+    }
 }

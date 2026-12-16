@@ -223,6 +223,16 @@ $found = array_values(array_filter(MemberLookup::search($head, 'catat', 'Budi')[
 check('saldo bulan lalu: hasil pencarian konteks catat ikut membawa saldo', count($found) === 1 && $found[0]['balance'] === 350000);
 $c4 = MemberLookup::find($head, 'catat', (int) $ids['AGT-004']);
 check('saldo bulan lalu: anggota tanpa transaksi bersaldo 0', $c4 !== null && $c4['balance'] === 0 && str_contains($c4['balance_text'], money(0)));
+$curMonthStart = date('Y-m-01');
+$pdo->prepare('INSERT IGNORE INTO period_months (period_id, month_date) VALUES (1, ?)')->execute([$curMonthStart]);
+$pdo->prepare('INSERT IGNORE INTO period_months (period_id, month_date) VALUES (1, ?)')->execute([date('Y-m-01', strtotime('first day of -2 months'))]);
+$pmNow = (int) $pdo->query("SELECT id FROM period_months WHERE month_date = '{$curMonthStart}'")->fetchColumn();
+$pmPrev = (int) $pdo->query("SELECT id FROM period_months WHERE month_date = '" . date('Y-m-01', strtotime('first day of -2 months')) . "'")->fetchColumn();
+$bNow = MemberLookup::balanceBeforeMonth($mid5, $pmNow);
+check('saldo per bulan: bulan setoran ini -> saldo akhir bulan lalu (350.000)', $bNow !== null && $bNow['balance'] === 350000 && $bNow['text'] === 'Saldo tabungan akhir ' . month_label($lastDay) . ': ' . money(350000));
+$bPrev = MemberLookup::balanceBeforeMonth($mid5, $pmPrev);
+check('saldo per bulan: bulan setoran dua bulan lalu -> saldo akhir bulan sebelumnya (250.000 saja; setoran bulan lalu belum ikut)', $bPrev !== null && $bPrev['balance'] === 250000 && str_contains($bPrev['text'], month_label(date('Y-m-d', strtotime('last day of -3 months')))));
+check('saldo per bulan: bulan siklus tak dikenal = null', MemberLookup::balanceBeforeMonth($mid5, 999999) === null);
 check('saldo bulan lalu: konteks selain catat (lihat) tidak membawa saldo', !isset(MemberLookup::find($head, 'lihat', $mid5)['balance']) && !isset(MemberLookup::search($head, 'lihat', 'Budi')['items'][0]['balance']));
 
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";

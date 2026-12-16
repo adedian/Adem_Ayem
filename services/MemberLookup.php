@@ -137,13 +137,34 @@ final class MemberLookup
         foreach ($rows as $r) {
             $by[(int) $r['member_id']] = (int) $r['saldo'];
         }
-        $label = 'Saldo tabungan akhir ' . month_label($cutoff) . ': ';
         foreach ($items as &$m) {
             $m['balance']      = $by[(int) $m['id']] ?? 0;
-            $m['balance_text'] = $label . money($m['balance']);
+            $m['balance_text'] = self::balanceText($cutoff, $m['balance']);
         }
         unset($m);
         return $items;
+    }
+
+    private static function balanceText(string $cutoff, int $balance): string
+    {
+        return 'Saldo tabungan akhir ' . month_label($cutoff) . ': ' . money($balance);
+    }
+
+    /**
+     * Saldo tabungan anggota pada AKHIR BULAN SEBELUM bulan siklus terpilih (mis. bulan setoran Desember -> saldo akhir November).
+     * Pemanggil wajib sudah memastikan anggota ada dalam cakupan pengguna (find()).
+     * @return array{balance:int,text:string}|null null bila bulan siklus tidak dikenal
+     */
+    public static function balanceBeforeMonth(int $memberId, int $periodMonthId): ?array
+    {
+        $rows = Database::select('SELECT month_date FROM period_months WHERE id = ?', [$periodMonthId]);
+        if ($rows === []) {
+            return null;
+        }
+        $cutoff = date('Y-m-d', strtotime(date('Y-m-01', strtotime((string) $rows[0]['month_date'])) . ' -1 day'));
+        $sum    = Database::select('SELECT COALESCE(SUM(savings_delta), 0) AS saldo FROM v_ledger WHERE member_id = ? AND trx_date <= ?', [$memberId, $cutoff]);
+        $balance = (int) ($sum[0]['saldo'] ?? 0);
+        return ['balance' => $balance, 'text' => self::balanceText($cutoff, $balance)];
     }
 
     /** Teks yang tampil di kolom setelah anggota dipilih. */

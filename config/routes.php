@@ -233,6 +233,7 @@ return static function (Router $r): void {
     // Pencarian anggota untuk kotak pilih anggota. Hak akses per konteks ditegakkan di MemberLookup (SQL); izin di sini hanya pintu masuk.
     $r->get('/api/tagihan-angsuran', [TransactionController::class, 'dueSummary'], ['auth', 'can:transaction.create']);
     $r->get('/api/anggota', [MemberLookupController::class, 'search'], ['auth', 'can:transaction.create|member.view.all|member.view.team|member.view.self|team_leader.manage|user.manage']);
+    $r->get('/api/anggota/saldo', [MemberLookupController::class, 'balance'], ['auth', 'can:transaction.create']);
 
     // Tambah cepat dari dropdown formulir (JSON). Izin per jenis diperiksa lagi di MasterOptionService; regu memakai izin kelola regu.
     $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage|option.manage']);
