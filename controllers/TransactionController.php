@@ -11,6 +11,7 @@ use App\Core\Session;
 use App\Helpers\Money;
 use App\Models\Member;
 use App\Models\Transaction;
+use App\Services\ApprovedRevisionService;
 use App\Services\AuditLog;
 use App\Services\DeletionService;
 use App\Services\Auth;
@@ -93,11 +94,14 @@ final class TransactionController extends BaseController
             'types'       => Transaction::TYPE_LABELS,
             'loanInfo'    => $trx['type'] === 'PENCAIRAN_PINJAMAN' ? Transaction::loanDetail($id) : null,
             'allocations' => $trx['type'] === 'ANGSURAN' ? Transaction::allocations($id) : null,
+            'dueInfo'     => $trx['type'] === 'ANGSURAN' && $trx['reverses_id'] === null ? $this->dueInfo($trx) : null,
             'validation'  => $this->validationPanel($user, $trx),
             'canRevise'   => $user !== null && Gate::allows($user, 'transaction.validate') && $this->revisable($trx),
             'revisePath'  => '/validasi/' . $id . '/ubah',
             'reversal'    => ReversalService::offer($user, $trx),
             'deletion'    => DeletionService::offer($user, $trx),
+            'canReviseApproved' => ApprovedRevisionService::canOffer($user, $trx),
+            'revisions'   => ApprovedRevisionService::history($id),
             'editPath'    =>'/transaksi/' . (self::EDIT_SEGMENT[$trx['type']] ?? 'simpanan') . '/' . $id . '/ubah',
         ]);
     }
@@ -219,6 +223,9 @@ final class TransactionController extends BaseController
                 $submit = $request->str('action', 'draft') === 'submit';
                 $id = InstallmentService::create($request, $user, $data, $submit);
                 Session::flash('success', $submit ? 'Pembayaran dicatat dan diajukan ke validasi.' : 'Pembayaran disimpan sebagai draft. Periksa pembagiannya ke cicilan, lalu ajukan bila sudah benar.');
+                if ($notice = $this->shortfallNotice($user, $id)) {
+                    Session::flash('warning', $notice);
+                }
                 return $this->redirect('/transaksi/' . $id);
             } catch (RuleViolation $e) {
                 $errors = $e->errors;
@@ -255,12 +262,75 @@ final class TransactionController extends BaseController
                 $submit = $request->str('action', 'draft') === 'submit';
                 InstallmentService::update($request, $user, $id, $data, $request->str('_version'), $submit);
                 Session::flash('success', $submit ? 'Perubahan disimpan dan pembayaran diajukan ke validasi.' : 'Draft pembayaran disimpan dan pembagiannya dihitung ulang.');
+                if ($notice = $this->shortfallNotice($user, $id)) {
+                    Session::flash('warning', $notice);
+                }
                 return $this->redirect('/transaksi/' . $id);
             } catch (RuleViolation $e) {
                 $errors = $e->errors;
             }
         }
         return $this->backWithErrors('/transaksi/angsuran/' . $id . '/ubah', $errors, $request->post);
+    }
+
+    /**
+     * Tagihan angsuran anggota untuk bulan terpilih (JSON, dipakai formulir Bayar Angsuran untuk pemberitahuan kekurangan).
+     * Cakupan sama dengan pencatatan: Ketua Regu hanya anggota regunya. @param array<string,string> $params
+     */
+    public function dueSummary(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        try {
+            $s = InstallmentService::dueSummaryFor($user, (int) $request->queryStr('anggota'), (int) $request->queryStr('bulan'),
+                max(0, (int) $request->queryStr('kecuali')) ?: null);
+        } catch (RuleViolation $e) {
+            return Response::json(['error' => implode(' ', $e->errors)], 422)->withHeader('Cache-Control', 'no-store');
+        }
+        $s['lines'] = array_map(static fn (array $l): array => $l + ['due_label' => month_label($l['due_month']), 'room_text' => money($l['room'])], $s['lines']);
+        $s['tagihan_text'] = money($s['tagihan']);
+        $s['outstanding_text'] = money($s['outstanding']);
+        return Response::json($s)->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Ringkasan tagihan di halaman detail pembayaran. Draft/menunggu: tagihan sampai bulan pembayaran dibanding jumlah pembayaran ini.
+     * Disetujui: sisa kewajiban jatuh tempo sampai bulan itu SESUDAH pembayaran ini (semua pembayaran sah sudah terhitung).
+     * @param array<string,mixed> $trx @return array{tagihan:int,paid:int,kurang:int,lebih:int,month_label:string,approved:bool}|null
+     */
+    private function dueInfo(array $trx): ?array
+    {
+        if ($trx['member_id'] === null || in_array($trx['status'], ['DITOLAK', 'DIBATALKAN'], true)) {
+            return null;
+        }
+        $month = Database::select('SELECT month_date FROM period_months WHERE id = ?', [(int) $trx['period_month_id']])[0]['month_date'] ?? null;
+        if ($month === null) {
+            return null;
+        }
+        $approved = $trx['status'] === 'DISETUJUI';
+        $s    = InstallmentService::dueSummary(Database::pdo(), (int) $trx['member_id'], (string) $month, $approved ? null : (int) $trx['id']);
+        $paid = (int) $trx['amount'];
+        return $approved
+            ? ['tagihan' => $s['tagihan'] + 0, 'paid' => $paid, 'kurang' => $s['tagihan'], 'lebih' => 0, 'month_label' => $s['month_label'], 'approved' => true]
+            : ['tagihan' => $s['tagihan'], 'paid' => $paid, 'kurang' => InstallmentService::shortfall($s['tagihan'], $paid), 'lebih' => max(0, $paid - $s['tagihan']), 'month_label' => $s['month_label'], 'approved' => false];
+    }
+
+    /**
+     * Pemberitahuan kekurangan setelah pembayaran disimpan: tagihan sampai bulan pembayaran dibanding jumlah yang dibayar.
+     * Hanya pemberitahuan: pembayaran sebagian tetap sah dan lunas tidak pernah ditetapkan otomatis. @return string|null
+     */
+    private function shortfallNotice(array $user, int $id): ?string
+    {
+        $t = Database::select("SELECT member_id, period_month_id, amount FROM transactions WHERE id = ? AND type = 'ANGSURAN' AND deleted_at IS NULL", [$id])[0] ?? null;
+        if ($t === null) {
+            return null;
+        }
+        try {
+            $s = InstallmentService::dueSummaryFor($user, (int) $t['member_id'], (int) $t['period_month_id'], $id);
+        } catch (RuleViolation) {
+            return null;
+        }
+        $kurang = InstallmentService::shortfall($s['tagihan'], (int) $t['amount']);
+        return $kurang > 0 ? InstallmentService::shortfallMessage($kurang) . ' Tagihan ' . money($s['tagihan']) . ', dibayar ' . money((int) $t['amount']) . '. Pembayaran tetap bisa dilanjutkan; sisa kewajiban baru berkurang setelah divalidasi.' : null;
     }
 
     // ------------------------------------------------------------------ pinjaman
@@ -516,6 +586,9 @@ final class TransactionController extends BaseController
             try {
                 if ($service::revise($request, $user, $id, $data, $request->str('_version'))) {
                     Session::flash('success', 'Perubahan disimpan. ' . self::NOUN[$trx['type']] . ' ini tetap menunggu validasi; periksa lagi sebelum menyetujui.');
+                    if ($trx['type'] === 'ANGSURAN' && ($notice = $this->shortfallNotice($user, $id))) {
+                        Session::flash('warning', $notice);
+                    }
                 } else {
                     Session::flash('warning', 'Tidak ada yang berubah, jadi tidak ada yang disimpan.');
                 }
@@ -525,6 +598,57 @@ final class TransactionController extends BaseController
             }
         }
         return $this->backWithErrors('/validasi/' . $id . '/ubah', $errors, $request->post);
+    }
+
+    // ------------------------------------------------------------------ ubah transaksi yang SUDAH disetujui (Superadmin)
+
+    /**
+     * Formulir ubah transaksi tervalidasi. Rute sudah menuntut izin transaction.revise_approved (Superadmin); peran lain 403.
+     * @param array<string,string> $params
+     */
+    public function editApproved(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        $id   = (int) $params['id'];
+        $trx  = $this->findOr404($request, $user, $id);
+        if (!ApprovedRevisionService::canOffer($user, $trx)) {
+            Session::flash('warning', 'Hanya simpanan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
+            return $this->redirect('/transaksi/' . $id);
+        }
+        return match ($trx['type']) {
+            'SIMPANAN'           => $this->form($request, $trx, $this->savingValues($trx), true, true),
+            'PENCAIRAN_PINJAMAN' => $this->loanForm($request, $trx, $this->loanValues($trx), true, true),
+            default              => $this->paymentForm($request, $trx, $this->paymentValues($trx), true, true),
+        };
+    }
+
+    /** @param array<string,string> $params */
+    public function updateApproved(Request $request, array $params = []): Response
+    {
+        $user = Auth::user();
+        $id   = (int) $params['id'];
+        $trx  = $this->findOr404($request, $user, $id);
+        if (!ApprovedRevisionService::canOffer($user, $trx)) {
+            Session::flash('warning', 'Hanya simpanan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
+            return $this->redirect('/transaksi/' . $id);
+        }
+
+        $service = self::SERVICE[$trx['type']];
+        [$errors, $data] = $service::parse($request->post);
+        $reason = clean_text($request->str('reason'));
+        if ($errors === []) {
+            try {
+                if (ApprovedRevisionService::revise($request, $user, $id, $data, $reason, $request->str('_version'))) {
+                    Session::flash('success', self::NOUN[$trx['type']] . ' yang sudah divalidasi berhasil diubah. Status tetap Disetujui; saldo dan laporan sudah mengikuti, dan perubahan tercatat di Riwayat perubahan.');
+                } else {
+                    Session::flash('warning', 'Tidak ada yang berubah, jadi tidak ada yang disimpan.');
+                }
+                return $this->redirect('/transaksi/' . $id . '#perubahan');
+            } catch (RuleViolation $e) {
+                $errors = $e->errors;
+            }
+        }
+        return $this->backWithErrors('/transaksi/' . $id . '/ubah-tervalidasi', $errors, $request->post);
     }
 
     /** Bisa diubah validator: jenis yang dicatat Admin, masih menunggu validasi, dan bukan pembalik. @param array<string,mixed> $trx */
@@ -662,7 +786,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults nilai awal bila belum ada isian lama
      */
-    private function form(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
+    private function form(Request $request, ?array $trx, array $defaults, bool $revise = false, bool $approved = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);   // dibaca tanpa dihapus: view() menariknya untuk galat
@@ -679,9 +803,11 @@ final class TransactionController extends BaseController
             'values'        => $values,
             'monthOptions'  => $monthOptions,
             'kinds'         => SavingService::KINDS,
-            'action'        => $trx === null ? url('/transaksi/simpanan') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/simpanan/' . (int) $trx['id'])),
+            'action'        => $trx === null ? url('/transaksi/simpanan') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/simpanan/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
             'revise'        => $revise,
+            'approved'      => $approved,
+            'warnings'      => $approved && $trx !== null ? ApprovedRevisionService::warnings($trx) : [],
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
         ]);
@@ -691,7 +817,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults
      */
-    private function loanForm(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
+    private function loanForm(Request $request, ?array $trx, array $defaults, bool $revise = false, bool $approved = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);
@@ -707,9 +833,11 @@ final class TransactionController extends BaseController
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,
-            'action'        => $trx === null ? url('/transaksi/pinjaman') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/pinjaman/' . (int) $trx['id'])),
+            'action'        => $trx === null ? url('/transaksi/pinjaman') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/pinjaman/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
             'revise'        => $revise,
+            'approved'      => $approved,
+            'warnings'      => $approved && $trx !== null ? ApprovedRevisionService::warnings($trx) : [],
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
             'rate'          => LoanService::currentRateHundredths() / 100,
@@ -723,7 +851,7 @@ final class TransactionController extends BaseController
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults
      */
-    private function paymentForm(Request $request, ?array $trx, array $defaults, bool $revise = false): Response
+    private function paymentForm(Request $request, ?array $trx, array $defaults, bool $revise = false, bool $approved = false): Response
     {
         $user   = Auth::user();
         $old    = Session::get('_old', []);
@@ -735,13 +863,16 @@ final class TransactionController extends BaseController
         }
 
         return $this->view($request, 'transaksi/payment-form', [
+            'scripts'       => ['js/payment-due.js'],
             'title'         => $trx === null ? 'Catat Angsuran' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,
-            'action'        => $trx === null ? url('/transaksi/angsuran') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/angsuran/' . (int) $trx['id'])),
+            'action'        => $trx === null ? url('/transaksi/angsuran') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/angsuran/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
             'revise'        => $revise,
+            'approved'      => $approved,
+            'warnings'      => $approved && $trx !== null ? ApprovedRevisionService::warnings($trx) : [],
             'formId'        => FormToken::issue(),
             'today'         => date('Y-m-d'),
         ]);

@@ -1,8 +1,9 @@
-<?php $isEdit = $trx !== null; $revise = !empty($revise); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
+<?php $isEdit = $trx !== null; $revise = !empty($revise); $approved = !empty($approved); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?= $revise ? 'Ubah ' . e($trx['doc_no']) . ' <span class="muted">· menunggu validasi</span>' : ($isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat pinjaman') ?></h2>
-    <?php if ($revise && is_head()): ?><p class="muted">Perubahan disimpan langsung dan pinjaman tetap <strong>menunggu validasi</strong>; bunga dan jadwal cicilan dihitung ulang dengan tarif saat ini. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
-    <?php if (is_head()): ?><p class="muted">
+    <h2 class="card__title"><?php if ($revise): ?>Ubah <?= e($trx['doc_no']) ?> <span class="muted">· <?= $approved ? 'sudah divalidasi' : 'menunggu validasi' ?></span><?php else: ?><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat pinjaman' ?><?php endif; ?></h2>
+    <?php if ($approved): ?><?= \App\Core\View::include('partials/approved-notice', ['warnings' => $warnings ?? []]) ?><?php endif; ?>
+    <?php if ($revise && !$approved && is_head()): ?><p class="muted">Perubahan disimpan langsung dan pinjaman tetap <strong>menunggu validasi</strong>; bunga dan jadwal cicilan dihitung ulang dengan tarif saat ini. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
+    <?php if (is_head() && !$approved): ?><p class="muted">
         Bunga <strong><?= e(number_format((float) $rate, 2, ',', '.')) ?>% per bulan</strong> flat, dibayar di muka sebagai bagian cicilan.
         Tenor <?= (int) $tenorMin ?>–<?= (int) $tenorMax ?> bulan<?= $ceiling > 0 ? ', maksimum ' . e(money($ceiling)) . ' per pencairan' : '' ?>.
         Cicilan pertama jatuh tempo bulan setelah bulan pencairan. Jadwal dihitung otomatis dan tampil setelah disimpan;
@@ -35,8 +36,11 @@
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'confirm_duplicate', 'type' => 'checkbox', 'label' => 'Ini memang pinjaman terpisah, bukan input ganda', 'value' => $values['confirm_duplicate'] ?? 0, 'error' => $errors['duplicate'] ?? null]]) ?>
         <?php endif; ?>
 
+        <?php if ($approved): ?><?= \App\Core\View::include('partials/approved-reason', ['values' => $values, 'errors' => $errors ?? []]) ?><?php endif; ?>
         <div class="actions">
-            <?php if ($revise): ?>
+            <?php if ($approved): ?>
+            <button type="submit" class="btn btn--primary" data-confirm="Simpan perubahan pada <?= e($trx['doc_no']) ?>? Transaksi ini sudah divalidasi; saldo dan laporan akan langsung mengikuti perubahan, dan riwayat perubahan tidak bisa dihapus.">Simpan perubahan</button>
+            <?php elseif ($revise): ?>
             <button type="submit" class="btn btn--primary">Simpan perubahan</button>
             <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>

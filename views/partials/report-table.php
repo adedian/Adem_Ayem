@@ -9,12 +9,14 @@ $cell = static function (array $col, mixed $v): string {
     }
     return match ($col['type']) {
         'money' => (int) $v === 0 ? '<span class="muted">-</span>' : e(\App\Helpers\Money::format((int) $v, false)),
+        'acct'  => (int) $v === 0 ? '<span class="muted">-</span>' : e(\App\Helpers\Money::acct((int) $v)),
         'int'   => e(number_format((int) $v, 0, ',', '.')),
         'pct'   => e(number_format(((int) $v) / 100, 2, ',', '.')) . '%',
         default => e((string) $v),
     };
 };
-$numeric = static fn (array $c): bool => in_array($c['type'], ['money', 'int', 'pct'], true);
+$numeric = static fn (array $c): bool => in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
+$band = !empty($report['band']);   // gaya Laporan Kas SHU: baris TOTAL dan SISA berpita biru
 // Lebar kolom mengikuti isi: kolom teks yang isinya pendek (regu, status, bulan, jenis) menyusut sebesar isinya dan tidak patah;
 // kolom teks panjang (nama, anggota) mengambil sisa lebar. Ambang berdasarkan isi sebenarnya, bukan angka tetap per laporan.
 $fit = [];
@@ -31,7 +33,7 @@ foreach ($report['columns'] as $c) {
 $cls = static fn (array $c, bool $isNum, array $fit): string => $isNum ? ' class="num"' : (!empty($fit[$c['key']]) ? ' class="fit"' : '');
 ?>
 <div class="table-wrap table-wrap--report">
-    <table class="table table--report">
+    <table class="table table--report<?= $band ? ' table--band' : '' ?>">
         <thead>
             <tr><?php foreach ($report['columns'] as $c): ?><th<?= $cls($c, $numeric($c), $fit) ?>><?= e($c['label']) ?></th><?php endforeach; ?></tr>
         </thead>
@@ -49,7 +51,13 @@ $cls = static fn (array $c, bool $isNum, array $fit): string => $isNum ? ' class
         </tbody>
         <?php if (!empty($report['totals']) && $report['rows'] !== []): ?>
         <tfoot>
-            <tr><?php foreach ($report['columns'] as $c): ?><th<?= $numeric($c) ? ' class="num"' : '' ?>><?= $cell($c, $report['totals'][$c['key']] ?? null) ?></th><?php endforeach; ?></tr>
+            <tr class="tfoot-total"><?php foreach ($report['columns'] as $c): ?><th<?= $numeric($c) ? ' class="num"' : '' ?>><?= $cell($c, $report['totals'][$c['key']] ?? null) ?></th><?php endforeach; ?></tr>
+            <?php if (!empty($report['final'])): $fin = $report['final']; $finAt = 0; foreach ($report['columns'] as $i => $c) { if ($c['key'] === $fin['key']) { $finAt = $i; } } $finLeft = $finAt; $finRight = count($report['columns']) - $finAt; ?>
+            <tr class="tfoot-final">
+                <th<?= $finLeft > 1 ? ' colspan="' . (int) $finLeft . '"' : '' ?>><?= e($fin['label']) ?></th>
+                <th class="num"<?= $finRight > 1 ? ' colspan="' . (int) $finRight . '"' : '' ?>><?= $cell($report['columns'][$finAt], $fin['value']) ?></th>
+            </tr>
+            <?php endif; ?>
         </tfoot>
         <?php endif; ?>
     </table>

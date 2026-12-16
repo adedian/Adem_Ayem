@@ -10,6 +10,16 @@ namespace App\Core;
  */
 final class SecurityHeaders
 {
+    /**
+     * CSP bawaan. $pdfFrame (true) hanya melonggarkan object-src ke 'self' pada halaman yang menampilkan pratinjau PDF di dalam bingkai:
+     * penampil PDF peramban memakai object-src halaman pembingkai, jadi 'none' membuat pratinjau kosong.
+     */
+    public static function csp(bool $pdfFrame = false): string
+    {
+        return "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            . "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " . ($pdfFrame ? "object-src 'self'" : "object-src 'none'");
+    }
+
     public static function apply(Response $response, Request $request): void
     {
         // Jangan umumkan versi PHP (membantu penyerang memilih celah yang dikenal).
@@ -17,8 +27,7 @@ final class SecurityHeaders
             header_remove('X-Powered-By');
         }
         $response->headers += [
-            'Content-Security-Policy' => "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-                . "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+            'Content-Security-Policy' => self::csp(),
             'X-Content-Type-Options'  => 'nosniff',
             'X-Frame-Options'         => 'DENY',
             'Referrer-Policy'         => 'same-origin',

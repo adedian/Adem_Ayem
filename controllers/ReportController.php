@@ -332,7 +332,7 @@ final class ReportController extends BaseController
         $level = ReportService::level($user);
         $report = ReportService::build($key, $user, $f, max(1, (int) ($request->query['page'] ?? 1)));
 
-        return $this->view($request, 'laporan/table', [
+        $response = $this->view($request, 'laporan/table', [
             'title'     => $report['title'],
             'wide'      => true,   // tabel laporan lebar: pakai seluruh lebar area kerja
             'report'    => $report,
@@ -345,6 +345,8 @@ final class ReportController extends BaseController
             'query'     => $this->activeQuery($request),
             'basePath'  => '/laporan/' . $key,
         ]);
+        // Jasa Pinjaman / Kas SHU: Cetak membuka pratinjau PDF di bingkai halaman ini; penampil PDF perlu object-src 'self'.
+        return $key === 'shu' ? $response->withHeader('Content-Security-Policy', \App\Core\SecurityHeaders::csp(true)) : $response;
     }
 
     /**
@@ -362,12 +364,15 @@ final class ReportController extends BaseController
             }
             $out[] = ['name' => 'periode', 'label' => 'Periode', 'type' => 'select', 'options' => $opts, 'value' => (string) $f['period']];
         }
-        // Rentang tanggal bebas untuk semua laporan: rentang cepat mengisi dua tanggal di bawahnya.
-        $out[] = ['name' => 'rentang', 'label' => 'Rentang cepat', 'type' => 'select', 'preset' => true, 'value' => (string) $f['preset'], 'options' => [
-            '' => 'Rentang khusus', 'bulan-ini' => 'Bulan ini', 'bulan-lalu' => 'Bulan lalu', 'tahun-ini' => 'Tahun ini', 'tahun-lalu' => 'Tahun lalu',
-        ]];
-        $out[] = ['name' => 'dari', 'label' => 'Tanggal mulai', 'type' => 'date', 'value' => $f['from']];
-        $out[] = ['name' => 'sampai', 'label' => 'Tanggal akhir', 'type' => 'date', 'value' => $f['to']];
+        // Laporan memakai PERIODE. Rentang cepat dan tanggal mulai/akhir hanya untuk Laporan Transaksi (yang tidak punya pilihan periode);
+        // laporan lain tidak menampilkannya lagi (alamat lama yang masih memuat dari/sampai tetap dipahami server).
+        if ($key === 'transaksi') {
+            $out[] = ['name' => 'rentang', 'label' => 'Rentang cepat', 'type' => 'select', 'preset' => true, 'value' => (string) $f['preset'], 'options' => [
+                '' => 'Rentang khusus', 'bulan-ini' => 'Bulan ini', 'bulan-lalu' => 'Bulan lalu', 'tahun-ini' => 'Tahun ini', 'tahun-lalu' => 'Tahun lalu',
+            ]];
+            $out[] = ['name' => 'dari', 'label' => 'Tanggal mulai', 'type' => 'date', 'value' => $f['from']];
+            $out[] = ['name' => 'sampai', 'label' => 'Tanggal akhir', 'type' => 'date', 'value' => $f['to']];
+        }
         if ($key === 'transaksi') {
             $out[] = ['name' => 'jenis', 'label' => 'Jenis', 'type' => 'select', 'options' => ['' => 'Semua jenis'] + Transaction::TYPE_LABELS, 'value' => $f['type']];
             $statuses = ['' => 'Semua status'];

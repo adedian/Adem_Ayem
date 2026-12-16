@@ -86,6 +86,73 @@ final class ValidationService
         });
     }
 
+    /** Batas jumlah transaksi sekali proses validasi massal (menjaga waktu proses di hosting bersama). */
+    public const BULK_MAX = 100;
+
+    /**
+     * Validasi massal: setujui banyak transaksi sekaligus. Tiap transaksi diproses lewat approve() yang SAMA dengan persetujuan satuan,
+     * di transaksi database sendiri, jadi aturan, kunci kas, riwayat validasi, audit, catatan, dan notifikasi anggota persis sama dan
+     * satu kegagalan tidak membatalkan yang lain. Yang tidak dipilih tidak disentuh; yang sudah disetujui/ditolak/dibatalkan atau
+     * versinya berubah sejak daftar dimuat dilewati dengan alasan; saldo hanya berubah sekali per transaksi yang benar-benar disetujui.
+     * Diproses dari yang paling lama diajukan.
+     *
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @param array<int,mixed> $ids id transaksi terpilih @param array<int|string,mixed> $versions id => updated_at yang dilihat validator
+     * @return array{requested:int,approved:array<int,string>,failed:array<int,array{doc_no:string,reason:string}>}
+     */
+    public static function approveMany(Request $request, array $actor, array $ids, array $versions): array
+    {
+        $clean = [];
+        foreach ($ids as $raw) {
+            $id = is_scalar($raw) ? (int) $raw : 0;
+            if ($id > 0) {
+                $clean[$id] = $id;    // dedupe: satu transaksi tidak pernah diproses dua kali dalam satu permintaan
+            }
+        }
+        $ids = array_values($clean);
+        sort($ids);                   // nomor id naik = paling lama diajukan dulu
+        if ($ids === []) {
+            throw RuleViolation::field('_form', 'Pilih minimal satu transaksi untuk divalidasi.');
+        }
+        if (count($ids) > self::BULK_MAX) {
+            throw RuleViolation::field('_form', 'Maksimal ' . self::BULK_MAX . ' transaksi sekali validasi. Kurangi pilihan lalu ulangi.');
+        }
+
+        $docs = [];
+        foreach (Database::select('SELECT id, doc_no FROM transactions WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
+            $docs[(int) $r['id']] = (string) $r['doc_no'];
+        }
+
+        $approved = [];
+        $failed   = [];
+        foreach ($ids as $id) {
+            $doc = $docs[$id] ?? ('#' . $id);
+            if (!isset($docs[$id])) {
+                $failed[] = ['doc_no' => $doc, 'reason' => 'Transaksi tidak ditemukan.'];
+                continue;
+            }
+            $version = $versions[$id] ?? $versions[(string) $id] ?? '';
+            if (!is_string($version) || $version === '') {
+                $failed[] = ['doc_no' => $doc, 'reason' => 'Data versi tidak lengkap. Muat ulang daftar lalu pilih lagi.'];
+                continue;
+            }
+            try {
+                self::approve($request, $actor, $id, $version, null);
+                $approved[] = $doc;
+            } catch (RuleViolation $e) {
+                $failed[] = ['doc_no' => $doc, 'reason' => implode(' ', $e->errors)];
+            } catch (\Throwable $e) {
+                \App\Core\Logger::error("Validasi massal gagal untuk {$doc}", $e);
+                $failed[] = ['doc_no' => $doc, 'reason' => 'Gagal diproses karena kesalahan sistem. Tidak ada yang berubah untuk transaksi ini.'];
+            }
+        }
+
+        AuditLog::record($request, $actor, 'TRX_BULK_APPROVE', 'transaction', null, null, null, [
+            'dipilih' => count($ids), 'disetujui' => $approved, 'gagal' => array_column($failed, 'doc_no'),
+        ]);
+        return ['requested' => count($ids), 'approved' => $approved, 'failed' => $failed];
+    }
+
     /**
      * Tolak transaksi. Alasan wajib. Transaksi yang ditolak final; pembuat harus membuat transaksi baru.
      * @param array{id:int,username:string,roles:array<int,string>,member_id?:?int} $actor

@@ -15,6 +15,7 @@
     <script src="<?= e(asset('js/revisi.js')) ?>" defer></script>
     <script src="<?= e(asset('js/money-input.js')) ?>" defer></script>
     <script src="<?= e(asset('js/expense-lines.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/period-add.js')) ?>" defer></script>
     <?php foreach ((array) ($scripts ?? []) as $extraScript): ?>
         <script src="<?= e(asset($extraScript)) ?>" defer></script>
     <?php endforeach; ?>

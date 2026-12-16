@@ -65,6 +65,24 @@ dikurangi sisa pinjaman. Nyalakan "Background graphics" di kotak cetak peramban 
 gaya yang sama. Angka tersimpan sebagai angka dan teks tidak pernah dibaca sebagai rumus. Penulisnya `services/Xlsx.php`
 (hanya butuh ekstensi `zip` PHP, sudah aktif di XAMPP).
 
+## Revisi lanjutan (angsuran, Kas SHU, ubah tervalidasi, validasi massal)
+- **Bayar Angsuran**: di formulir, kotak tagihan (dari `GET /api/tagihan-angsuran`) menampilkan *Tagihan*, *Jumlah dibayar*, dan *Kekurangan*; bila kurang tampil
+  "Pembayaran belum mencukupi tagihan. Masih terdapat kekurangan sebesar Rp…". Pembayaran sebagian tetap bisa disimpan; tidak pernah otomatis lunas, dan sisa
+  kewajiban baru berkurang setelah divalidasi. Tagihan = sisa seluruh cicilan yang jatuh tempo sampai bulan pembayaran (`InstallmentService::dueSummary`). Detail transaksi
+  dan Jadwal Cicilan memakai data yang sama.
+- **Laporan Jasa Pinjaman dan Kas SHU** (`/laporan/shu`): tab *Jasa Pinjaman* dan *Kas SHU*. Kas SHU berbentuk NO | TGL | KETERANGAN | PEMASUKAN | PENGELUARAN | SALDO AKHIR
+  (saldo negatif dalam kurung, pita TOTAL dan SISA KAS SHU). Tombol **Cetak** membuka **pratinjau PDF** dulu (iframe di layar lebar; pratinjau HTML + "Buka PDF" di ponsel),
+  lalu *Cetak*, *Unduh PDF*, *Unduh Excel*. PDF dibuat murni PHP (`services/ReportPdf.php`), jadi jalan di hosting bersama. Halaman ini melonggarkan CSP `object-src` ke `'self'`
+  agar penampil PDF peramban bisa tampil di bingkai; halaman lain tetap `'none'`.
+- **Superadmin mengubah transaksi yang sudah divalidasi** (`/transaksi/{id}/ubah-tervalidasi`, izin `transaction.revise_approved`): wajib alasan + konfirmasi; status tetap Disetujui;
+  saldo dan laporan mengikuti karena dihitung dari transaksi disetujui. Sebelum dan sesudah, siapa, kapan, dan alasan disimpan di `transaction_revisions` (append-only) dan audit.
+  Berjalan dalam satu transaksi database dengan penjaga integritas; gagal berarti tidak ada yang berubah. Migrasi `023_superadmin_revise_approved.sql`.
+  Di hosting tanpa hak trigger, jalankan migrasi tanpa baris `-- [LOKAL]` lalu beri akun aplikasi hak `SELECT, INSERT` pada `transaction_revisions`.
+- **Validasi massal** (`POST /validasi/massal`): kotak centang, pilih semua, penghitung, konfirmasi. Tiap transaksi tetap lewat aturan persetujuan satuan (versi, status, kas);
+  yang gagal ditampilkan dengan alasannya, yang tidak dipilih tidak disentuh. Maksimal 100 sekali proses; audit per transaksi plus ringkasan `TRX_BULK_APPROVE`.
+- **Filter laporan**: *Rentang cepat*, *Tanggal mulai*, *Tanggal akhir* dihapus dari laporan berbasis periode (tetap ada di Laporan Transaksi). Tombol **+ Tambah Periode**
+  (izin `option.manage`) membuat periode 12 bulan dan langsung memilihnya; periode yang sama tidak dibuat ganda.
+- Tes: `php tests/lanjutan.php` (angsuran, ubah tervalidasi, validasi massal, periode, filter), plus bagian Kas SHU di `tests/expense.php` dan HTTP di `tests/http.php`.
 ## Struktur
 ```
 config/       rute, menu, izin, pengaturan        core/         inti (router, DB, sesi, CSRF, HTTPS)

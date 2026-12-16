@@ -19,6 +19,7 @@ final class Xlsx
         'int'  => '#,##0;-#,##0;"-"',   // nol tampil "-" seperti formulir Excel koperasi; pemisah ribuan mengikuti bahasa Excel
         'date' => 'd-mmm-yy',
         'pct'  => '0.00%',
+        'acct' => '#,##0;(#,##0);"-"',   // negatif dalam kurung, nol "-" (Laporan Kas SHU)
     ];
 
     /** @var array<int,XlsxSheet> */

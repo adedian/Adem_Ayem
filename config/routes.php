@@ -108,6 +108,9 @@ return static function (Router $r): void {
     $r->post('/transaksi/{id:\d+}/koreksi', [TransactionController::class, 'reverse'], ['auth', 'can:transaction.create']);
     // Hapus transaksi: hanya Superadmin (izin dicek di rute DAN di DeletionService).
     $r->post('/transaksi/{id:\d+}/hapus', [TransactionController::class, 'destroy'], ['auth', 'can:transaction.delete']);
+    // Ubah transaksi yang SUDAH disetujui: hanya Superadmin (izin dicek di rute DAN di ApprovedRevisionService). Status tetap Disetujui.
+    $r->get('/transaksi/{id:\d+}/ubah-tervalidasi', [TransactionController::class, 'editApproved'], ['auth', 'can:transaction.revise_approved']);
+    $r->post('/transaksi/{id:\d+}/ubah-tervalidasi', [TransactionController::class, 'updateApproved'], ['auth', 'can:transaction.revise_approved']);
     $r->get('/transaksi/pinjaman', [TransactionController::class, 'loans'], ['auth', $viewTrx]);
     $r->get('/transaksi/pinjaman/simulasi', [TransactionController::class, 'loanSimulation'], ['auth', $viewTrx]);
     $r->get('/transaksi/pinjaman/baru', [TransactionController::class, 'createLoan'], ['auth', 'can:transaction.create']);
@@ -155,6 +158,8 @@ return static function (Router $r): void {
     // Validasi transaksi (Superadmin). Kewenangan per transaksi ditegakkan lagi di ValidationService.
     $r->get('/validasi', [ValidationController::class, 'queue'], ['auth', 'can:transaction.validate']);
     $r->get('/validasi/riwayat', [ValidationController::class, 'history'], ['auth', 'can:transaction.validate']);
+    // Validasi massal: setujui banyak sekaligus; tiap transaksi tetap lewat aturan persetujuan satuan.
+    $r->post('/validasi/massal', [ValidationController::class, 'bulk'], ['auth', 'can:transaction.validate']);
     $r->post('/validasi/{id:\d+}/setujui', [ValidationController::class, 'approve'], ['auth', 'can:transaction.validate']);
     $r->post('/validasi/{id:\d+}/tolak', [ValidationController::class, 'reject'], ['auth', 'can:transaction.validate']);
     // Ubah oleh validator: transaksi yang MENUNGGU validasi saja (aturan di layanan; trigger menjaga selain jalur ini).
@@ -225,10 +230,12 @@ return static function (Router $r): void {
     $r->post('/sistem/pengaturan/jatuh-tempo', [SettingController::class, 'reapplyDue'], ['auth', 'can:settings.manage']);
 
     // Pencarian anggota untuk kotak pilih anggota. Hak akses per konteks ditegakkan di MemberLookup (SQL); izin di sini hanya pintu masuk.
+    $r->get('/api/tagihan-angsuran', [TransactionController::class, 'dueSummary'], ['auth', 'can:transaction.create']);
     $r->get('/api/anggota', [MemberLookupController::class, 'search'], ['auth', 'can:transaction.create|member.view.all|member.view.team|member.view.self|team_leader.manage|user.manage']);
 
     // Tambah cepat dari dropdown formulir (JSON). Izin per jenis diperiksa lagi di MasterOptionService; regu memakai izin kelola regu.
     $r->post('/api/pilihan', [OptionController::class, 'quick'], ['auth', 'can:expense.manage|member.manage|option.manage']);
+    $r->post('/api/periode', [PeriodController::class, 'quickPeriod'], ['auth', 'can:option.manage']);
     $r->post('/api/bulan', [PeriodController::class, 'quick'], ['auth', 'can:option.manage']);
     $r->post('/api/regu', [TeamController::class, 'quick'], ['auth', 'can:team_leader.manage']);
 

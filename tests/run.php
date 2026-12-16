@@ -355,7 +355,7 @@ $trxRoutes = [];
 $trxExtra = [];   // revisi: hapus transaksi (Superadmin), riwayat penghapusan, catatan otomatis: izin sendiri, diperiksa terpisah di bawah
 foreach ($guard->all() as $route) {
     if (str_starts_with($route['regex'], '#^/transaksi')) {
-        if (preg_match('#/(hapus|dihapus|catatan)#', $route['regex']) === 1) {
+        if (preg_match('#/(hapus|dihapus|catatan)|tervalidasi#', $route['regex']) === 1) {
             $trxExtra[] = $route;
             continue;
         }
@@ -372,7 +372,7 @@ foreach ($trxRoutes as $route) {
         $readOk = $readOk && $can === ['can:transaction.view.all|transaction.view.team|transaction.view.self'];
     }
 }
-check('struktur: ' . count($trxRoutes) . ' route transaksi; tulis/ubah HANYA can:transaction.create (Superadmin/Anggota tidak bisa)', count($trxRoutes) === 23 && $writeOk);
+check('struktur: ' . count($trxRoutes) . ' route transaksi; tulis/ubah HANYA can:transaction.create (Superadmin/Anggota tidak bisa)', count($trxRoutes) === 23 && $writeOk);   // ubah-tervalidasi (2 route) diperiksa terpisah di bawah
 check('struktur: route baca transaksi memakai izin lihat (all|team|self), tanpa izin tulis', $readOk);
 check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat penghapusan can:transaction.delete; catatan can:transaction.view.all|team (tanpa anggota)', (function () use ($trxExtra): bool {
     $seen = 0;
@@ -387,10 +387,13 @@ check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat peng
         } elseif (str_contains($route['regex'], '/catatan')) {
             $seen++;
             if ($route['method'] !== 'GET' || $can !== ['can:transaction.view.all|transaction.view.team']) { return false; }
+        } elseif (str_contains($route['regex'], 'tervalidasi')) {
+            $seen++;   // Superadmin mengubah transaksi yang sudah divalidasi: izin sendiri, GET formulir + POST simpan
+            if ($can !== ['can:transaction.revise_approved'] || !in_array('auth', $route['middleware'], true)) { return false; }
         }
     }
-    return $seen === 3;
-})());
+    return $seen === 5;
+})() && Gate::allows(['roles' => ['HEAD']], 'transaction.revise_approved') && !Gate::allows(['roles' => ['KETUA_REGU']], 'transaction.revise_approved') && !Gate::allows(['roles' => ['ANGGOTA']], 'transaction.revise_approved'));
 check('route: /transaksi/riwayat tidak tertelan oleh /transaksi/{id}', $guard->match('GET', '/transaksi/riwayat')['handler'][1] === 'history' && $guard->match('GET', '/transaksi/12')['params']['id'] === '12');
 check('route: /transaksi/pinjaman/simulasi dan /baru tidak tertelan rute lain', $guard->match('GET', '/transaksi/pinjaman/simulasi')['handler'][1] === 'loanSimulation' && $guard->match('GET', '/transaksi/pinjaman/baru')['handler'][1] === 'createLoan' && $guard->match('POST', '/transaksi/pinjaman/7')['handler'][1] === 'updateLoan');
 check('kalkulator: Rp 1.000.000 tenor 5 tarif 2% -> bunga 100.000, cicilan 220.000 x5 (contoh Excel)', LoanService::quote(1000000, 5, 200) === ['interest' => 100000, 'total' => 1100000, 'installments' => [220000, 220000, 220000, 220000, 220000]]);
@@ -421,8 +424,8 @@ check('kalkulator: masukan tidak sah ditolak', (function (): bool {
 })());
 check('route: /transaksi/angsuran/tagihan dan /baru tidak tertelan rute lain', $guard->match('GET', '/transaksi/angsuran/tagihan')['handler'][1] === 'dues' && $guard->match('GET', '/transaksi/angsuran/baru')['handler'][1] === 'createPayment' && $guard->match('POST', '/transaksi/angsuran/9')['handler'][1] === 'updatePayment' && $guard->match('GET', '/transaksi/angsuran/9/ubah')['handler'][1] === 'editPayment');
 $valRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_contains($r['regex'], '/validasi')));
-check('struktur: 6 route validasi (antrean, riwayat, setujui, tolak, ubah GET+POST), SEMUA hanya can:transaction.validate (Ketua Regu dan Anggota tidak bisa)', count($valRoutes) === 6 && count(array_filter($valRoutes, static fn (array $r): bool => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === ['can:transaction.validate'])) === 6);
-check('struktur: aksi setujui, tolak, dan simpan ubah hanya POST', count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 3 && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST' && (str_contains($r['regex'], 'setujui') || str_contains($r['regex'], 'tolak')))) === 2);
+check('struktur: 7 route validasi (antrean, riwayat, setujui, tolak, ubah GET+POST, validasi massal), SEMUA hanya can:transaction.validate (Ketua Regu dan Anggota tidak bisa)', count($valRoutes) === 7 && count(array_filter($valRoutes, static fn (array $r): bool => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === ['can:transaction.validate'])) === 7);
+check('struktur: aksi setujui, tolak, simpan ubah, dan validasi massal hanya POST', count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4 && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST' && str_contains($r['regex'], 'massal'))) === 1 && count(array_filter($valRoutes, static fn (array $r): bool => $r['method'] === 'POST' && (str_contains($r['regex'], 'setujui') || str_contains($r['regex'], 'tolak')))) === 2);
 check('izin: hanya Superadmin (HEAD) yang punya transaction.validate; Admin (ketua regu), Anggota, dan peran Pemeriksa lama tidak; Superadmin ikut punya izin mencatat', Gate::allows(['roles' => ['HEAD']], 'transaction.validate') && !Gate::allows(['roles' => ['KETUA_REGU']], 'transaction.validate') && !Gate::allows(['roles' => ['ANGGOTA']], 'transaction.validate') && !Gate::allows(['roles' => ['PEMERIKSA']], 'transaction.validate') && Gate::allows(['roles' => ['HEAD']], 'transaction.create'));
 // ---- Laporan (Phase 12): hanya baca; unduhan hanya report.export ----
 $repRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/laporan')));
@@ -442,8 +445,8 @@ check('struktur: satu-satunya route laporan yang mengubah data (tetapkan dan bat
     return $posts === 2;
 })() && Gate::allows(['roles' => ['HEAD']], 'profit.snapshot') && !Gate::allows(['roles' => ['KETUA_REGU']], 'profit.snapshot') && !Gate::allows(['roles' => ['ANGGOTA']], 'profit.snapshot'));
 $expRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/biaya')));
-check('struktur: 7 route Biaya (2 GET baca + 1 GET formulir ubah, 4 POST), SEMUA auth + HANYA can:expense.manage; hanya Superadmin (HEAD) yang punya izinnya, dan HEAD (selain mencatat transaksi) punya transaction.create', count($expRoutes) === 7 && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4
-    && count(array_filter($expRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:expense.manage'])) === 7
+check('struktur: 8 route Biaya (4 GET: daftar, baru, rincian, ubah; 4 POST), SEMUA auth + HANYA can:expense.manage; hanya Superadmin (HEAD) yang punya izinnya, dan HEAD (selain mencatat transaksi) punya transaction.create', count($expRoutes) === 8 && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4
+    && count(array_filter($expRoutes, static fn (array $r): bool => in_array('auth', $r['middleware'], true) && $canOf($r) === ['can:expense.manage'])) === 8
     && Gate::allows(['roles' => ['HEAD']], 'expense.manage') && !Gate::allows(['roles' => ['KETUA_REGU']], 'expense.manage') && !Gate::allows(['roles' => ['ANGGOTA']], 'expense.manage') && Gate::allows(['roles' => ['HEAD']], 'transaction.create'));
 $payRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/pencairan')));
 check('struktur: 7 route Pencairan Akhir (4 GET, 3 POST), SEMUA auth + HANYA can:payout.manage; hanya Superadmin (HEAD) yang punya izinnya', count($payRoutes) === 7 && count(array_filter($payRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 3

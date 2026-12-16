@@ -81,6 +81,17 @@ final class PeriodController extends BaseController
      * Tambah cepat dari dropdown bulan (JSON): nilai = id bulan, label = nama bulan.
      * @param array<string,string> $params
      */
+    public function quickPeriod(Request $request, array $params = []): Response
+    {
+        try {
+            $r = PeriodService::quickPeriod($request, Auth::user(), $request->str('start'), $request->str('name'));
+        } catch (RuleViolation $e) {
+            return Response::json(['error' => implode(' ', $e->errors)], 422)->withHeader('Cache-Control', 'no-store');
+        }
+        return Response::json(['value' => (string) $r['id'], 'label' => $r['name'], 'created' => $r['created']])->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** @param array<string,string> $params */
     public function quick(Request $request, array $params = []): Response
     {
         try {

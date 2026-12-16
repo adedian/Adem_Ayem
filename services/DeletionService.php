@@ -217,8 +217,11 @@ final class DeletionService
 
     // ------------------------------------------------------------------ kesehatan keuangan sebelum/sesudah
 
-    /** @return array{issues:array<string,true>,cash:int} */
-    private static function health(\PDO $pdo): array
+    /**
+     * Potret kesehatan keuangan (dipakai juga ApprovedRevisionService).
+     * @return array{issues:array<string,true>,cash:int}
+     */
+    public static function health(\PDO $pdo): array
     {
         $issues = [];
         foreach ($pdo->query('SELECT issue, entity_id, detail FROM v_integrity_issues')->fetchAll() as $r) {
@@ -230,19 +233,22 @@ final class DeletionService
         return ['issues' => $issues, 'cash' => (int) $pdo->query('SELECT kas_tersedia FROM v_global_summary')->fetchColumn()];
     }
 
-    /** @param array{issues:array<string,true>,cash:int} $before */
-    private static function assertHealthy(\PDO $pdo, array $before): void
+    /**
+     * Bandingkan dengan potret sebelumnya; masalah integritas BARU atau kas yang menjadi negatif membatalkan seluruh tindakan.
+     * @param array{issues:array<string,true>,cash:int} $before $verb = nama tindakan untuk pesan galat
+     */
+    public static function assertHealthy(\PDO $pdo, array $before, string $verb = 'Penghapusan', string $hint = 'Selesaikan dulu transaksi yang terkait, misalnya hapus pembayaran atau koreksi lain yang bergantung padanya.'): void
     {
         $after = self::health($pdo);
         foreach (array_keys($after['issues']) as $key) {
             if (!isset($before['issues'][$key])) {
                 [$issue, , $detail] = explode('|', $key, 3);
-                throw RuleViolation::field('_form', 'Penghapusan dibatalkan karena akan membuat data keuangan tidak konsisten ('
-                    . str_replace('_', ' ', strtolower($issue)) . ': ' . $detail . '). Selesaikan dulu transaksi yang terkait, misalnya hapus pembayaran atau koreksi lain yang bergantung padanya.');
+                throw RuleViolation::field('_form', $verb . ' dibatalkan karena akan membuat data keuangan tidak konsisten ('
+                    . str_replace('_', ' ', strtolower($issue)) . ': ' . $detail . '). ' . $hint);
             }
         }
         if ($after['cash'] < 0 && $after['cash'] < $before['cash'] && !(bool) SettingsService::get('allow_negative_cash')) {
-            throw RuleViolation::field('_form', 'Penghapusan dibatalkan karena kas tersedia akan menjadi ' . Money::format($after['cash'])
+            throw RuleViolation::field('_form', $verb . ' dibatalkan karena kas tersedia akan menjadi ' . Money::format($after['cash'])
                 . ' (negatif). Uang transaksi ini sudah terpakai untuk transaksi lain.');
         }
     }

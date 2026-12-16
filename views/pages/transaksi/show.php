@@ -12,6 +12,9 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
         <?php if ($canAct && $trx['status'] === 'DRAFT'): ?>
             <a class="btn btn--secondary" href="<?= e(url($editPath)) ?>">Ubah</a>
         <?php endif; ?>
+        <?php if (!empty($canReviseApproved)): ?>
+            <a class="btn btn--secondary" href="<?= e(url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi')) ?>">Ubah (Superadmin)</a>
+        <?php endif; ?>
     </div>
 
     <?php $liveRev = $reversal['live'] ?? null; ?>
@@ -102,6 +105,26 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
 <?php if ($isPayment): ?>
 <section class="card">
     <h2 class="card__title">Pembagian ke cicilan</h2>
+    <?php if (!empty($dueInfo)): ?>
+        <?php if ($dueInfo['approved']): ?>
+            <?php if ($dueInfo['kurang'] > 0): ?>
+                <div class="alert alert--warning" role="note">Setelah pembayaran ini, masih ada tagihan jatuh tempo sampai <?= e($dueInfo['month_label']) ?> sebesar <strong><?= e(money($dueInfo['kurang'])) ?></strong> yang belum terbayar. Lihat <a href="<?= e(url('/jadwal-cicilan')) ?>">Jadwal Cicilan</a> untuk rinciannya.</div>
+            <?php else: ?>
+                <div class="alert alert--success" role="note">Tagihan jatuh tempo sampai <?= e($dueInfo['month_label']) ?> sudah terpenuhi. Lihat <a href="<?= e(url('/jadwal-cicilan')) ?>">Jadwal Cicilan</a>.</div>
+            <?php endif; ?>
+        <?php else: ?>
+            <dl class="dl">
+                <div><dt>Tagihan sampai <?= e($dueInfo['month_label']) ?></dt><dd><?= e(money($dueInfo['tagihan'])) ?></dd></div>
+                <div><dt>Jumlah dibayar</dt><dd><?= e(money($dueInfo['paid'])) ?></dd></div>
+                <div><dt>Kekurangan</dt><dd><strong><?= e(money($dueInfo['kurang'])) ?></strong></dd></div>
+            </dl>
+            <?php if ($dueInfo['kurang'] > 0): ?>
+                <div class="alert alert--warning" role="note"><?= e(\App\Services\InstallmentService::shortfallMessage($dueInfo['kurang'])) ?> Pembayaran sebagian tetap sah; sisa kewajiban baru berkurang setelah divalidasi dan cicilan tidak menjadi lunas sebelum seluruhnya terbayar.</div>
+            <?php elseif ($dueInfo['lebih'] > 0): ?>
+                <div class="alert alert--success" role="note">Melebihi tagihan sebesar <?= e(money($dueInfo['lebih'])) ?>; kelebihannya membayar cicilan berikutnya lebih awal.</div>
+            <?php endif; ?>
+        <?php endif; ?>
+    <?php endif; ?>
     <?php if (is_head()): ?><p class="muted">Dibagikan otomatis ke cicilan paling tua dulu, tanpa denda. Boleh sebagian dan boleh melunasi lebih awal.<?= $trx['status'] === 'DRAFT' ? ' Pembagian dihitung ulang saat diajukan, memakai keadaan terbaru.' : '' ?></p><?php endif; ?>
     <?php if ($allocations === []): ?>
         <p class="empty">Tidak ada pembagian.</p>
@@ -192,7 +215,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
     <?php if ($reversal['blocked'] !== null): ?>
         <div class="alert alert--warning" role="note">Koreksi belum bisa diajukan. <?= e($reversal['blocked']) ?></div>
     <?php elseif ($reversal['can']): $imp = \App\Services\ReversalService::impact((string) $trx['type'], (int) $trx['amount']); ?>
-        <?php if (is_head()): ?><p class="muted">Transaksi yang sudah disetujui tidak bisa diubah atau dihapus. Salah catat dikoreksi dengan <strong>transaksi pembalik</strong>: nominalnya sama persis dan harus disetujui validator. Bila disetujui, kas <strong><?= $imp['cash_delta'] >= 0 ? 'bertambah' : 'berkurang' ?> <?= e(money(abs($imp['cash_delta']))) ?></strong><?= $imp['savings_delta'] !== 0 ? ' dan saldo tabungan anggota <strong>' . ($imp['savings_delta'] > 0 ? 'bertambah ' : 'berkurang ') . e(money(abs($imp['savings_delta']))) . '</strong>' : '' ?>. Untuk koreksi sebagian: balik, lalu catat ulang dengan nominal yang benar.</p><?php endif; ?>
+        <?php if (is_head()): ?><p class="muted">Transaksi yang sudah disetujui tidak bisa diubah begitu saja: Superadmin mengubahnya lewat tombol <strong>Ubah (Superadmin)</strong> (beralasan, tercatat sebelum dan sesudah). Salah catat juga bisa dikoreksi dengan <strong>transaksi pembalik</strong>: nominalnya sama persis dan harus disetujui validator. Bila disetujui, kas <strong><?= $imp['cash_delta'] >= 0 ? 'bertambah' : 'berkurang' ?> <?= e(money(abs($imp['cash_delta']))) ?></strong><?= $imp['savings_delta'] !== 0 ? ' dan saldo tabungan anggota <strong>' . ($imp['savings_delta'] > 0 ? 'bertambah ' : 'berkurang ') . e(money(abs($imp['savings_delta']))) . '</strong>' : '' ?>. Untuk koreksi sebagian: balik, lalu catat ulang dengan nominal yang benar.</p><?php endif; ?>
         <details class="disclosure">
             <summary class="btn btn--secondary">Ajukan koreksi (pembalik)</summary>
             <form class="disclosure__body" method="post" action="<?= e(url('/transaksi/' . (int) $trx['id'] . '/koreksi')) ?>">
@@ -223,6 +246,21 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
             <div><button type="submit" class="btn btn--danger" data-confirm="Hapus <?= e($trx['doc_no']) ?> (<?= e(money((int) $trx['amount'])) ?>)? Transaksi keluar dari saldo dan laporan. Tindakan ini tercatat di audit dan tidak bisa dibatalkan dari layar ini.">Ya, hapus transaksi</button></div>
         </form>
     </details>
+</section>
+<?php endif; ?>
+<?php if (!empty($revisions)): ?>
+<section class="card" id="perubahan">
+    <h2 class="card__title">Riwayat perubahan <span class="muted">· setelah divalidasi</span></h2>
+    <p class="muted">Perubahan oleh Superadmin atas transaksi yang sudah disetujui. Status tetap Disetujui; isi sebelum dan sesudah tersimpan permanen.</p>
+    <ul class="timeline">
+        <?php foreach ($revisions as $rv): ?>
+            <li>
+                <strong><?= e(date('d-m-Y H:i', strtotime($rv['at']))) ?></strong> <span class="muted">· oleh <?= e($rv['by']) ?></span><br>
+                <span class="muted">Alasan:</span> <?= e($rv['reason']) ?>
+                <?php foreach ($rv['lines'] as $line): ?><br><span class="muted">•</span> <?= e($line) ?><?php endforeach; ?>
+            </li>
+        <?php endforeach; ?>
+    </ul>
 </section>
 <?php endif; ?>
 <section class="card">

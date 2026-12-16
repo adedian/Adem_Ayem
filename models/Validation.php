@@ -47,7 +47,7 @@ final class Validation
         $pager = Pagination::make($total, $page);
 
         $rows = Database::select(
-            "SELECT t.id, t.doc_no, t.type, t.amount, t.trx_date, t.member_id, t.team_id, t.created_by, t.reverses_id, t.status_changed_at,
+            "SELECT t.id, t.doc_no, t.type, t.amount, t.trx_date, t.member_id, t.team_id, t.created_by, t.reverses_id, t.status_changed_at, t.updated_at,
                     m.member_no, m.name AS member_name, cu.name AS creator_name
              {$from} WHERE {$whereSql}
              ORDER BY t.status_changed_at, t.id LIMIT {$pager['per_page']} OFFSET {$pager['offset']}",

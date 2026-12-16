@@ -139,26 +139,43 @@ final class InstallmentService
     public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
     {
         return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
-            $trx     = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'ANGSURAN');
-            $plan    = self::plan($pdo, $actor, $data, $id);
-            $before  = self::snapshot(self::rowData($trx), ['ctx' => ['team_id' => (int) $trx['team_id']], 'allocations' => self::storedAllocations($pdo, $id)]);
-            $after   = self::snapshot($data, $plan);
-            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => json_encode($before[$k] ?? null) !== json_encode($v), ARRAY_FILTER_USE_BOTH));
-            if ($changed === []) {
+            $trx = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'ANGSURAN');
+            $res = self::applyRevision($pdo, $actor, $trx, $data, false);
+            if ($res === null) {
                 return false;
             }
-
-            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan): void {
-                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
-                    ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
-                self::writeAllocations($pdo, $id, $plan['allocations']);
-            });
-            NoteService::sync($pdo, $id);
             AuditLog::record($request, $actor, 'PAYMENT_REVISED', 'transaction', $id, (string) $trx['doc_no'],
-                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
-            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+                array_intersect_key($res['before'], array_flip($res['changed'])), array_intersect_key($res['after'], array_flip($res['changed'])), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $res['changed']);
             return true;
         });
+    }
+
+    /**
+     * Inti perubahan pembayaran yang sudah diajukan (validator untuk yang MENUNGGU, Superadmin untuk yang DISETUJUI): pembagian ke
+     * cicilan dihitung ulang tanpa memperhitungkan alokasi pembayaran ini sendiri, lalu ditulis lewat jalan memutar yang sah.
+     * Wajib di dalam transaksi database pemanggil, dengan baris transaksi sudah terkunci.
+     * @param array<string,mixed> $trx @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
+     * @return array{before:array<string,mixed>,after:array<string,mixed>,changed:array<int,string>}|null null bila tidak ada yang berubah
+     */
+    public static function applyRevision(\PDO $pdo, array $actor, array $trx, array $data, bool $approved): ?array
+    {
+        $id      = (int) $trx['id'];
+        $plan    = self::plan($pdo, $actor, $data, $id);
+        $before  = self::snapshot(self::rowData($trx), ['ctx' => ['team_id' => (int) $trx['team_id']], 'allocations' => self::storedAllocations($pdo, $id)]);
+        $after   = self::snapshot($data, $plan);
+        $changed = array_keys(array_filter($after, static fn ($v, $k): bool => json_encode($before[$k] ?? null) !== json_encode($v), ARRAY_FILTER_USE_BOTH));
+        if ($changed === []) {
+            return null;
+        }
+        TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan): void {
+            $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
+            self::writeAllocations($pdo, $id, $plan['allocations']);
+        }, $approved);
+        NoteService::sync($pdo, $id);
+        return ['before' => $before, 'after' => $after, 'changed' => $changed];
     }
 
     /**
@@ -234,7 +251,7 @@ final class InstallmentService
                                JOIN transactions lt ON lt.id = b.transaction_id
                                JOIN period_months lpm ON lpm.id = lt.period_month_id
                                LEFT JOIN (SELECT ip.installment_id, SUM(ip.amount) AS amt FROM installment_payments ip
-                                          JOIN transactions pt ON pt.id = ip.transaction_id AND pt.status = 'DISETUJUI' AND pt.deleted_at IS NULL
+                                          JOIN transactions pt ON pt.id = ip.transaction_id AND pt.status = 'DISETUJUI' AND pt.deleted_at IS NULL AND pt.id <> ?   /* pembayaran yang sedang diubah tidak menghitung dirinya sendiri */
                                           GROUP BY ip.installment_id) ap ON ap.installment_id = li.id
                                LEFT JOIN (SELECT ip.installment_id, SUM(ip.amount) AS amt FROM installment_payments ip
                                           JOIN transactions pt ON pt.id = ip.transaction_id AND pt.status = 'MENUNGGU_VALIDASI' AND pt.deleted_at IS NULL AND pt.id <> ?
@@ -243,11 +260,58 @@ final class InstallmentService
                                WHERE b.member_id = ? AND lpm.month_date < ?
                                HAVING room > 0
                                ORDER BY pm.month_date, li.loan_id, li.seq");
-        $stmt->execute([$exceptTrxId ?? 0, $memberId, $monthDate]);
+        $stmt->execute([$exceptTrxId ?? 0, $exceptTrxId ?? 0, $memberId, $monthDate]);
         return array_map(static fn (array $r): array => [
             'installment_id' => (int) $r['installment_id'], 'loan_id' => (int) $r['loan_id'], 'loan_no' => (string) $r['loan_no'],
             'seq' => (int) $r['seq'], 'due_month' => (string) $r['due_month'], 'room' => (int) $r['room'],
         ], $stmt->fetchAll());
+    }
+
+    /**
+     * Tagihan angsuran anggota pada suatu bulan: total sisa cicilan yang jatuh tempo SAMPAI bulan itu (termasuk tunggakan bulan-bulan
+     * sebelumnya), sesudah dikurangi pembayaran yang sudah disetujui dan yang sedang menunggu validasi. Pembayaran $exceptTrxId
+     * (yang sedang diperiksa/diubah) tidak ikut mengurangi. Dasar pemberitahuan kekurangan; tidak mengubah apa pun.
+     *
+     * @return array{month:string,month_label:string,tagihan:int,outstanding:int,lines:array<int,array{loan_no:string,seq:int,due_month:string,room:int}>}
+     */
+    public static function dueSummary(\PDO $pdo, int $memberId, string $monthDate, ?int $exceptTrxId): array
+    {
+        $tagihan = 0;
+        $outstanding = 0;
+        $lines = [];
+        foreach (self::payableInstallments($pdo, $memberId, $monthDate, $exceptTrxId) as $r) {
+            $outstanding += $r['room'];
+            if ($r['due_month'] <= $monthDate) {
+                $tagihan += $r['room'];
+                $lines[] = ['loan_no' => $r['loan_no'], 'seq' => $r['seq'], 'due_month' => $r['due_month'], 'room' => $r['room']];
+            }
+        }
+        return ['month' => $monthDate, 'month_label' => month_label($monthDate), 'tagihan' => $tagihan, 'outstanding' => $outstanding, 'lines' => $lines];
+    }
+
+    /**
+     * Tagihan untuk formulir/riwayat: cakupan anggota dan bulan diperiksa sama seperti saat mencatat (Ketua Regu hanya anggota regunya),
+     * jadi tidak membuka data anggota lain. @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
+     * @return array{month:string,month_label:string,tagihan:int,outstanding:int,lines:array<int,array{loan_no:string,seq:int,due_month:string,room:int}>}
+     */
+    public static function dueSummaryFor(array $actor, int $memberId, int $monthId, ?int $exceptTrxId = null): array
+    {
+        return Database::transaction(static function (\PDO $pdo) use ($actor, $memberId, $monthId, $exceptTrxId): array {
+            $ctx = TransactionFlow::assertRecordable($pdo, $actor, ['member_id' => $memberId, 'period_month_id' => $monthId, 'trx_date' => date('Y-m-d')]);
+            return self::dueSummary($pdo, $ctx['member_id'], $ctx['month'], $exceptTrxId);
+        });
+    }
+
+    /** Kekurangan pembayaran terhadap tagihan (0 bila cukup atau lebih). */
+    public static function shortfall(int $tagihan, int $paid): int
+    {
+        return max(0, $tagihan - $paid);
+    }
+
+    /** Kalimat pemberitahuan kekurangan yang sama di formulir, pesan setelah simpan, dan halaman detail. */
+    public static function shortfallMessage(int $shortfall): string
+    {
+        return 'Pembayaran belum mencukupi tagihan. Masih terdapat kekurangan sebesar Rp' . number_format($shortfall, 0, ',', '.') . '.';
     }
 
     /**

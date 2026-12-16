@@ -241,9 +241,10 @@ $ur = ShuReport::build($head, ['view' => 'uraian'] + $f);
 $urLast = $ur['rows'] === [] ? null : $ur['rows'][count($ur['rows']) - 1];
 check('shu/uraian: kolom uraian, masuk, keluar, saldo; saldo akhir = Saldo Kas SHU ringkasan; masuk 24.000, keluar 50.000',
     in_array('text', array_column($ur['columns'], 'key'), true) && $urLast !== null && $urLast['balance'] === $rep['totals']['balance'] && $ur['totals']['in'] === 24000 && $ur['totals']['out'] === 50000);
-check('shu/uraian: baris pemasukan memuat uraian bunga, baris biaya memuat nomor bukti dan kategori',
-    count(array_filter($ur['rows'], static fn (array $r): bool => str_contains((string) $r['text'], 'Bagian Kas SHU') && $r['in'] === 24000)) === 1
-    && count(array_filter($ur['rows'], static fn (array $r): bool => $r['out'] > 0 && $r['doc'] !== '-' && $r['category'] !== '-')) >= 1);
+check('shu/uraian: baris pemasukan berbunyi "SHU {persen} bulan {Bulan Tahun}", baris biaya memuat uraiannya (kolom NO/TGL/KETERANGAN/PEMASUKAN/PENGELUARAN/SALDO AKHIR)',
+    count(array_filter($ur['rows'], static fn (array $r): bool => preg_match('/^SHU [0-9,]+% bulan [A-Za-z]+ \d{4}$/', (string) $r['text']) === 1 && $r['in'] === 24000)) === 1
+    && count(array_filter($ur['rows'], static fn (array $r): bool => $r['out'] > 0 && $r['text'] !== '')) >= 1
+    && array_column($ur['columns'], 'label') === ['NO', 'TGL', 'KETERANGAN', 'PEMASUKAN', 'PENGELUARAN', 'SALDO AKHIR']);
 $kr = ['roles' => ['KETUA_REGU'], 'team_id' => 1, 'member_id' => 1];
 check('shu/izin: Ketua Regu mendapat angka yang sama dengan Superadmin (ringkasan dan uraian); Anggota mendapat laporan kosong',
     ShuReport::build($kr, $f)['rows'] === $rep['rows'] && ShuReport::build($kr, ['view' => 'uraian'] + $f)['rows'] === $ur['rows'] && ShuReport::build(['roles' => ['ANGGOTA'], 'member_id' => 1], $f)['rows'] === []);
@@ -254,6 +255,53 @@ $rep2 = ShuReport::build($head, $f);
 check('shu: biaya kedua yang disetujui menambah biaya (54.000) dan menggeser saldo (-30.000); bunga tak berubah', $rep2['totals']['expense'] === 54000 && $rep2['totals']['balance'] === -30000 && $rep2['totals']['interest'] === 120000);
 check('shu: cakupan: Admin (Ketua Regu) mendapat angka koperasi yang sama dengan Superadmin; Anggota dan tamu mendapat laporan kosong', ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] === ShuReport::build($head, ReportService::filters([], $head))['rows'] && ShuReport::build($ketua, ReportService::filters([], $ketua))['rows'] !== [] && ShuReport::build($anggota, ReportService::filters([], $anggota))['rows'] === [] && ShuReport::build(null, $f)['rows'] === []);
 check('shu: Excel sah dari struktur yang sama', str_starts_with(ReportWorkbook::build($rep2), 'PK'));
+// ---- Revisi lanjutan: Laporan Kas SHU mengikuti contoh Excel (NO | TGL | KETERANGAN | PEMASUKAN | PENGELUARAN | SALDO AKHIR), pratinjau PDF ----
+$pdfText = static function (string $pdf): string {
+    $all = '';
+    if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $m) > 0) {
+        foreach ($m[1] as $raw) {
+            $d = @gzuncompress($raw);
+            $all .= $d === false ? $raw : $d;
+        }
+    }
+    return $all;
+};
+Database::pdo()->prepare('UPDATE period_months SET meeting_date = ? WHERE id = ?')->execute([substr($md[3], 0, 8) . '05', $mo[3]]);
+$kas1 = ShuReport::build($head, ['view' => 'uraian'] + $f);
+$rowLoan = array_values(array_filter($kas1['rows'], static fn (array $r): bool => preg_match('/^SHU [0-9,]+% bulan /', (string) $r['text']) === 1 && $r['in'] === 24000))[0] ?? null;
+check('kas shu: baris pemasukan memakai TGL rapat bulanan format "5-Apr-26" dan keterangan "SHU 20% bulan ..."', $rowLoan !== null && preg_match('/^5-[A-Za-z]{3}-\d{2}$/', (string) $rowLoan['date']) === 1 && str_starts_with((string) $rowLoan['text'], 'SHU '));
+check('kas shu: nomor urut berurutan dari 1; saldo akhir berjalan = saldo sebelumnya + masuk - keluar', (function () use ($kas1): bool {
+    $bal = 0;
+    foreach ($kas1['rows'] as $i => $r) {
+        $bal += $r['in'] - $r['out'];
+        if ((int) $r['no'] !== $i + 1 || $r['balance'] !== $bal) {
+            return false;
+        }
+    }
+    return $kas1['rows'] !== [];
+})());
+check('kas shu: baris TOTAL (masuk, keluar) dan pita SISA KAS SHU = saldo akhir = Saldo Kas SHU di ringkasan', $kas1['totals']['text'] === 'TOTAL' && $kas1['totals']['in'] === 24000 && $kas1['totals']['out'] === 54000
+    && ($kas1['final']['label'] ?? '') === 'SISA KAS SHU 20%' && $kas1['final']['value'] === -30000 && $kas1['final']['value'] === $rep2['totals']['balance'] && ($kas1['band'] ?? false) === true);
+check('kas shu: saldo negatif ditulis dalam kurung, nol sebagai strip', \App\Helpers\Money::acct(-150500) === '(150.500)' && \App\Helpers\Money::acct(0) === '-' && \App\Helpers\Money::acct(1250000) === '1.250.000');
+$pdfShu = \App\Services\ReportPdf::build($kas1, ['org' => 'Koperasi Uji', 'printed_by' => 'Tester', 'printed_at' => '1 Januari 2026']);
+$txt = $pdfText($pdfShu);
+check('pdf kas shu: PDF sah A4 landscape berisi judul, kepala kolom, baris TOTAL dan SISA KAS SHU 20% dengan saldo negatif dalam kurung',
+    str_starts_with($pdfShu, '%PDF') && str_contains($pdfShu, '%%EOF') && str_contains($txt, 'KETERANGAN') && str_contains($txt, 'PEMASUKAN') && str_contains($txt, 'PENGELUARAN') && str_contains($txt, 'SALDO AKHIR')
+    && str_contains($txt, 'TOTAL') && str_contains($txt, 'SISA KAS SHU 20%') && str_contains($txt, '\\(30.000\\)') && str_contains($txt, 'KAS SHU'));
+$jasa = ShuReport::build($head, $f);
+$pdfJasa = \App\Services\ReportPdf::build($jasa, ['org' => 'Koperasi Uji', 'printed_by' => 'Tester', 'printed_at' => '1 Januari 2026']);
+$txtJ = $pdfText($pdfJasa);
+check('pdf jasa pinjaman: PDF sah memuat judul laporan dan angka bunga 120.000 yang sama dengan layar', str_starts_with($pdfJasa, '%PDF') && str_contains($txtJ, 'JASA PINJAMAN') && str_contains($txtJ, '120.000') && $jasa['totals']['interest'] === 120000);
+$xl = ReportWorkbook::build($kas1);
+check('excel kas shu: berkas xlsx sah dan memuat band SISA KAS SHU', str_starts_with($xl, 'PK') && (function () use ($xl): bool {
+    $tmp = tempnam(sys_get_temp_dir(), 'kx');
+    file_put_contents($tmp, $xl);
+    $z = new ZipArchive();
+    $ok = $z->open($tmp) === true && str_contains((string) $z->getFromName('xl/sharedStrings.xml') . (string) $z->getFromName('xl/worksheets/sheet1.xml'), 'SISA KAS SHU');
+    $z->close();
+    unlink($tmp);
+    return $ok;
+})());
 
 // ======================= biaya dengan banyak uraian (migrasi 020) =======================
 $ml = static fn (array $items, array $over = []): array => $over + [

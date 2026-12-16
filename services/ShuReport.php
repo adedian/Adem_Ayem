@@ -147,8 +147,9 @@ final class ShuReport
         $base['totals'] = $rows === [] ? null : $totals;
         if (($f['view'] ?? '') === 'uraian') {
             $base['view'] = 'uraian';
-            $base['title'] = 'Uraian Kas SHU';
-            [$base['columns'], $base['rows'], $base['totals']] = self::uraian($shown, $loans, $shuByMonth);
+            $base['title'] = 'Laporan Kas SHU';
+            [$base['columns'], $base['rows'], $base['totals'], $base['final']] = self::uraian($shown, $loans, $shuByMonth, $shuPctText);
+            $base['band'] = true;
         }
         $base['summary'] = [
             ['label' => 'Pemasukan ' . $names['SHU'] . ' ' . $shuPctText, 'value' => $totals['shu_in'], 'hint' => 'Dari bunga yang dibukukan'],
@@ -165,24 +166,30 @@ final class ShuReport
     }
 
     /**
-     * Uraian kas: tiap bulan satu baris pemasukan SHU (dari bunga pinjaman cair bulan itu), lalu satu baris per uraian biaya yang
-     * DISETUJUI pada bulan itu (biaya lama tanpa uraian = satu baris dari keperluannya). Pembalik biaya menambah Kas SHU (Masuk).
+     * Laporan Kas SHU (mengikuti formulir Excel koperasi): NO | TGL | KETERANGAN | PEMASUKAN | PENGELUARAN | SALDO AKHIR.
+     * Tiap bulan satu baris "SHU {persen} bulan {Bulan Tahun}" (pemasukan = bagian Kas SHU dari bunga pinjaman cair bulan itu; TGL = tanggal
+     * pertemuan bulan itu bila diisi), lalu satu baris per uraian biaya yang DISETUJUI pada bulan itu (biaya lama tanpa uraian = satu baris
+     * dari keperluannya; pembalik biaya menjadi pemasukan). Saldo akhir berjalan dan boleh negatif (tampil dalam kurung). Di bawahnya
+     * baris TOTAL (jumlah pemasukan dan pengeluaran) dan SISA KAS SHU = saldo akhir, yang sama dengan Saldo Kas SHU di ringkasan.
      * @param array<int,array{id:int,month:string}> $shown @param array<int,array{n:int,p:int,i:int}> $loans @param array<int,int> $shuByMonth
-     * @return array{0:array<int,array<string,string>>,1:array<int,array<string,mixed>>,2:array<string,mixed>|null} kolom, baris, total
+     * @return array{0:array<int,array<string,string>>,1:array<int,array<string,mixed>>,2:array<string,mixed>|null,3:array<string,mixed>|null} kolom, baris, total, baris sisa
      */
-    private static function uraian(array $shown, array $loans, array $shuByMonth): array
+    private static function uraian(array $shown, array $loans, array $shuByMonth, string $shuPctText): array
     {
         $columns = [
-            ['key' => 'month', 'label' => 'Bulan', 'type' => 'text'], ['key' => 'date', 'label' => 'Tanggal', 'type' => 'text'],
-            ['key' => 'doc', 'label' => 'No. Bukti', 'type' => 'text'], ['key' => 'category', 'label' => 'Kategori', 'type' => 'text'],
-            ['key' => 'text', 'label' => 'Uraian', 'type' => 'text'], ['key' => 'in', 'label' => 'Masuk', 'type' => 'money'],
-            ['key' => 'out', 'label' => 'Keluar', 'type' => 'money'], ['key' => 'balance', 'label' => 'Saldo Kas SHU', 'type' => 'money'],
+            ['key' => 'no', 'label' => 'NO', 'type' => 'text'], ['key' => 'date', 'label' => 'TGL', 'type' => 'text'],
+            ['key' => 'text', 'label' => 'KETERANGAN', 'type' => 'text'], ['key' => 'in', 'label' => 'PEMASUKAN', 'type' => 'money'],
+            ['key' => 'out', 'label' => 'PENGELUARAN', 'type' => 'money'], ['key' => 'balance', 'label' => 'SALDO AKHIR', 'type' => 'acct'],
         ];
         $ids = array_column($shown, 'id');
         if ($ids === []) {
-            return [$columns, [], null];
+            return [$columns, [], null, null];
         }
         $in = implode(',', array_fill(0, count($ids), '?'));
+        $meeting = [];
+        foreach (Database::select("SELECT id, meeting_date FROM period_months WHERE id IN ({$in})", $ids) as $m) {
+            $meeting[(int) $m['id']] = $m['meeting_date'] === null ? null : (string) $m['meeting_date'];
+        }
         $trx = Database::select(
             "SELECT t.id, t.doc_no, t.trx_date, t.amount, t.reverses_id, t.description, t.period_month_id, e.category, o.doc_no AS orig_doc
              FROM transactions t JOIN expenses e ON e.transaction_id = t.id LEFT JOIN transactions o ON o.id = t.reverses_id
@@ -203,38 +210,53 @@ final class ShuReport
         }
         $rows = [];
         $bal  = 0;
-        $row  = static function (string $month, ?string $date, string $doc, string $cat, string $text, int $inA, int $outA) use (&$rows, &$bal): void {
+        $row  = static function (?string $date, string $text, int $inA, int $outA) use (&$rows, &$bal): void {
             $bal += $inA - $outA;
-            $rows[] = ['month' => $month, 'date' => $date === null ? '-' : date_id($date), 'doc' => $doc === '' ? '-' : $doc, 'category' => $cat === '' ? '-' : $cat,
-                'text' => $text, 'in' => $inA, 'out' => $outA, 'balance' => $bal];
+            $rows[] = ['no' => (string) (count($rows) + 1), 'date' => $date === null ? '-' : self::shortDate($date), 'text' => $text, 'in' => $inA, 'out' => $outA, 'balance' => $bal];
         };
         foreach ($shown as $m) {
             $label = month_label($m['month']);
             $l     = $loans[$m['id']] ?? ['n' => 0, 'p' => 0, 'i' => 0];
             $shu   = $shuByMonth[$m['id']] ?? 0;
             if ($l['n'] > 0 || $shu > 0) {
-                $row($label, null, '', 'Pemasukan SHU', 'Bagian Kas SHU dari bunga ' . $l['n'] . ' pinjaman cair (bunga dibukukan ' . Money::format($l['i']) . ')', $shu, 0);
+                $pct = ProfitConfig::forMonth($m['month'])['items'];
+                $pctText = $shuPctText;
+                foreach ($pct as $it) {
+                    if ($it['kind'] === 'SHU') {
+                        $pctText = ProfitConfig::fmtPct($it['pct']);
+                    }
+                }
+                $row($meeting[$m['id']] ?? null, 'SHU' . ($pctText !== '' ? ' ' . $pctText : '') . ' bulan ' . $label, $shu, 0);
             }
             foreach ($byMonth[$m['id']] ?? [] as $t) {
                 $reversal = $t['reverses_id'] !== null;
                 if ($reversal) {
-                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], 'Pembalikan biaya ' . (string) ($t['orig_doc'] ?? ''), (int) $t['amount'], 0);
+                    $row((string) $t['trx_date'], 'Pembalikan biaya ' . (string) ($t['orig_doc'] ?? ''), (int) $t['amount'], 0);
                     continue;
                 }
                 $items = $lines[(int) $t['id']] ?? [];
                 if ($items === []) {
                     $text = trim((string) ($t['description'] ?? '')) !== '' ? (string) $t['description'] : (string) $t['category'];
-                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], $text, 0, (int) $t['amount']);
+                    $row((string) $t['trx_date'], $text, 0, (int) $t['amount']);
                     continue;
                 }
                 foreach ($items as $it) {
                     $qty  = $it['qty'] === null ? '' : rtrim(rtrim((string) $it['qty'], '0'), '.');
                     $text = (string) $it['description'] . ($qty !== '' ? ' (' . $qty . ($it['unit'] !== null && $it['unit'] !== '' ? ' ' . $it['unit'] : '') . ')' : '');
-                    $row($label, (string) $t['trx_date'], (string) $t['doc_no'], (string) $t['category'], $text, 0, (int) $it['amount']);
+                    $row((string) $t['trx_date'], $text, 0, (int) $it['amount']);
                 }
             }
         }
-        $totals = ['month' => 'Jumlah', 'in' => (int) array_sum(array_column($rows, 'in')), 'out' => (int) array_sum(array_column($rows, 'out')), 'balance' => $bal];
-        return [$columns, $rows, $rows === [] ? null : $totals];
+        $totals = ['no' => '', 'date' => '', 'text' => 'TOTAL', 'in' => (int) array_sum(array_column($rows, 'in')), 'out' => (int) array_sum(array_column($rows, 'out')), 'balance' => null];
+        $final  = ['key' => 'balance', 'label' => 'SISA KAS SHU' . ($shuPctText !== '' ? ' ' . $shuPctText : ''), 'value' => $bal];
+        return [$columns, $rows, $rows === [] ? null : $totals, $rows === [] ? null : $final];
+    }
+
+    /** "2026-04-05" -> "5-Apr-26" (singkatan bulan bahasa Indonesia, seperti format tanggal di formulir Excel koperasi). */
+    private static function shortDate(string $date): string
+    {
+        static $names = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $ts = strtotime($date);
+        return $ts === false ? $date : (int) date('j', $ts) . '-' . $names[(int) date('n', $ts)] . '-' . date('y', $ts);
     }
 }

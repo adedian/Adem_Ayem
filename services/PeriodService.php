@@ -244,6 +244,32 @@ final class PeriodService
     }
 
     /**
+     * Tambah Periode dari filter laporan (Superadmin): periode 12 bulan mulai bulan yang dipilih/ditulis. Tidak pernah membuat ganda:
+     * bila sudah ada periode yang mulai bulan itu, periode itulah yang dikembalikan (created = false, tidak ada yang ditulis);
+     * nama yang sama dengan periode lain atau rentang yang bertabrakan dengan periode lain ditolak dengan pesan yang jelas.
+     *
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @return array{id:int,name:string,created:bool}
+     */
+    public static function quickPeriod(Request $request, array $actor, mixed $start, mixed $name = ''): array
+    {
+        if (!Gate::allows($actor, 'option.manage')) {
+            throw RuleViolation::field('start', 'Akun Anda tidak berhak menambah periode.');
+        }
+        $month = self::parseMonth($start);
+        if ($month === null) {
+            throw RuleViolation::field('start', 'Bulan awal tidak dikenali. Pilih bulan atau tulis seperti "Maret 2026" atau "2026-03".');
+        }
+        $name = clean_text($name);
+        $same = Database::select('SELECT id, name FROM periods WHERE start_date = ? ORDER BY id LIMIT 1', [$month])[0] ?? null;
+        if ($same !== null) {
+            return ['id' => (int) $same['id'], 'name' => (string) $same['name'], 'created' => false];
+        }
+        $p = self::create($request, $actor, $month, $name);
+        return ['id' => $p['id'], 'name' => $p['name'], 'created' => true];
+    }
+
+    /**
      * Tambah cepat dari dropdown bulan: kembalikan bulan yang diketik (membuat periodenya bila bulan itu belum masuk periode mana pun).
      *
      * @param array{id:int,username:string,roles:array<int,string>} $actor

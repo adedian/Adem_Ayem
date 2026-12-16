@@ -34,6 +34,9 @@ $exportQuery = http_build_query($query);
                             <option value="<?= e($ov) ?>"<?= (string) $ov === (string) $fd['value'] ? ' selected' : '' ?>><?= e($ol) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <?php if ($fd['name'] === 'periode' && \App\Core\Gate::allows(\App\Services\Auth::user(), 'option.manage')): ?>
+                        <button type="button" class="btn btn--secondary btn--sm toolbar__add" data-period-add data-period-url="<?= e(url('/api/periode')) ?>">+ Tambah Periode</button>
+                    <?php endif; ?>
                 <?php elseif ($fd['type'] === 'member'): ?>
                     <?= View::include('partials/member-picker', ['p' => ['id' => $id, 'name' => $fd['name'], 'context' => 'lihat', 'value' => $fd['value'], 'clearable' => true, 'placeholder' => 'Cari anggota…']]) ?>
                 <?php elseif ($fd['type'] === 'date'): ?>
@@ -49,9 +52,9 @@ $exportQuery = http_build_query($query);
 
     <?php if ($report['key'] === 'shu'): ?>
         <?php $shuTab = static fn (bool $u): string => url('/laporan/shu' . (($q = http_build_query(array_diff_key($query, ['tampilan' => 1]) + ($u ? ['tampilan' => 'uraian'] : []))) !== '' ? '?' . $q : '')); ?>
-        <nav class="tabs no-print" aria-label="Tampilan laporan Kas SHU">
-            <a class="tabs__item<?= $uraian ? '' : ' is-active' ?>" href="<?= e($shuTab(false)) ?>"<?= $uraian ? '' : ' aria-current="page"' ?>>Ringkasan per bulan</a>
-            <a class="tabs__item<?= $uraian ? ' is-active' : '' ?>" href="<?= e($shuTab(true)) ?>"<?= $uraian ? ' aria-current="page"' : '' ?>>Uraian kas</a>
+        <nav class="tabs no-print" aria-label="Tampilan laporan Jasa Pinjaman dan Kas SHU">
+            <a class="tabs__item<?= $uraian ? '' : ' is-active' ?>" href="<?= e($shuTab(false)) ?>"<?= $uraian ? '' : ' aria-current="page"' ?>>Jasa Pinjaman</a>
+            <a class="tabs__item<?= $uraian ? ' is-active' : '' ?>" href="<?= e($shuTab(true)) ?>"<?= $uraian ? ' aria-current="page"' : '' ?>>Kas SHU</a>
         </nav>
     <?php endif; ?>
 

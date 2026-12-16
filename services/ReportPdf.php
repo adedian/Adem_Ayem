@@ -60,6 +60,7 @@ final class ReportPdf
             }
             return match ($col['type']) {
                 'money' => (int) $v === 0 ? '-' : \App\Helpers\Money::format((int) $v, false),
+                'acct'  => \App\Helpers\Money::acct((int) $v),
                 'int'   => number_format((int) $v, 0, ',', '.'),
                 'pct'   => number_format(((int) $v) / 100, 2, ',', '.') . '%',
                 default => (string) $v,
@@ -97,11 +98,21 @@ final class ReportPdf
             $widths = array_map(static fn (float $w): float => $w * $k, $widths);
         } elseif ($sum < $avail) {
             // Tabel sempit: sisa lebar kertas dibagi ke kolom teks (kolom angka tetap seukuran isinya) agar baris tidak terlalu tinggi.
-            $textCols = array_keys(array_filter($columns, static fn (array $c): bool => !in_array($c['type'], ['money', 'int', 'pct'], true)));
+            $textCols = array_keys(array_filter($columns, static fn (array $c): bool => !in_array($c['type'], ['money', 'acct', 'int', 'pct'], true)));
             if ($textCols !== []) {
-                $extra = ($avail - $sum) / count($textCols);
+                // Sisa dibagi sebanding lebar alami kolom: kolom sempit (NO, TGL) tetap sempit, kolom uraian yang menyerap sisanya.
+                // Kolom angka diberi lebar nyaman (sampai 66 pt) lebih dulu supaya kepala kolom tidak terpenggal; sisanya ke kolom teks.
+                foreach (array_diff(array_keys($columns), $textCols) as $i) {
+                    $room = $avail - array_sum($widths);
+                    $widths[$i] += max(0.0, min(66.0 - $widths[$i], $room));
+                }
+                $base = 0.0;
                 foreach ($textCols as $i) {
-                    $widths[$i] += $extra;
+                    $base += $widths[$i] ** 2;
+                }
+                $extra = $avail - array_sum($widths);
+                foreach ($textCols as $i) {
+                    $widths[$i] += $base > 0 ? $extra * ($widths[$i] ** 2) / $base : $extra / count($textCols);
                 }
             }
         }
@@ -144,7 +155,7 @@ final class ReportPdf
             $x = $x0;
             foreach ($columns as $i => $c) {
                 $this->rect($x, $yTop - $height, $widths[$i], $height, 'EAF4FC', '7A8DA6');
-                $num = in_array($c['type'], ['money', 'int', 'pct'], true);
+                $num = in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
                 foreach ($lines[$i] as $k => $ln) {
                     $tw = $this->width($ln, $size, true);
                     $tx = $num ? $x + $widths[$i] - $padX - $tw : $x + $padX;
@@ -156,26 +167,27 @@ final class ReportPdf
         };
         $y = $drawHeader($y);
 
-        $drawRow = function (array $cells, float $yTop, bool $bold, bool $zebra) use ($columns, $widths, $size, $x0, $padX, $padY, $leading): float {
+        $band = !empty($report['band']);
+        $drawRow = function (array $cells, float $yTop, bool $bold, bool $zebra, ?string $fillOverride = null, ?string $ink = null) use ($columns, $widths, $size, $x0, $padX, $padY, $leading): float {
             $lines = [];
             $h = 1;
             foreach ($columns as $i => $c) {
-                $num = in_array($c['type'], ['money', 'int', 'pct'], true);
+                $num = in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
                 $lines[$i] = $num ? [$cells[$i]] : $this->wrap($cells[$i], $widths[$i] - 2 * $padX, $size, $bold);
                 $h = max($h, count($lines[$i]));
             }
             $height = $h * $leading + 2 * $padY;
             $x = $x0;
             foreach ($columns as $i => $c) {
-                $this->rect($x, $yTop - $height, $widths[$i], $height, $bold ? 'EAF4FC' : ($zebra ? 'F5F8FC' : null), 'C9D6E4');
-                $num = in_array($c['type'], ['money', 'int', 'pct'], true);
+                $this->rect($x, $yTop - $height, $widths[$i], $height, $fillOverride ?? ($bold ? 'EAF4FC' : ($zebra ? 'F5F8FC' : null)), $fillOverride !== null ? $fillOverride : 'C9D6E4');
+                $num = in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
                 foreach ($lines[$i] as $k => $ln) {
                     if ($ln === '') {
                         continue;
                     }
                     $tw = $this->width($ln, $size, $bold);
                     $tx = $num ? $x + $widths[$i] - $padX - $tw : $x + $padX;
-                    $this->text($tx, $yTop - $padY - ($k + 1) * $leading + ($leading - $size) / 2 + 0.5, $ln, $size, $bold, '10233A');
+                    $this->text($tx, $yTop - $padY - ($k + 1) * $leading + ($leading - $size) / 2 + 0.5, $ln, $size, $bold, $ink ?? '10233A');
                 }
                 $x += $widths[$i];
             }
@@ -184,7 +196,7 @@ final class ReportPdf
         $rowHeight = function (array $cells, bool $bold) use ($columns, $widths, $size, $padX, $padY, $leading): float {
             $h = 1;
             foreach ($columns as $i => $c) {
-                $num = in_array($c['type'], ['money', 'int', 'pct'], true);
+                $num = in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
                 $h = max($h, $num ? 1 : count($this->wrap($cells[$i], $widths[$i] - 2 * $padX, $size, $bold)));
             }
             return $h * $leading + 2 * $padY;
@@ -206,7 +218,30 @@ final class ReportPdf
                 $this->newPage();
                 $y = $drawHeader(self::PAGE_H - self::MARGIN);
             }
-            $y = $drawRow($totalLine, $y, true, false);
+            $y = $drawRow($totalLine, $y, true, false, $band ? '0B6BB8' : null, $band ? 'FFFFFF' : null);
+            if (!empty($report['final'])) {
+                $fin   = $report['final'];
+                $at    = 0;
+                foreach ($columns as $i => $c) {
+                    if ($c['key'] === $fin['key']) {
+                        $at = $i;
+                    }
+                }
+                $valueText = $text($columns[$at], $fin['value']);
+                $hFin = $leading * 1 + 2 * $padY + 2;
+                if ($y - $hFin < $bottom) {
+                    $this->newPage();
+                    $y = $drawHeader(self::PAGE_H - self::MARGIN);
+                }
+                $labelW = array_sum(array_slice($widths, 0, $at));
+                $valueW = array_sum(array_slice($widths, $at));
+                $this->rect($x0, $y - $hFin, $labelW, $hFin, '0A4F87', '0A4F87');
+                $this->rect($x0 + $labelW, $y - $hFin, $valueW, $hFin, '0A4F87', '0A4F87');
+                $ty = $y - $padY - $leading + ($leading - $size) / 2 + 0.5 - 1;
+                $this->text($x0 + $padX, $ty, (string) $fin['label'], $size, true, 'FFFFFF');
+                $this->text($x0 + $labelW + $valueW - $padX - $this->width($valueText, $size, true), $ty, $valueText, $size, true, 'FFFFFF');
+                $y -= $hFin;
+            }
         }
         if (!empty($report['note'])) {
             $y -= 8;
@@ -238,7 +273,7 @@ final class ReportPdf
         $widths = [];
         $maxText = 38 * $size * 0.5;   // kolom teks tidak perlu lebih lebar dari ~38 karakter; sisanya turun baris
         foreach ($columns as $i => $c) {
-            $num = in_array($c['type'], ['money', 'int', 'pct'], true);
+            $num = in_array($c['type'], ['money', 'acct', 'int', 'pct'], true);
             $w = 0.0;
             $headWords = 0.0;
             foreach (preg_split('/\s+/', (string) $c['label']) ?: [] as $word) {

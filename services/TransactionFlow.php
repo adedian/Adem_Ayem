@@ -129,7 +129,7 @@ final class TransactionFlow
     }
 
     /** Nama kolom (kunci snapshot audit) untuk catatan riwayat saat validator mengubah transaksi. */
-    private const REVISION_LABELS = [
+    public const REVISION_LABELS = [
         'member_id' => 'anggota', 'team_id' => 'regu', 'period_month_id' => 'bulan', 'kind' => 'jenis simpanan', 'amount' => 'nominal', 'principal' => 'pokok pinjaman',
         'tenor' => 'tenor', 'rate_hundredths' => 'tarif bunga', 'interest' => 'bunga', 'trx_date' => 'tanggal', 'description' => 'keterangan', 'allocations' => 'pembagian cicilan',
     ];
@@ -168,17 +168,71 @@ final class TransactionFlow
      * kode DRAFT yang sama, lalu kembali ke MENUNGGU_VALIDASI, semuanya dalam transaksi database pemanggil dengan baris terkunci.
      * Trigger hanya mengizinkan MENUNGGU_VALIDASI -> DRAFT selama @revise_trx_id menandai transaksi ini; tanda dihapus selalu,
      * juga saat gagal. Waktu status (status_changed_at) tidak disentuh: transaksi tetap "diajukan" sejak waktu semula.
+     *
+     * $approved = true: jalan memutar yang sama untuk transaksi yang sudah DISETUJUI (Superadmin, migrasi 023): DISETUJUI -> DRAFT ->
+     * ubah -> DISETUJUI, ditandai @revise_approved_id. Status, waktu status, dan riwayat validasi tidak berubah; hanya rinciannya.
      */
-    public static function revising(\PDO $pdo, int $id, callable $apply): void
+    public static function revising(\PDO $pdo, int $id, callable $apply, bool $approved = false): void
     {
-        $pdo->prepare('SET @revise_trx_id = ?')->execute([$id]);
+        $var  = $approved ? '@revise_approved_id' : '@revise_trx_id';
+        $from = $approved ? 'DISETUJUI' : 'MENUNGGU_VALIDASI';
+        $pdo->prepare("SET {$var} = ?")->execute([$id]);
         try {
-            $pdo->prepare("UPDATE transactions SET status = 'DRAFT' WHERE id = ? AND status = 'MENUNGGU_VALIDASI'")->execute([$id]);
+            $down = $pdo->prepare("UPDATE transactions SET status = 'DRAFT' WHERE id = ? AND status = ?");
+            $down->execute([$id, $from]);
+            if ($down->rowCount() !== 1) {
+                throw RuleViolation::field('_form', 'Status transaksi berubah saat diproses. Muat ulang halaman lalu ulangi.');
+            }
             $apply();
-            $pdo->prepare("UPDATE transactions SET status = 'MENUNGGU_VALIDASI' WHERE id = ? AND status = 'DRAFT'")->execute([$id]);
+            $up = $pdo->prepare("UPDATE transactions SET status = ? WHERE id = ? AND status = 'DRAFT'");
+            $up->execute([$from, $id]);
+            if ($up->rowCount() !== 1) {
+                throw RuleViolation::field('_form', 'Status transaksi tidak bisa dikembalikan. Perubahan dibatalkan.');
+            }
         } finally {
-            $pdo->exec('SET @revise_trx_id = NULL');
+            $pdo->exec("SET {$var} = NULL");
         }
+    }
+
+    /**
+     * Ambil dan kunci transaksi yang sudah DISETUJUI untuk diubah SUPERADMIN. Pembalik tidak bisa diubah; transaksi yang sudah dibalik
+     * (atau sedang dikoreksi) tidak bisa diubah; periodenya harus masih aktif; versi harus yang dilihat pengguna di formulir.
+     * @param array{id:int,roles:array<int,string>} $actor
+     * @return array<string,mixed>
+     */
+    public static function lockApprovedForRevision(\PDO $pdo, array $actor, int $id, string $version, string $type): array
+    {
+        if (!Gate::allows($actor, 'transaction.revise_approved')) {
+            throw RuleViolation::field('_form', 'Hanya Superadmin yang boleh mengubah transaksi yang sudah divalidasi.');
+        }
+        $stmt = $pdo->prepare('SELECT * FROM transactions WHERE id = ? AND type = ? AND deleted_at IS NULL FOR UPDATE');
+        $stmt->execute([$id, $type]);
+        $trx = $stmt->fetch();
+        if ($trx === false) {
+            throw RuleViolation::field('_form', 'Transaksi tidak ditemukan.');
+        }
+        if ($trx['reverses_id'] !== null) {
+            throw RuleViolation::field('_form', 'Transaksi pembalik tidak bisa diubah. Hapus atau ajukan koreksi baru bila ada yang salah.');
+        }
+        if ($trx['status'] !== 'DISETUJUI') {
+            throw RuleViolation::field('_form', 'Hanya transaksi yang sudah disetujui yang bisa diubah dari sini. Transaksi ini ' . self::statusPhrase((string) $trx['status']) . '.');
+        }
+        if ((string) $trx['updated_at'] !== $version) {
+            throw RuleViolation::field('_form', 'Transaksi ini baru saja berubah. Muat ulang halaman, periksa lagi, lalu ulangi.');
+        }
+        $stmt = $pdo->prepare('SELECT p.status, p.name FROM period_months pm JOIN periods p ON p.id = pm.period_id WHERE pm.id = ?');
+        $stmt->execute([(int) $trx['period_month_id']]);
+        $period = $stmt->fetch();
+        if ($period === false || $period['status'] !== 'AKTIF') {
+            throw RuleViolation::field('_form', 'Transaksi ini berada di periode yang sudah ditutup (' . ($period['name'] ?? '-') . '), jadi tidak bisa diubah.');
+        }
+        $stmt = $pdo->prepare("SELECT doc_no, status FROM transactions WHERE reverses_id = ? AND deleted_at IS NULL AND status IN ('MENUNGGU_VALIDASI','DISETUJUI') LIMIT 1");
+        $stmt->execute([$id]);
+        $rev = $stmt->fetch();
+        if ($rev !== false) {
+            throw RuleViolation::field('_form', 'Transaksi ini ' . ($rev['status'] === 'DISETUJUI' ? 'sudah dibalik oleh ' : 'sedang dikoreksi oleh ') . $rev['doc_no'] . ', jadi tidak bisa diubah.');
+        }
+        return $trx;
     }
 
     /**

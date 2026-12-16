@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Buat akun database KHUSUS aplikasi dengan hak seminimal mungkin, supaya aplikasi web tidak
  * berjalan sebagai root. Konsekuensi yang disengaja:
- *   - audit_logs, transaction_validations : hanya SELECT + INSERT (tidak bisa UPDATE/DELETE)
+ *   - audit_logs, transaction_validations, transaction_revisions : hanya SELECT + INSERT (tidak bisa UPDATE/DELETE)
  *   - view                                : hanya SELECT
  *   - tidak punya DROP / ALTER / TRIGGER / CREATE, jadi tidak bisa membuang trigger pengaman
  *
@@ -42,7 +42,7 @@ try {
         throw new RuntimeException("Database {$dbName} belum dimigrasi. Jalankan migrate.php dulu.");
     }
 
-    $insertOnly = ['audit_logs', 'transaction_validations', 'profit_share_snapshots', 'profit_share_lines', 'profit_share_snapshot_voids', 'final_payouts', 'final_payout_lines', 'final_payout_voids', 'final_payout_receipts', 'profit_share_configs', 'profit_share_config_items'];
+    $insertOnly = ['audit_logs', 'transaction_validations', 'profit_share_snapshots', 'profit_share_lines', 'profit_share_snapshot_voids', 'final_payouts', 'final_payout_lines', 'final_payout_voids', 'final_payout_receipts', 'profit_share_configs', 'profit_share_config_items', 'transaction_revisions'];
     $readOnly   = ['schema_migrations', 'roles', 'loan_plan_adjustments'];   // penyesuaian rencana hanya ditulis lewat plan_adjust.php
     $grants     = [];
     foreach ($tables as $t) {

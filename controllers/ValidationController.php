@@ -34,6 +34,8 @@ final class ValidationController extends BaseController
             'filters'    => $filters,
             'types'      => Transaction::TYPE_LABELS,
             'cash'       => ValidationService::cash(),
+            'bulkResult' => Session::pull('bulk_result'),
+            'scripts'    => ['js/validation-bulk.js'],
         ]);
     }
 
@@ -61,6 +63,30 @@ final class ValidationController extends BaseController
     public function approve(Request $request, array $params = []): Response
     {
         return $this->decide($request, (int) $params['id'], true);
+    }
+
+    /**
+     * Validasi massal (tombol "Validasi Terpilih"). Kewenangan, status, dan versi tiap transaksi diperiksa lagi di ValidationService
+     * (sama dengan persetujuan satuan); halaman hanya mengirim pilihan. Hasil ditampilkan di antrean: berapa yang disetujui dan
+     * daftar yang gagal beserta alasannya.
+     * @param array<string,string> $params
+     */
+    public function bulk(Request $request, array $params = []): Response
+    {
+        $user     = Auth::user();
+        $ids      = $request->post['ids'] ?? [];
+        $versions = $request->post['_version'] ?? [];
+        try {
+            $result = ValidationService::approveMany($request, $user, is_array($ids) ? $ids : [], is_array($versions) ? $versions : []);
+        } catch (RuleViolation $e) {
+            Session::flash('danger', implode(' ', $e->errors));
+            return $this->redirect('/validasi');
+        }
+        Session::flash($result['approved'] === [] ? 'danger' : ($result['failed'] === [] ? 'success' : 'warning'),
+            count($result['approved']) . ' dari ' . $result['requested'] . ' transaksi berhasil disetujui dan kini dihitung dalam saldo.'
+            . ($result['failed'] !== [] ? ' ' . count($result['failed']) . ' transaksi tidak diproses (lihat daftar di bawah).' : ''));
+        Session::set('bulk_result', $result);
+        return $this->redirect('/validasi');
     }
 
     /** @param array<string,string> $params */

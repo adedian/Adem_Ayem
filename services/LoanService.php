@@ -171,28 +171,92 @@ final class LoanService
     public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
     {
         return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
-            $trx  = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'PENCAIRAN_PINJAMAN');
-            $plan = self::plan($pdo, $actor, $data, $id, true);
-            $old  = self::loadLoan($pdo, $id);
-            $before  = self::snapshot(self::rowData($trx, $old), ['ctx' => ['team_id' => (int) $trx['team_id']], 'rate_h' => (int) round((float) $old['rate_pct_month'] * 100), 'quote' => ['interest' => (int) $old['total_interest']]]);
-            $after   = self::snapshot($data, $plan);
-            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
-            if ($changed === []) {
+            $trx = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'PENCAIRAN_PINJAMAN');
+            $res = self::applyRevision($pdo, $actor, $trx, $data, false);
+            if ($res === null) {
                 return false;
             }
-
-            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan): void {
-                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
-                    ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['principal'], $data['description'], $id]);
-                self::writeLoan($pdo, $id, $data, $plan, false);
-                InterestReserveService::snapshot($pdo, $id, (int) $plan['ctx']['team_id']);
-            });
-            NoteService::sync($pdo, $id);
             AuditLog::record($request, $actor, 'LOAN_REVISED', 'transaction', $id, (string) $trx['doc_no'],
-                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
-            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+                array_intersect_key($res['before'], array_flip($res['changed'])), array_intersect_key($res['after'], array_flip($res['changed'])), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $res['changed']);
             return true;
         });
+    }
+
+    /**
+     * Inti perubahan pinjaman yang sudah diajukan (validator untuk yang MENUNGGU, Superadmin untuk yang DISETUJUI).
+     *
+     * MENUNGGU: bunga dan jadwal dihitung ulang dengan tarif saat ini dan aturan pengajuan diperiksa lagi (batas pinjaman aktif, kas).
+     * DISETUJUI ($approved): tarif yang tersimpan pada pinjaman DIPERTAHANKAN (perubahan Pengaturan tidak berlaku surut); aturan
+     * pengajuan tidak diulang karena pinjaman sudah cair, dan kas dinilai oleh pemeriksa kesehatan keuangan di layanan pemanggil.
+     * Pinjaman yang sudah punya pembayaran angsuran hidup: pokok, tenor, bulan, dan anggota dikunci (jadwal tidak boleh ditulis ulang
+     * di bawah pembayaran); hanya tanggal dan keterangan yang boleh berubah. Tanggal jatuh tempo cicilan ditetapkan ulang dengan
+     * aturan yang sama seperti saat persetujuan bila jadwalnya ditulis ulang.
+     *
+     * Wajib di dalam transaksi database pemanggil, dengan baris transaksi sudah terkunci.
+     * @param array<string,mixed> $trx @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
+     * @return array{before:array<string,mixed>,after:array<string,mixed>,changed:array<int,string>}|null null bila tidak ada yang berubah
+     */
+    public static function applyRevision(\PDO $pdo, array $actor, array $trx, array $data, bool $approved): ?array
+    {
+        $id   = (int) $trx['id'];
+        $old  = self::loadLoan($pdo, $id);
+        $oldH = (int) round((float) $old['rate_pct_month'] * 100);
+        $plan = self::plan($pdo, $actor, $data, $id, !$approved, $approved ? $oldH : null);
+        $before  = self::snapshot(self::rowData($trx, $old), ['ctx' => ['team_id' => (int) $trx['team_id']], 'rate_h' => $oldH, 'quote' => ['interest' => (int) $old['total_interest']]]);
+        $after   = self::snapshot($data, $plan);
+        $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
+        if ($changed === []) {
+            return null;
+        }
+
+        // Jadwal ditulis ulang hanya bila pokok, tenor, bulan, atau tarif berubah; perubahan anggota/tanggal/keterangan tidak menyentuh jadwal.
+        $scheduleKeys = ['principal', 'tenor', 'period_month_id', 'rate_hundredths', 'interest'];
+        $rewrite      = !$approved || array_intersect($changed, $scheduleKeys) !== [];
+        if ($approved) {
+            $locked = array_intersect($changed, ['principal', 'tenor', 'period_month_id', 'member_id', 'team_id']);
+            $live   = $locked === [] ? [] : self::livePayments($pdo, $id);
+            if ($live !== []) {
+                throw RuleViolation::field('_form', 'Pinjaman ' . $trx['doc_no'] . ' sudah punya pembayaran angsuran (' . implode(', ', $live)
+                    . '). Pokok, tenor, bulan, dan anggota tidak bisa diubah karena jadwal cicilannya sudah dipakai; hanya tanggal dan keterangan yang boleh diubah. '
+                    . 'Untuk perubahan lain, koreksi pembayarannya lebih dulu atau gunakan transaksi pembalik.');
+            }
+        }
+
+        TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $plan, $rewrite, $old): void {
+            $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                ->execute([$data['member_id'], $plan['ctx']['team_id'], $data['period_month_id'], $data['trx_date'], $data['principal'], $data['description'], $id]);
+            if ($rewrite) {
+                self::writeLoan($pdo, $id, $data, $plan, false);
+            } else {
+                $pdo->prepare('UPDATE loans SET member_id = ?, disbursed_on = ? WHERE id = ?')->execute([$data['member_id'], $data['trx_date'], (int) $old['id']]);
+            }
+            InterestReserveService::snapshot($pdo, $id, (int) $plan['ctx']['team_id']);
+        }, $approved);
+        if ($approved && $rewrite) {
+            DueSchedule::stamp($pdo, $id);   // cicilan baru belum bertanggal: tetapkan dengan aturan jatuh tempo yang sama seperti saat persetujuan
+        }
+        NoteService::sync($pdo, $id);
+        return ['before' => $before, 'after' => $after, 'changed' => $changed];
+    }
+
+    /**
+     * Nomor dokumen pembayaran angsuran yang masih hidup (draft, menunggu, disetujui) atas pinjaman ini.
+     * @return array<int,string>
+     */
+    private static function livePayments(\PDO $pdo, int $loanTrxId): array
+    {
+        $stmt = $pdo->prepare(
+            "SELECT DISTINCT pt.doc_no FROM installment_payments ip
+             JOIN loan_installments li ON li.id = ip.installment_id
+             JOIN loans ln ON ln.id = li.loan_id AND ln.transaction_id = ?
+             JOIN transactions pt ON pt.id = ip.transaction_id
+             WHERE pt.deleted_at IS NULL AND pt.status IN ('DRAFT','MENUNGGU_VALIDASI','DISETUJUI')
+             ORDER BY pt.id LIMIT 5"
+        );
+        $stmt->execute([$loanTrxId]);
+        return array_map('strval', $stmt->fetchAll(\PDO::FETCH_COLUMN));
     }
 
     /**
@@ -232,18 +296,25 @@ final class LoanService
      * @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
      * @return array{ctx:array<string,mixed>,rate_h:int,quote:array{interest:int,total:int,installments:array<int,int>},due_ids:array<int,int>}
      */
-    private static function plan(\PDO $pdo, array $actor, array $data, ?int $exceptId, bool $forSubmit): array
+    private static function plan(\PDO $pdo, array $actor, array $data, ?int $exceptId, bool $forSubmit, ?int $fixedRateH = null): array
     {
         $ctx = TransactionFlow::assertRecordable($pdo, $actor, $data);
 
         $tenor = (int) $data['tenor'];
+        // Pinjaman yang sudah disetujui (tarif dipertahankan) dan pokok serta tenornya tidak berubah: batas Pengaturan saat ini tidak diulang
+        // (Pengaturan bisa berubah sejak pinjaman itu dicairkan; perubahan tanggal atau keterangan tidak boleh tersandung karenanya).
+        $sameTerms = false;
+        if ($fixedRateH !== null && $exceptId !== null) {
+            $o = self::loadLoan($pdo, $exceptId);
+            $sameTerms = (int) $o['tenor_months'] === $tenor && (int) $o['principal'] === (int) $data['principal'];
+        }
         $min   = (int) SettingsService::get('loan_tenor_min');
         $max   = (int) SettingsService::get('loan_tenor_max');
-        if ($tenor < $min || $tenor > $max) {
+        if (!$sameTerms && ($tenor < $min || $tenor > $max)) {
             throw RuleViolation::field('tenor', $min === $max ? "Tenor harus {$min} bulan." : "Tenor harus antara {$min} dan {$max} bulan.");
         }
         $ceiling = (int) SettingsService::get('loan_max_amount');
-        if ($ceiling > 0 && (int) $data['principal'] > $ceiling) {
+        if (!$sameTerms && $ceiling > 0 && (int) $data['principal'] > $ceiling) {
             throw RuleViolation::field('principal', 'Melebihi plafon pinjaman ' . Money::format($ceiling) . ' per pencairan.');
         }
 
@@ -255,7 +326,7 @@ final class LoanService
             throw RuleViolation::field('tenor', 'Tenor ' . $tenor . ' bulan melewati akhir periode: setelah ' . month_label($ctx['month']) . ' hanya tersisa ' . count($dueIds) . ' bulan.');
         }
 
-        $rateH = self::currentRateHundredths();
+        $rateH = $fixedRateH ?? self::currentRateHundredths();
         $quote = self::quote((int) $data['principal'], $tenor, $rateH);
 
         if (empty($data['confirm_duplicate'])) {

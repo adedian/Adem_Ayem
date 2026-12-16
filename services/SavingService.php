@@ -144,30 +144,48 @@ final class SavingService
     public static function revise(Request $request, array $actor, int $id, array $data, string $version): bool
     {
         return (bool) Database::transaction(static function (\PDO $pdo) use ($request, $actor, $id, $data, $version): bool {
-            $trx  = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'SIMPANAN');
-            $stmt = $pdo->prepare('SELECT kind FROM savings WHERE transaction_id = ?');
-            $stmt->execute([$id]);
-            $trx += ['kind' => (string) $stmt->fetchColumn()];
-            $ctx = self::assertRecordable($pdo, $actor, $data, $id);
-
-            $before  = self::snapshot(self::rowData($trx), ['team_id' => (int) $trx['team_id']]);
-            $after   = self::snapshot($data, $ctx);
-            $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
-            if ($changed === []) {
+            $trx = TransactionFlow::lockPendingForRevision($pdo, $actor, $id, $version, 'SIMPANAN');
+            $res = self::applyRevision($pdo, $actor, $trx, $data, false);
+            if ($res === null) {
                 return false;
             }
-
-            TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $ctx): void {
-                $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
-                    ->execute([$data['member_id'], $ctx['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
-                $pdo->prepare('UPDATE savings SET kind = ? WHERE transaction_id = ?')->execute([$data['kind'], $id]);
-            });
-            NoteService::sync($pdo, $id);
             AuditLog::record($request, $actor, 'SAVING_REVISED', 'transaction', $id, (string) $trx['doc_no'],
-                array_intersect_key($before, array_flip($changed)), array_intersect_key($after, array_flip($changed)), $pdo);
-            TransactionFlow::recordRevision($pdo, $actor, $id, $changed);
+                array_intersect_key($res['before'], array_flip($res['changed'])), array_intersect_key($res['after'], array_flip($res['changed'])), $pdo);
+            TransactionFlow::recordRevision($pdo, $actor, $id, $res['changed']);
             return true;
         });
+    }
+
+    /**
+     * Inti perubahan simpanan yang sudah diajukan (dipakai validator untuk yang MENUNGGU dan Superadmin untuk yang DISETUJUI):
+     * periksa aturan, hitung yang berubah, tulis lewat jalan memutar yang sah, segarkan catatan. Statusnya tidak berubah.
+     * Wajib di dalam transaksi database pemanggil, dengan baris transaksi sudah terkunci.
+     * @param array<string,mixed> $trx baris transaksi terkunci @param array<string,mixed> $data hasil parse()
+     * @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
+     * @return array{before:array<string,mixed>,after:array<string,mixed>,changed:array<int,string>}|null null bila tidak ada yang berubah
+     */
+    public static function applyRevision(\PDO $pdo, array $actor, array $trx, array $data, bool $approved): ?array
+    {
+        $id   = (int) $trx['id'];
+        $stmt = $pdo->prepare('SELECT kind FROM savings WHERE transaction_id = ?');
+        $stmt->execute([$id]);
+        $trx += ['kind' => (string) $stmt->fetchColumn()];
+        $ctx = self::assertRecordable($pdo, $actor, $data, $id);
+
+        $before  = self::snapshot(self::rowData($trx), ['team_id' => (int) $trx['team_id']]);
+        $after   = self::snapshot($data, $ctx);
+        $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));
+        if ($changed === []) {
+            return null;
+        }
+
+        TransactionFlow::revising($pdo, $id, static function () use ($pdo, $id, $data, $ctx): void {
+            $pdo->prepare('UPDATE transactions SET member_id = ?, team_id = ?, period_month_id = ?, trx_date = ?, amount = ?, description = ? WHERE id = ?')
+                ->execute([$data['member_id'], $ctx['team_id'], $data['period_month_id'], $data['trx_date'], $data['amount'], $data['description'], $id]);
+            $pdo->prepare('UPDATE savings SET kind = ? WHERE transaction_id = ?')->execute([$data['kind'], $id]);
+        }, $approved);
+        NoteService::sync($pdo, $id);
+        return ['before' => $before, 'after' => $after, 'changed' => $changed];
     }
 
     /**

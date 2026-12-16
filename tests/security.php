@@ -50,6 +50,7 @@ function appFiles(array $dirs = ['controllers', 'models', 'services', 'core', 'm
 // kolom/tabel konstan) atau bilangan bulat yang di-cast. Nilai dari pengguna selalu lewat parameter PDO.
 $sqlReviewed = [
     'models/Audit.php' => ['$w', 'implode'],            // implode: deretan "?" sebanyak daftar kode (array_fill)
+    'services/ValidationService.php' => ['implode'],   // implode: deretan "?" sebanyak id yang dipilih (array_fill); id selalu lewat parameter
     'models/Dashboard.php' => ['$cond', '$scope', '$limit'],
     'models/Member.php' => ['$where', '$whereSql', '$from', '$pager'],
     'services/MemberLookup.php' => ['implode', '$order'],   // $where = potongan tetap berparameter "?"; $order = konstanta (nilai pengguna lewat parameter); LIMIT/OFFSET = bilangan bulat hasil penjepitan
@@ -315,6 +316,7 @@ $viewReviewed = [
     'field.php' => ['$attrs'],                        // $attrs disusun dari e() dan (int) di atas berkas
     'sidebar.php' => ['$count'],                      // (int)
     'loan-simulation.php' => ['$i + 1'],              // bilangan bulat
+    'lembar.php' => ['$fitWidth'],                   // bilangan bulat tetap (lebar bawaan lembar: 640/700/360)
     'form.php' => ['$row('],                          // biaya/form.php: $row meng-escape setiap nilai dan pesan galat dengan e()
 ];
 $viewLeft = [];

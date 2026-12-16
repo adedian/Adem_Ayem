@@ -16,6 +16,16 @@ final class Money
         return $withSymbol ? $sign . 'Rp ' . $text : $sign . $text;
     }
 
+    /** Format akuntansi untuk laporan kas: negatif dalam kurung "(150.500)", nol "-", tanpa simbol Rp. */
+    public static function acct(int $amount): string
+    {
+        if ($amount === 0) {
+            return '-';
+        }
+        $text = number_format(abs($amount), 0, ',', '.');
+        return $amount < 0 ? '(' . $text . ')' : $text;
+    }
+
     /**
      * Mengurai input pengguna ("1.000.000", "Rp 1.000.000", "1000000") menjadi rupiah bulat.
      * Mengembalikan null untuk input ambigu (desimal, huruf, pemisah salah) agar tidak ada tebakan.

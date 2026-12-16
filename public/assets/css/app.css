@@ -1235,3 +1235,37 @@ textarea.input { resize: vertical; min-height: 84px; }
     .card__head--stack .print-cards { width: 100%; }
 }
 @media print { .sheet-fit > * { zoom: 1 !important; width: auto !important; } }
+
+/* Validasi massal */
+.toolbar--bulk { justify-content: space-between; margin: 0 0 10px; padding: 10px 14px; background: var(--surface-2, #f4f7fb); border: 1px solid var(--line); border-radius: 12px; }
+.cell-check { width: 44px; text-align: center; }
+.cell-check input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+.plain-list { margin: 8px 0 0; padding-left: 18px; }
+@media (max-width: 760px) {
+    .table--stack td.cell-check { justify-content: flex-start; }
+    .table--stack td.cell-check::before { content: 'Pilih'; }
+    .toolbar--bulk .btn { flex: 1 1 auto; }
+}
+
+/* Tagihan angsuran di formulir Bayar Angsuran */
+.due-box { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2, #f4f7fb); }
+.due-box[hidden] { display: none; }
+.due-box .dl { margin: 0 0 8px; }
+.due-box .alert { margin: 8px 0 0; }
+
+/* Laporan Kas SHU: baris TOTAL dan SISA KAS SHU berpita biru (mengikuti formulir Excel koperasi) */
+.table--band tfoot th { background: var(--brand-600, #0b6bb8); color: #fff; font-weight: 700; border-top: 1px solid var(--brand-800, #0a4f87); }
+.table--band tfoot .tfoot-final th { background: var(--brand-800, #0a4f87); font-size: 1.02em; letter-spacing: .02em; }
+.table--band tfoot .tfoot-final th:first-child { text-align: left; }
+.table--band thead th { text-align: center; text-transform: uppercase; letter-spacing: .03em; }
+.table--band td.neg { color: #b42318; }
+
+/* Pratinjau PDF di jendela cetak */
+.pvmodal__pdfwrap { min-height: 60dvh; }
+.pvmodal__pdf { display: block; width: 100%; height: calc(100dvh - 230px); min-height: 420px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+
+/* Tambah Periode */
+.toolbar__add { margin-top: 6px; }
+.pvmodal__box--sm { width: min(460px, 100%); }
+
+.check-inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; cursor: pointer; }

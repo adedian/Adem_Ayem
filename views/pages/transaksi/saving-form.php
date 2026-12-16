@@ -1,7 +1,9 @@
-<?php $isEdit = $trx !== null; $revise = !empty($revise); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
+<?php $isEdit = $trx !== null; $revise = !empty($revise); $approved = !empty($approved); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?= $revise ? 'Ubah ' . e($trx['doc_no']) . ' <span class="muted">· menunggu validasi</span>' : ($isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan') ?></h2>
-    <?php if ($revise): ?>
+    <h2 class="card__title"><?php if ($revise): ?>Ubah <?= e($trx['doc_no']) ?> <span class="muted">· <?= $approved ? 'sudah divalidasi' : 'menunggu validasi' ?></span><?php else: ?><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan' ?><?php endif; ?></h2>
+    <?php if ($approved): ?>
+        <?= \App\Core\View::include('partials/approved-notice', ['warnings' => $warnings ?? []]) ?>
+    <?php elseif ($revise): ?>
         <?php if (is_head()): ?><p class="muted">Perubahan disimpan langsung dan simpanan tetap <strong>menunggu validasi</strong>; belum memengaruhi saldo sampai Anda menyetujuinya. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
     <?php elseif (is_head()): ?><p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
 
@@ -31,8 +33,11 @@
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'confirm_duplicate', 'type' => 'checkbox', 'label' => 'Ini memang setoran terpisah, bukan input ganda', 'value' => $values['confirm_duplicate'] ?? 0, 'error' => $errors['duplicate'] ?? null]]) ?>
         <?php endif; ?>
 
+        <?php if ($approved): ?><?= \App\Core\View::include('partials/approved-reason', ['values' => $values, 'errors' => $errors ?? []]) ?><?php endif; ?>
         <div class="actions">
-            <?php if ($revise): ?>
+            <?php if ($approved): ?>
+            <button type="submit" class="btn btn--primary" data-confirm="Simpan perubahan pada <?= e($trx['doc_no']) ?>? Transaksi ini sudah divalidasi; saldo dan laporan akan langsung mengikuti perubahan, dan riwayat perubahan tidak bisa dihapus.">Simpan perubahan</button>
+            <?php elseif ($revise): ?>
             <button type="submit" class="btn btn--primary">Simpan perubahan</button>
             <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>

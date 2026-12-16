@@ -60,12 +60,18 @@ final class PrintController extends BaseController
             AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $key, null, ['format' => 'pdf', 'rows' => count($report['rows'])]);
         }
         $name = 'laporan-' . preg_replace('/[^a-z0-9_-]+/i', '-', $key) . '-' . date('Y-m-d') . '.pdf';
-        return new Response($bytes, 200, [
+        $headers = [
             'Content-Type'           => 'application/pdf',
             'Content-Disposition'    => ($download ? 'attachment' : 'inline') . '; filename="' . $name . '"',
             'Cache-Control'          => 'no-store',
             'X-Content-Type-Options' => 'nosniff',
-        ]);
+        ];
+        if (!$download) {
+            // Pratinjau PDF di jendela cetak (iframe satu asal): hanya halaman aplikasi ini yang boleh membingkainya.
+            $headers['X-Frame-Options']         = 'SAMEORIGIN';
+            $headers['Content-Security-Policy'] = "frame-ancestors 'self'";
+        }
+        return new Response($bytes, 200, $headers);
     }
 
     /** Excel Catatan Pinjaman & Simpanan dan Jadwal Cicilan (laporan lain memakai /laporan/{key}/unduh). @param array<string,string> $params */

@@ -8,6 +8,11 @@
 
     var body = document.body;
 
+    /** Satu-satunya tempat HTML dari server sendiri (pratinjau cetak) dipasang ke halaman. */
+    function showHtml(holder, html) {
+        holder.innerHTML = html;
+    }
+
     function el(tag, cls, text) {
         var n = document.createElement(tag);
         if (cls) { n.className = cls; }
@@ -96,9 +101,67 @@
             var existing = document.querySelector('.content a.btn[href*="/unduh"]');
             xlsxUrl = existing ? existing.getAttribute('href') : null;
         }
-        stepChoose(m, { previewUrl: previewUrl, pdfUrl: pdfUrl, xlsxUrl: xlsxUrl });
+        if (btn.hasAttribute('data-print-pdf-first') && pdfUrl) {
+            // Jasa Pinjaman dan Kas SHU: Cetak membuka PRATINJAU PDF lebih dulu (tidak langsung ke printer).
+            stepPdf(m, { previewUrl: previewUrl, pdfUrl: pdfUrl, xlsxUrl: xlsxUrl });
+        } else {
+            stepChoose(m, { previewUrl: previewUrl, pdfUrl: pdfUrl, xlsxUrl: xlsxUrl });
+        }
         var first = m.root.querySelector('input,button');
         if (first) { first.focus(); }
+    }
+
+    // Pratinjau PDF langsung: berkas PDF sungguhan di kotak pratinjau (peramban yang bisa menampilkan PDF di dalam halaman); di ponsel/peramban
+    // yang tidak bisa, tampilan tabel yang sama persis dengan isi PDF. Tombol: Cetak (baru mencetak setelah pratinjau), Unduh PDF, dan Excel bila berhak.
+    function stepPdf(m, o) {
+        m.main.textContent = '';
+        m.foot.textContent = '';
+        var inline = navigator.pdfViewerEnabled === true && window.matchMedia('(min-width: 721px)').matches;
+        var viewUrl = withQuery(o.pdfUrl, {});
+        var frame = null;
+        var holder = el('div', inline ? 'pvmodal__pdfwrap' : 'pvmodal__paper');
+        m.main.appendChild(holder);
+        m.foot.appendChild(button('Tutup', 'btn--secondary', closeModal));
+        if (o.xlsxUrl) { m.foot.appendChild(link('Unduh Excel', 'btn--secondary', withQuery(o.xlsxUrl, {}))); }
+
+        var addActions = function () {
+            m.foot.appendChild(button('Cetak', 'btn--secondary', function () {
+                if (frame) {
+                    try { frame.contentWindow.focus(); frame.contentWindow.print(); return; } catch (e) { /* tampilan PDF tidak mengizinkan: buka di tab baru */ }
+                    window.open(viewUrl, '_blank', 'noopener');
+                    return;
+                }
+                printPreview();
+            }));
+            m.foot.appendChild(link('Unduh PDF', 'btn--primary', withQuery(o.pdfUrl, { unduh: '1' })));
+        };
+
+        if (inline) {
+            frame = el('iframe', 'pvmodal__pdf');
+            frame.setAttribute('title', 'Pratinjau PDF');
+            frame.src = viewUrl;
+            holder.appendChild(frame);
+            addActions();
+            return;
+        }
+        holder.appendChild(el('p', 'muted', 'Memuat pratinjau…'));
+        fetch(withQuery(o.previewUrl, { format: 'pdf' }), { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+            .then(function (r) {
+                if (!r.ok) { throw new Error(r.status === 403 ? 'Anda tidak memiliki izin untuk laporan ini.' : 'Pratinjau gagal dimuat.'); }
+                return r.text();
+            })
+            .then(function (html) {
+                showHtml(holder, html);
+                var open = link('Buka PDF', 'btn--secondary', viewUrl);
+                open.target = '_blank';
+                open.rel = 'noopener';
+                m.foot.appendChild(open);
+                addActions();
+            })
+            .catch(function (e) {
+                holder.textContent = '';
+                holder.appendChild(el('p', 'alert alert--danger', e.message || 'Pratinjau gagal dimuat.'));
+            });
     }
 
     function stepChoose(m, o) {
@@ -155,7 +218,7 @@
                     return r.text();
                 })
                 .then(function (html) {
-                    holder.innerHTML = html;
+                    showHtml(holder, html);
                     addActions();
                 })
                 .catch(function (e) {

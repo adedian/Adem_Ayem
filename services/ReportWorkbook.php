@@ -28,6 +28,12 @@ final class ReportWorkbook
         $tText = $x->style(['b' => true, 'fill' => self::BLUE, 'border' => 'thin', 'h' => 'left']);
         $tNum  = $x->style(['b' => true, 'fill' => self::BLUE, 'border' => 'thin', 'h' => 'right', 'fmt' => 'int']);
         $tPct  = $x->style(['b' => true, 'fill' => self::BLUE, 'border' => 'thin', 'h' => 'right', 'fmt' => 'pct']);
+        $band  = !empty($report['band']);   // Laporan Kas SHU: TOTAL dan SISA berpita biru tua, huruf putih
+        $bText = $x->style(['b' => true, 'fill' => '0B6BB8', 'color' => 'FFFFFF', 'border' => 'thin', 'h' => 'left']);
+        $bNum  = $x->style(['b' => true, 'fill' => '0B6BB8', 'color' => 'FFFFFF', 'border' => 'thin', 'h' => 'right', 'fmt' => 'acct']);
+        $fText = $x->style(['b' => true, 'fill' => '0A4F87', 'color' => 'FFFFFF', 'border' => 'thin', 'h' => 'left']);
+        $fNum  = $x->style(['b' => true, 'fill' => '0A4F87', 'color' => 'FFFFFF', 'border' => 'thin', 'h' => 'right', 'fmt' => 'acct']);
+        $aNum  = $x->style(['border' => 'thin', 'h' => 'right', 'fmt' => 'acct']);
         $note  = $x->style(['i' => true, 'sz' => 9, 'color' => '444444', 'wrap' => true, 'v' => 'top']);
 
         $columns = $report['columns'];
@@ -52,17 +58,21 @@ final class ReportWorkbook
         $s->height($r, 32);
         $r++;
 
-        $write = static function (int $row, array $line, bool $isTotal) use ($s, $columns, $text, $num, $pct, $tText, $tNum, $tPct, &$widths): void {
+        $write = static function (int $row, array $line, bool $isTotal) use ($s, $columns, $text, $num, $pct, $tText, $tNum, $tPct, $band, $bText, $bNum, $aNum, &$widths): void {
             foreach ($columns as $i => $c) {
                 $v = $line[$c['key']] ?? null;
                 if ($v === null || $v === '') {
-                    $s->set($row, $i + 1, null, $isTotal ? $tText : $text);
+                    $s->set($row, $i + 1, null, $isTotal ? ($band ? $bText : $tText) : $text);
                     continue;
                 }
                 switch ($c['type']) {
+                    case 'acct':
+                        $s->set($row, $i + 1, (int) $v, $isTotal ? $bNum : $aNum);
+                        $widths[$i] = max($widths[$i], strlen(number_format(abs((int) $v), 0, ',', '.')) + 5);
+                        break;
                     case 'money':
                     case 'int':
-                        $s->set($row, $i + 1, (int) $v, $isTotal ? $tNum : $num);
+                        $s->set($row, $i + 1, (int) $v, $isTotal ? ($band ? $bNum : $tNum) : $num);
                         $widths[$i] = max($widths[$i], strlen(number_format(abs((int) $v), 0, ',', '.')) + 3);
                         break;
                     case 'pct':
@@ -70,7 +80,7 @@ final class ReportWorkbook
                         $widths[$i] = max($widths[$i], 9);
                         break;
                     default:
-                        $s->set($row, $i + 1, (string) $v, $isTotal ? $tText : $text);
+                        $s->set($row, $i + 1, (string) $v, $isTotal ? ($band ? $bText : $tText) : $text);
                         $widths[$i] = max($widths[$i], min(48, mb_strlen((string) $v) + 2));
                 }
             }
@@ -80,6 +90,23 @@ final class ReportWorkbook
         }
         if (!empty($report['totals'])) {
             $write($r++, $report['totals'], true);
+        }
+        if (!empty($report['final']) && !empty($report['totals'])) {
+            $fin = $report['final'];
+            $at  = 0;
+            foreach ($columns as $i => $c) {
+                if ($c['key'] === $fin['key']) {
+                    $at = $i;
+                }
+            }
+            for ($i = 0; $i < count($columns); $i++) {
+                $s->set($r, $i + 1, $i === 0 ? (string) $fin['label'] : null, $i === $at ? $fNum : $fText);
+            }
+            if ($at > 1) {
+                $s->merge($r, 1, $r, $at, $fText);
+            }
+            $s->set($r, $at + 1, (int) $fin['value'], $fNum);
+            $r++;
         }
         if (!empty($report['note'])) {
             $r++;

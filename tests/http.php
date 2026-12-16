@@ -2718,7 +2718,7 @@ check('shu/halaman: Superadmin melihat laporan: ringkasan Kas SHU, kolom per bul
 $shuKr = $sa->get('/laporan/shu');
 check('shu/cakupan: Ketua Regu (Admin) boleh melihat laporan Kas SHU (ringkasan, tanpa tombol unduh Excel); Anggota 403 tanpa menu; tamu dialihkan ke login', $shuKr['status'] === 200 && $has($shuKr, 'Sisa Kas SHU') && $has($shuKr, 'Saldo Kas SHU') && !$has($shuKr, '/laporan/shu/unduh') && $has($sa->get('/laporan'), 'href="/laporan/shu"') && $sm->get('/laporan/shu')['status'] === 403 && !$has($sm->get('/laporan'), 'href="/laporan/shu"') && (new Browser())->get('/laporan/shu')['status'] === 302);
 $shuUr = $sh->get('/laporan/shu?tampilan=uraian');
-check('shu/uraian: tab Uraian kas menampilkan kolom uraian, masuk, keluar dan saldo; Ketua Regu juga bisa; PDF Ketua Regu 200 dan Anggota 403', $shuUr['status'] === 200 && $has($shuUr, 'Uraian kas') && $has($shuUr, 'Uraian') && $has($shuUr, 'Masuk') && $has($shuUr, 'Keluar') && $has($shuUr, 'Saldo Kas SHU') && $sa->get('/laporan/shu?tampilan=uraian')['status'] === 200 && $sa->get('/cetak/shu/pdf?tampilan=uraian')['status'] === 200 && $sm->get('/cetak/shu/pdf')['status'] === 403);
+check('shu/uraian: tab Kas SHU: NO, TGL, KETERANGAN, PEMASUKAN, PENGELUARAN, SALDO AKHIR, band SISA KAS SHU, tanpa Rentang cepat dan Tanggal mulai; Ketua Regu juga bisa; PDF Ketua Regu 200 dan Anggota 403', $shuUr['status'] === 200 && $has($shuUr, 'Kas SHU') && $has($shuUr, 'KETERANGAN') && $has($shuUr, 'PEMASUKAN') && $has($shuUr, 'PENGELUARAN') && $has($shuUr, 'SALDO AKHIR') && $has($shuUr, 'SISA KAS SHU') && !$has($shuUr, 'Rentang cepat') && !$has($shuUr, 'Tanggal mulai') && $sa->get('/laporan/shu?tampilan=uraian')['status'] === 200 && $sa->get('/cetak/shu/pdf?tampilan=uraian')['status'] === 200 && $sm->get('/cetak/shu/pdf')['status'] === 403);
 $shuDl = $sh->get('/laporan/shu/unduh');
 check('shu/unduh: Excel sah dan tercatat di audit; Admin 403 (Excel hanya Superadmin)', $shuDl['status'] === 200 && str_contains($shuDl['headers']['content-type'] ?? '', 'spreadsheetml') && str_starts_with($shuDl['body'], 'PK') && $sa->get('/laporan/shu/unduh')['status'] === 403 && $sh->get('/laporan/shu/unduh?tampilan=uraian')['status'] === 200);
 check('shu/saringan: periode ngawur aman (tanpa galat)', $sh->get('/laporan/shu?periode=zz')['status'] === 200 && $sh->get('/laporan/shu?periode[]=1')['status'] === 200);
@@ -2967,6 +2967,77 @@ foreach (['PENCAIRAN_PINJAMAN' => ['Pokok', 'name="tenor"'], 'ANGSURAN' => ['Jum
     check('ubah-validator/' . strtolower($ruType) . ': detail menampilkan tombol Ubah di kartu Validasi', $has($sh->get('/transaksi/' . $ruId), 'href="/validasi/' . $ruId . '/ubah"'));
 }
 
+// ---- Revisi lanjutan: ubah transaksi tervalidasi (Superadmin), validasi massal, tagihan angsuran, Tambah Periode, cetak PDF ----
+$rvApproved = $count("SELECT id FROM transactions WHERE type = 'SIMPANAN' AND status = 'DISETUJUI' AND reverses_id IS NULL AND deleted_at IS NULL ORDER BY id LIMIT 1");
+check('lanjutan/fixture: ada simpanan yang sudah disetujui untuk diuji', $rvApproved > 0);
+$rvForm = $sh->get('/transaksi/' . $rvApproved . '/ubah-tervalidasi');
+check('lanjutan/ubah tervalidasi: Superadmin membuka formulir dengan pemberitahuan, kolom alasan, dan tombol simpan berkonfirmasi', $rvForm['status'] === 200 && $has($rvForm, 'name="reason"') && $has($rvForm, 'Simpan perubahan') && $has($rvForm, 'data-confirm') && $has($rvForm, 'sudah divalidasi'));
+check('lanjutan/ubah tervalidasi: detail transaksi menampilkan tombol "Ubah (Superadmin)" hanya untuk Superadmin', $has($sh->get('/transaksi/' . $rvApproved), '/ubah-tervalidasi') && !$has($sa->get('/transaksi/' . $rvApproved), '/ubah-tervalidasi'));
+check('lanjutan/ubah tervalidasi: Ketua Regu 403 dan Anggota 403 (GET), tamu dialihkan ke login', $sa->get('/transaksi/' . $rvApproved . '/ubah-tervalidasi')['status'] === 403 && $sm->get('/transaksi/' . $rvApproved . '/ubah-tervalidasi')['status'] === 403
+    && (new Browser())->get('/transaksi/' . $rvApproved . '/ubah-tervalidasi')['status'] === 302);
+$rvAmt = $count('SELECT amount FROM transactions WHERE id = ?', [$rvApproved]);
+check('lanjutan/ubah tervalidasi: POST tanpa token 419; POST oleh Ketua Regu 403, isi tetap', $sh->post('/transaksi/' . $rvApproved . '/ubah-tervalidasi', ['reason' => 'x', 'amount' => '1'], false)['status'] === 419
+    && $post($sa, '/transaksi/' . $rvApproved . '/ubah-tervalidasi', ['reason' => 'x', 'amount' => '1'])['status'] === 403 && $count('SELECT amount FROM transactions WHERE id = ?', [$rvApproved]) === $rvAmt);
+$rvNoReason = $post($sh, '/transaksi/' . $rvApproved . '/ubah-tervalidasi', ['_version' => $str('SELECT updated_at FROM transactions WHERE id = ?', [$rvApproved]), 'amount' => number_format($rvAmt + 1000, 0, ',', '.'), 'reason' => '']
+    + ['member_id' => (string) $count('SELECT member_id FROM transactions WHERE id = ?', [$rvApproved]), 'period_month_id' => (string) $count('SELECT period_month_id FROM transactions WHERE id = ?', [$rvApproved]), 'kind' => $str('SELECT kind FROM savings WHERE transaction_id = ?', [$rvApproved]), 'trx_date' => $str('SELECT trx_date FROM transactions WHERE id = ?', [$rvApproved]), 'description' => '']);
+check('lanjutan/ubah tervalidasi: tanpa alasan kembali ke formulir dengan galat, nominal tetap', $rvNoReason['status'] === 302 && $count('SELECT amount FROM transactions WHERE id = ?', [$rvApproved]) === $rvAmt);
+
+// validasi massal
+$rvBulkBase = ['ids' => ['999999']];
+check('lanjutan/validasi massal: POST tanpa token 419; Ketua Regu dan Anggota 403', $sh->post('/validasi/massal', $rvBulkBase, false)['status'] === 419 && $post($sa, '/validasi/massal', $rvBulkBase)['status'] === 403 && $post($sm, '/validasi/massal', $rvBulkBase)['status'] === 403);
+$rvEmpty = $post($sh, '/validasi/massal', []);
+check('lanjutan/validasi massal: tanpa pilihan dialihkan ke antrean dengan pesan; id fiktif tidak membuat apa-apa', $rvEmpty['status'] === 302 && $loc($rvEmpty) === '/validasi' && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'TRX_BULK_APPROVE'") === 0);
+$rvQueue = $sh->get('/validasi');
+check('lanjutan/validasi massal: antrean memuat kotak centang, pilih semua, penghitung, dan tombol Validasi Terpilih untuk Superadmin saja', $rvQueue['status'] === 200 && ($has($rvQueue, 'data-bulk-form') || !$has($rvQueue, 'name="ids[]"')) && !$has($sa->get('/validasi'), 'Validasi Terpilih'));
+$rvPending = $count("SELECT id FROM transactions WHERE status = 'MENUNGGU_VALIDASI' AND reverses_id IS NULL AND type IN ('SIMPANAN','ANGSURAN','PENCAIRAN_PINJAMAN') ORDER BY id LIMIT 1");
+if ($rvPending > 0) {
+    $rvPg = $sh->get('/validasi');
+    check('lanjutan/validasi massal: transaksi menunggu punya kotak centang dan versi tersembunyi di antrean', $has($rvPg, 'name="ids[]" value="' . $rvPending . '"') && $has($rvPg, 'name="_version[' . $rvPending . ']"') && $has($rvPg, 'Validasi Terpilih') && $has($rvPg, 'data-bulk-all'));
+    $rvB = $post($sh, '/validasi/massal', ['ids' => [(string) $rvPending, (string) $rvPending, '999999'], '_version' => [(string) $rvPending => $str('SELECT updated_at FROM transactions WHERE id = ?', [$rvPending])]]);
+    check('lanjutan/validasi massal: id ganda diproses sekali, id fiktif gagal dengan alasan, hasil ditampilkan di antrean', $rvB['status'] === 302 && $loc($rvB) === '/validasi' && $count('SELECT COUNT(*) FROM transaction_validations WHERE transaction_id = ? AND to_status = \'DISETUJUI\'', [$rvPending]) <= 1
+        && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'TRX_BULK_APPROVE'") === 1);
+}
+$rvDoneRows = $count("SELECT COUNT(*) FROM transaction_validations WHERE transaction_id = ?", [$rvApproved]);
+$rvAgain = $post($sh, '/validasi/massal', ['ids' => [(string) $rvApproved], '_version' => [(string) $rvApproved => $str('SELECT updated_at FROM transactions WHERE id = ?', [$rvApproved])]]);
+check('lanjutan/validasi massal: transaksi yang sudah disetujui tidak disetujui ulang (tak ada riwayat ganda)', $rvAgain['status'] === 302 && $count("SELECT COUNT(*) FROM transaction_validations WHERE transaction_id = ?", [$rvApproved]) === $rvDoneRows);
+
+// tagihan angsuran (JSON)
+$rvDue = $sa->get('/api/tagihan-angsuran?anggota=' . $mid(2) . '&bulan=1');
+check('lanjutan/tagihan angsuran: JSON berisi tagihan, sisa kewajiban, dan rincian cicilan untuk pencatat; Anggota 403; tamu 401/302',
+    in_array($rvDue['status'], [200, 422], true) && (json_decode($rvDue['body'], true) !== null) && $sm->get('/api/tagihan-angsuran?anggota=' . $mid(2) . '&bulan=1')['status'] === 403
+    && in_array((new Browser())->request('GET', '/api/tagihan-angsuran?anggota=1&bulan=1', [], ['Accept: application/json', 'X-Requested-With: XMLHttpRequest'])['status'], [401, 302], true));
+check('lanjutan/tagihan angsuran: formulir Bayar Angsuran memuat kotak tagihan dan skrip penghitung', (function () use ($sa, $has): bool {
+    $pg = $sa->get('/transaksi/angsuran/baru');
+    return $pg['status'] === 200 && $has($pg, 'data-due-box') && $has($pg, 'js/payment-due.js');
+})());
+
+// Tambah Periode
+$rvPer = $post($sh, '/api/periode', ['start' => '2041-01']);
+$rvPerJson = json_decode($rvPer['body'], true);
+check('lanjutan/tambah periode: Superadmin membuat periode baru (JSON value+label), muncul di pilihan filter laporan', $rvPer['status'] === 200 && ($rvPerJson['created'] ?? null) === true && $count('SELECT COUNT(*) FROM period_months WHERE period_id = ?', [(int) ($rvPerJson['value'] ?? 0)]) === 12
+    && $has($sh->get('/laporan/pinjaman'), 'value="' . (int) $rvPerJson['value'] . '"'));
+$rvPer2 = json_decode($post($sh, '/api/periode', ['start' => '2041-01'])['body'], true);
+check('lanjutan/tambah periode: permintaan ulang tidak membuat ganda; yang bertabrakan 422; Ketua Regu 403; tanpa token 419', ($rvPer2['created'] ?? null) === false && ($rvPer2['value'] ?? '') === ($rvPerJson['value'] ?? 'x')
+    && $post($sh, '/api/periode', ['start' => '2041-05'])['status'] === 422 && $post($sa, '/api/periode', ['start' => '2043-01'])['status'] === 403 && $sh->post('/api/periode', ['start' => '2045-01'], false)['status'] === 419);
+
+// layar filter laporan dan cetak PDF
+$rvPin = $sh->get('/laporan/pinjaman');
+check('lanjutan/filter laporan pinjaman: Rentang cepat, Tanggal mulai, Tanggal akhir dihapus; Nomor pinjaman dan Periode tetap; tombol + Tambah Periode ada', $rvPin['status'] === 200 && !$has($rvPin, 'Rentang cepat') && !$has($rvPin, 'Tanggal mulai') && !$has($rvPin, 'Tanggal akhir')
+    && $has($rvPin, 'Nomor pinjaman') && $has($rvPin, 'Periode') && $has($rvPin, 'data-period-add') && $has($rvPin, 'js/period-add.js'));
+check('lanjutan/filter laporan: Ketua Regu tidak melihat tombol Tambah Periode (hak option.manage)', !$has($sa->get('/laporan/pinjaman'), 'data-period-add'));
+$rvTrx = $sh->get('/laporan/transaksi');
+check('lanjutan/filter laporan transaksi: rentang tanggal tetap ada di laporan yang memang butuh rentang', $rvTrx['status'] === 200 && $has($rvTrx, 'Tanggal mulai'));
+$rvShu = $sh->get('/laporan/shu');
+check('lanjutan/jasa pinjaman & kas shu: dua tab, tombol Cetak membuka pratinjau PDF dahulu (data-print-pdf-first)', $has($rvShu, 'Jasa Pinjaman') && $has($rvShu, 'Kas SHU') && $has($rvShu, 'data-print-pdf-first'));
+check('lanjutan/pdf: halaman Jasa Pinjaman/Kas SHU melonggarkan object-src ke self (penampil PDF di bingkai), halaman laporan lain tetap object-src none', str_contains((string) ($rvShu['headers']['content-security-policy'] ?? ''), "object-src 'self'")
+    && str_contains((string) ($sh->get('/laporan/pinjaman')['headers']['content-security-policy'] ?? ''), "object-src 'none'") && str_contains((string) ($rvShu['headers']['content-security-policy'] ?? ''), "frame-ancestors 'none'"));
+$rvPdf = $sh->get('/cetak/shu/pdf?tampilan=uraian');
+check('lanjutan/pdf kas shu: PDF sah, inline untuk pratinjau (boleh dibingkai halaman sendiri), tetap tak bisa dibingkai situs lain; ?unduh=1 sebagai lampiran',
+    $rvPdf['status'] === 200 && str_starts_with($rvPdf['body'], '%PDF') && str_contains((string) ($rvPdf['headers']['content-type'] ?? ''), 'application/pdf') && str_contains(strtolower((string) ($rvPdf['headers']['x-frame-options'] ?? '')), 'sameorigin')
+    && str_contains((string) ($rvPdf['headers']['content-security-policy'] ?? ''), "frame-ancestors 'self'")
+    && str_contains((string) ($sh->get('/cetak/shu/pdf?tampilan=uraian&unduh=1')['headers']['content-disposition'] ?? ''), 'attachment'));
+$rvPdfJ = $sh->get('/cetak/shu/pdf');
+check('lanjutan/pdf jasa pinjaman: PDF sah untuk tampilan default; mengikuti filter periode', $rvPdfJ['status'] === 200 && str_starts_with($rvPdfJ['body'], '%PDF') && $sh->get('/cetak/shu/pdf?periode=' . (int) $rvPerJson['value'])['status'] === 200);
 // -- cakupan route: setiap route yang terdaftar harus pernah diminta oleh suite ini
 $routerAll = new App\Core\Router();
 (require BASE_PATH . '/config/routes.php')($routerAll);

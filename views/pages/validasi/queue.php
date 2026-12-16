@@ -31,15 +31,37 @@
         <?php if ($filters['q'] !== '' || $filters['type'] !== ''): ?><a class="btn btn--link" href="<?= e(url('/validasi')) ?>">Atur ulang</a><?php endif; ?>
     </form>
 
+    <?php if (!empty($bulkResult)): ?>
+    <div class="alert <?= $bulkResult['failed'] === [] ? 'alert--success' : 'alert--warning' ?>" role="status" id="hasil-massal">
+        <strong>Hasil validasi massal:</strong> <?= count($bulkResult['approved']) ?> dari <?= (int) $bulkResult['requested'] ?> transaksi disetujui<?= $bulkResult['failed'] !== [] ? ', ' . count($bulkResult['failed']) . ' tidak diproses' : '' ?>.
+        <?php if ($bulkResult['approved'] !== []): ?><br><span class="muted">Disetujui: <?= e(implode(', ', $bulkResult['approved'])) ?></span><?php endif; ?>
+        <?php if ($bulkResult['failed'] !== []): ?>
+            <ul class="plain-list">
+                <?php foreach ($bulkResult['failed'] as $f): ?><li><strong><?= e($f['doc_no']) ?></strong>: <?= e($f['reason']) ?></li><?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <?php if ($rows === []): ?>
         <p class="empty">Tidak ada transaksi yang menunggu validasi.</p>
-    <?php else: ?>
+    <?php else: $canBulk = (bool) array_filter($rows, static fn (array $r): bool => $r['verdict']['eligible']); ?>
+    <form method="post" action="<?= e(url('/validasi/massal')) ?>" data-bulk-form>
+    <?= csrf_field() ?>
+    <?php if ($canBulk): ?>
+    <div class="toolbar toolbar--bulk">
+        <label class="check-inline"><input type="checkbox" data-bulk-all> Pilih semua</label>
+        <span><strong data-bulk-count>0</strong> transaksi dipilih</span>
+        <button type="submit" class="btn btn--primary" data-bulk-submit disabled data-confirm="Validasi transaksi terpilih?">Validasi Terpilih</button>
+    </div>
+    <?php endif; ?>
     <div class="table-wrap">
         <table class="table table--stack">
-            <thead><tr><th>No. dokumen</th><th>Jenis</th><th>Anggota</th><th class="num">Nominal</th><th>Diajukan</th><th>Anda</th><th></th></tr></thead>
+            <thead><tr><?php if ($canBulk): ?><th class="cell-check"><span class="sr-only">Pilih</span></th><?php endif; ?><th>No. dokumen</th><th>Jenis</th><th>Anggota</th><th class="num">Nominal</th><th>Diajukan</th><th>Anda</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): $v = $r['verdict']; ?>
                 <tr>
+                    <?php if ($canBulk): ?><td class="cell-check" data-label="Pilih"><?php if ($v['eligible']): ?><input type="checkbox" name="ids[]" value="<?= (int) $r['id'] ?>" data-bulk-row aria-label="Pilih <?= e($r['doc_no']) ?>"><input type="hidden" name="_version[<?= (int) $r['id'] ?>]" value="<?= e((string) $r['updated_at']) ?>"><?php endif; ?></td><?php endif; ?>
                     <td data-label="No. dokumen" class="nowrap"><a href="<?= e(url('/transaksi/' . (int) $r['id'])) ?>"><?= e($r['doc_no']) ?></a></td>
                     <td data-label="Jenis"><?= e($types[$r['type']] ?? $r['type']) ?></td>
                     <td data-label="Anggota"><?= $r['member_id'] !== null ? e($r['member_name']) . ' <span class="muted">· ' . e($r['member_no']) . '</span>' : '<span class="muted">-</span>' ?></td>
@@ -52,6 +74,7 @@
             </tbody>
         </table>
     </div>
+    </form>
     <?= \App\Core\View::include('partials/pagination', ['pager' => $pager, 'basePath' => '/validasi', 'query' => ['q' => $filters['q'], 'jenis' => $filters['type']]]) ?>
     <?php endif; ?>
 </section>
