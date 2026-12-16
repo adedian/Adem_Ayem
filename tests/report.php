@@ -212,14 +212,18 @@ check('saldo: anggota tanpa tabungan berporsi 0 dan tidak menyebabkan pembagian 
 
 // ======================= rekap pinjaman =======================
 $pin = ReportService::build('pinjaman', $head, f());
-check('pinjaman: dua pinjaman berlaku dengan pokok, bunga, total tagihan, terbayar, sisa', count($pin['rows']) === 2);
-$p4 = $pin['rows'][1] ?? [];
-$p5 = $pin['rows'][0] ?? [];
-check('pinjaman: anggota 5 (cair m2) lunas: sisa 0, status Lunas', $p5['principal'] === 200000 && $p5['interest'] === 4000 && $p5['due'] === 204000 && $p5['paid'] === 204000 && $p5['outstanding'] === 0 && $p5['status'] === 'Lunas');
-check('pinjaman: anggota 4 sisa 520.000, belum menunggak, status Aktif, tenor 2; tautan ke transaksi', $p4['principal'] === 1000000 && $p4['interest'] === 40000 && $p4['paid'] === 520000 && $p4['outstanding'] === 520000 && $p4['overdue'] === 0 && $p4['status'] === 'Aktif' && $p4['tenor'] === 2 && $p4['_links']['loan_no'] === '/transaksi/' . $loan4);
-check('pinjaman: jumlah baris = jumlah kolom; saringan status Aktif/Lunas dan regu', $pin['totals']['principal'] === 1200000 && count(ReportService::build('pinjaman', $head, f(['status' => 'LUNAS']))['rows']) === 1 && count(ReportService::build('pinjaman', $head, f(['status' => 'AKTIF']))['rows']) === 1 && ReportService::build('pinjaman', $head, f(['team' => 1]))['rows'] === []);
-check('pinjaman: periode lama tidak memuat pinjaman periode baru; Ketua Regu Alfa tidak melihat pinjaman Beta', ReportService::build('pinjaman', $head, f(['period' => 1]))['rows'] === [] && ReportService::build('pinjaman', $purwati, f(['team' => 1], $purwati))['rows'] === []);
-check('pinjaman: Anggota hanya pinjamannya sendiri', count(ReportService::build('pinjaman', $ang4, f([], $ang4))['rows']) === 1);
+$p4 = row($pin, 'no', 'AGT-004');
+$p5 = row($pin, 'no', 'AGT-005');
+check('pinjaman: kolom sama dengan rekap simpanan (anggota, regu, bulan periode, jumlah) ditambah sisa pinjaman dan tunggakan',
+    array_column($pin['columns'], 'key') === array_merge(['no', 'name', 'team'], array_map(static fn ($m) => 'm' . $mid[$m], [$m2, $m1, $m0]), ['total', 'outstanding', 'overdue'])
+    && array_slice(array_column($pin['columns'], 'key'), 0, 6) === array_slice(array_column($sim['columns'], 'key'), 0, 6) && count($pin['rows']) === count($sim['rows']));
+check('pinjaman: pokok dicatat di bulan pencairan (anggota 4 di m1 1.000.000; anggota 5 di m2 200.000), bulan lain 0', $p4['m' . $mid[$m1]] === 1000000 && $p4['m' . $mid[$m2]] === 0 && $p4['m' . $mid[$m0]] === 0 && $p4['total'] === 1000000 && $p5['m' . $mid[$m2]] === 200000 && $p5['total'] === 200000);
+check('pinjaman: sisa pinjaman anggota 4 = 520.000, tanpa tunggakan; anggota 5 sudah lunas (0)', $p4['outstanding'] === 520000 && $p4['overdue'] === 0 && $p5['outstanding'] === 0);
+check('pinjaman: baris jumlah = jumlah kolom; nama anggota menaut ke kartu data anggota', $pin['totals']['total'] === 1200000 && $p4['_links']['name'] === '/anggota/4');
+check('pinjaman: saringan regu; periode lama tidak memuat pinjaman periode baru; pencarian nama/nomor', ReportService::build('pinjaman', $head, f(['team' => 1]))['totals']['total'] === 0 && ReportService::build('pinjaman', $head, f(['period' => 1]))['totals']['total'] === 0
+    && count(ReportService::build('pinjaman', $head, f(['q' => 'AGT-004']))['rows']) === 1);
+check('pinjaman: Ketua Regu Alfa tidak melihat pinjaman Beta; Ketua Regu Beta hanya reguinya', ReportService::build('pinjaman', $purwati, f(['team' => 1], $purwati))['totals']['total'] === 0 && count(ReportService::build('pinjaman', $beta, f([], $beta))['rows']) === 3);
+check('pinjaman: Anggota hanya dirinya sendiri', count(ReportService::build('pinjaman', $ang4, f([], $ang4))['rows']) === 1 && ReportService::build('pinjaman', $ang4, f([], $ang4))['totals']['total'] === 1000000);
 
 // ======================= rekap angsuran =======================
 $ang = ReportService::build('angsuran', $head, f());
@@ -415,10 +419,11 @@ check('rentang saldo: saldo akhir tiap bulan = kumulatif sampai akhir bulan itu 
 
 // pinjaman: berdasarkan tanggal pencairan
 $rp = ReportService::build('pinjaman', $head, f(['from' => $m2, 'to' => $m2end]));
-check('rentang pinjaman: hanya pinjaman yang dicairkan dalam rentang (anggota 5 dan 2 di m2), pinjaman m1 tidak ikut', count($rp['rows']) === 2 && str_contains($rp['rows'][0]['name'], 'AGT-005') && $rp['totals']['principal'] === 500000);
-check('rentang pinjaman: terbayar dan sisa menurut keadaan pada tanggal akhir (belum dibayar pada akhir m2), bukan sekarang', $rp['rows'][0]['paid'] === 0 && $rp['rows'][0]['outstanding'] === 204000 && $rp['rows'][0]['status'] === 'Aktif');
+$cm2 = 'c' . date('Ym', strtotime($m2));
+check('rentang pinjaman: pokok per bulan kalender menurut tanggal pencairan (anggota 5 dan 2 di m2); pinjaman m1 tidak ikut; total = orakel', row($rp, 'no', 'AGT-005')[$cm2] === 200000 && row($rp, 'no', 'AGT-002')[$cm2] === 300000 && row($rp, 'no', 'AGT-004')['total'] === 0 && $rp['totals']['total'] === 500000 && $rp['totals']['total'] === $oracle('PENCAIRAN_PINJAMAN', $m2, $m2end));
+check('rentang pinjaman: sisa pinjaman menurut keadaan pada tanggal akhir (belum dibayar pada akhir m2), bukan sekarang', row($rp, 'no', 'AGT-005')['outstanding'] === 204000 && row($rp, 'no', 'AGT-005')['outstanding'] !== row(ReportService::build('pinjaman', $head, f()), 'no', 'AGT-005')['outstanding']);
 $rp2 = ReportService::build('pinjaman', $head, f(['from' => $m1, 'to' => $m0end]));
-check('rentang pinjaman: dua bulan memuat pinjaman anggota 4; saringan status memakai keadaan pada tanggal akhir', count($rp2['rows']) === 1 && count(ReportService::build('pinjaman', $head, f(['from' => $m2, 'to' => $m2end, 'status' => 'LUNAS']))['rows']) === 0 && count(ReportService::build('pinjaman', $head, f(['from' => $m2, 'to' => $m2end, 'status' => 'AKTIF']))['rows']) === 2);
+check('rentang pinjaman: dua bulan memuat pinjaman anggota 4 di bulan pencairannya (m1) dan kolom tiap bulan kalender', row($rp2, 'no', 'AGT-004')['c' . date('Ym', strtotime($m1))] === 1000000 && count(array_filter($rp2['columns'], static fn ($c) => str_starts_with($c['key'], 'c'))) >= 2);
 
 // regu
 $rr = ReportService::build('regu', $head, f(['from' => $m2, 'to' => $m2end]));

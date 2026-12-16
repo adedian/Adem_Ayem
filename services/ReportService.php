@@ -390,7 +390,7 @@ final class ReportService
             'simpanan'  => self::matrixReport('simpanan', 'Rekap Simpanan', 'SIMPANAN', $user, $f, 'Setoran bersih per bulan siklus (pembalik mengurangi); kolom terakhir = saldo tabungan sekarang.'),
             'angsuran'  => self::matrixReport('angsuran', 'Rekap Angsuran', 'ANGSURAN', $user, $f, 'Angsuran bersih per bulan siklus; sisa pinjaman dan tunggakan = keadaan sekarang.'),
             'saldo'     => self::balanceReport($user, $f),
-            'pinjaman'  => self::loanReport($user, $f),
+            'pinjaman'  => self::matrixReport('pinjaman', 'Rekap Pinjaman', 'PENCAIRAN_PINJAMAN', $user, $f, 'Pinjaman yang dicairkan per bulan siklus (pembalik mengurangi); sisa pinjaman dan tunggakan = keadaan sekarang.'),
             'regu'      => self::teamReport($user, $f),
             'bagihasil' => ProfitReport::build($user, $f),
             'shu'       => ShuReport::build($user, $f),
@@ -417,7 +417,7 @@ final class ReportService
     }
 
     /**
-     * Rekap simpanan atau angsuran: anggota x bulan.
+     * Rekap simpanan, pinjaman (pencairan), atau angsuran: anggota x bulan.
      * @param array<string,mixed>|null $user @param array<string,mixed> $f
      * @return array<string,mixed>
      */
@@ -442,10 +442,11 @@ final class ReportService
             $pivot = self::pivotRange($type, $ids, $range);
             $cols  = array_map(static fn (array $c): array => ['key' => $c['key'], 'label' => $c['label'], 'type' => 'money'], $cal);
             $stand = self::standing($ids, self::asOfDate($range));
-            $note  = ($key === 'simpanan'
-                ? 'Setoran bersih per bulan menurut tanggal transaksi dalam rentang (pembalik mengurangi); saldo tabungan = keadaan pada '
-                : 'Angsuran bersih per bulan menurut tanggal pembayaran dalam rentang; sisa pinjaman dan tunggakan = keadaan pada ')
-                . date_id(self::asOfDate($range) ?? date('Y-m-d')) . '.';
+            $note  = match ($key) {
+                'simpanan' => 'Setoran bersih per bulan menurut tanggal transaksi dalam rentang (pembalik mengurangi); saldo tabungan = keadaan pada ',
+                'pinjaman' => 'Pinjaman yang dicairkan per bulan menurut tanggal pencairan dalam rentang (pembalik mengurangi); sisa pinjaman dan tunggakan = keadaan pada ',
+                default    => 'Angsuran bersih per bulan menurut tanggal pembayaran dalam rentang; sisa pinjaman dan tunggakan = keadaan pada ',
+            } . date_id(self::asOfDate($range) ?? date('Y-m-d')) . '.';
         }
 
         $columns = array_merge(
@@ -564,91 +565,6 @@ final class ReportService
         return [
             'key' => 'saldo', 'title' => 'Rekap Saldo', 'subtitle' => self::periodLabel($f) . ' · rupiah, saldo akhir tiap bulan', 'columns' => $columns, 'rows' => $rows,
             'totals' => $totals, 'note' => $note,
-        ];
-    }
-
-    /**
-     * Rekap pinjaman: satu baris per pinjaman yang berlaku (yang sudah dibalik tidak ikut), dicairkan dalam periode terpilih.
-     * @param array<string,mixed>|null $user @param array<string,mixed> $f
-     * @return array<string,mixed>
-     */
-    private static function loanReport(?array $user, array $f): array
-    {
-        [$scope, $params] = self::memberCondition($user, 'm.id');
-        $range = self::rangeOf($f);
-        if ($range === null) {
-            $where  = ['pm.period_id = ?', "({$scope})"];
-            $params = array_merge([$f['period']], $params);
-        } else {
-            // Rentang bebas: pinjaman yang DICAIRKAN (tanggal transaksi pencairan) dalam rentang, inklusif.
-            $where  = ['t.trx_date BETWEEN ? AND ?', "({$scope})"];
-            $params = array_merge([$range['from'], $range['to']], $params);
-        }
-        if ($f['team'] > 0) {
-            $where[]  = 'a.team_id = ?';
-            $params[] = $f['team'];
-        }
-        if ($f['anggota'] > 0) {
-            $where[]  = 'b.member_id = ?';
-            $params[] = $f['anggota'];
-        }
-        if ($f['q'] !== '') {
-            $like     = '%' . Pagination::likeEscape($f['q']) . '%';
-            $where[]  = "(m.name LIKE ? ESCAPE '\\\\' OR m.member_no LIKE ? ESCAPE '\\\\' OR b.loan_no LIKE ? ESCAPE '\\\\')";
-            array_push($params, $like, $like, $like);
-        }
-        // Status Aktif/Lunas pada rentang yang berakhir di masa lalu mengikuti keadaan pada tanggal akhir, jadi disaring setelah dihitung.
-        $asOf = self::asOfDate($range);
-        if ($asOf === null && in_array($f['status'], ['AKTIF', 'LUNAS'], true)) {
-            $where[]  = 'b.loan_status = ?';
-            $params[] = $f['status'];
-        }
-        $rows = Database::select(
-            'SELECT b.loan_id, b.loan_no, b.transaction_id, b.member_id, b.principal, b.total_interest, b.total_due, b.paid, b.outstanding, b.loan_status,
-                    ln.tenor_months, pm.month_date, m.member_no, m.name, tl.name AS team_name, COALESCE(od.overdue, 0) AS overdue
-             FROM v_loan_balances b
-             JOIN loans ln ON ln.id = b.loan_id
-             JOIN transactions t ON t.id = b.transaction_id
-             JOIN period_months pm ON pm.id = t.period_month_id
-             JOIN members m ON m.id = b.member_id
-             LEFT JOIN member_team_assignments a ON a.member_id = m.id AND a.valid_to IS NULL
-             LEFT JOIN team_leaders tl ON tl.id = a.team_id
-             LEFT JOIN (SELECT loan_id, SUM(remaining_amount) AS overdue FROM v_overdue_installments GROUP BY loan_id) od ON od.loan_id = b.loan_id
-             WHERE ' . implode(' AND ', $where) . ' ORDER BY pm.month_date, b.loan_id',
-            $params
-        );
-        $columns = [
-            ['key' => 'loan_no', 'label' => 'Pinjaman', 'type' => 'text'], ['key' => 'name', 'label' => 'Anggota', 'type' => 'text'], ['key' => 'team', 'label' => 'Regu', 'type' => 'text'],
-            ['key' => 'month', 'label' => 'Bulan cair', 'type' => 'text'], ['key' => 'tenor', 'label' => 'Tenor (bln)', 'type' => 'int'],
-            ['key' => 'principal', 'label' => 'Pokok', 'type' => 'money'], ['key' => 'interest', 'label' => 'Bunga', 'type' => 'money'], ['key' => 'due', 'label' => 'Total tagihan', 'type' => 'money'],
-            ['key' => 'paid', 'label' => 'Terbayar', 'type' => 'money'], ['key' => 'outstanding', 'label' => 'Sisa', 'type' => 'money'], ['key' => 'overdue', 'label' => 'Tunggakan', 'type' => 'money'],
-            ['key' => 'status', 'label' => 'Status', 'type' => 'text'],
-        ];
-        $states = $asOf === null ? [] : AsOf::loanStates(array_map(static fn (array $r): int => (int) $r['loan_id'], $rows), $asOf);
-        $out = [];
-        foreach ($rows as $r) {
-            $paid    = (int) $r['paid'];
-            $overdue = (int) $r['overdue'];
-            if ($asOf !== null) {
-                $paid    = $states[(int) $r['loan_id']]['paid'];
-                $overdue = $states[(int) $r['loan_id']]['overdue'];
-            }
-            $outstanding = (int) $r['total_due'] - $paid;
-            $isPaid      = $outstanding <= 0;
-            if ($asOf !== null && (($f['status'] === 'AKTIF' && $isPaid) || ($f['status'] === 'LUNAS' && !$isPaid))) {
-                continue;
-            }
-            $out[] = [
-                'loan_no' => (string) $r['loan_no'], 'name' => $r['name'] . ' (' . $r['member_no'] . ')', 'team' => (string) ($r['team_name'] ?? '-'), 'month' => month_label((string) $r['month_date']),
-                'tenor' => (int) $r['tenor_months'], 'principal' => (int) $r['principal'], 'interest' => (int) $r['total_interest'], 'due' => (int) $r['total_due'],
-                'paid' => $paid, 'outstanding' => $asOf === null ? (int) $r['outstanding'] : $outstanding, 'overdue' => $overdue, 'status' => ($asOf === null ? $r['loan_status'] === 'LUNAS' : $isPaid) ? 'Lunas' : 'Aktif',
-                '_links' => ['loan_no' => '/transaksi/' . (int) $r['transaction_id'], 'name' => '/anggota/' . (int) $r['member_id']],
-            ];
-        }
-        $stateText = $asOf === null ? 'keadaan sekarang' : 'keadaan pada ' . date_id($asOf);
-        return [
-            'key' => 'pinjaman', 'title' => 'Rekap Pinjaman', 'subtitle' => ($range === null ? 'Dicairkan pada periode ' . self::periodName($f) : 'Dicairkan ' . date_id($range['from']) . ' s.d. ' . date_id($range['to'])) . ' · rupiah', 'columns' => $columns, 'rows' => $out,
-            'totals' => self::sumRow($columns, $out, 'Jumlah ' . count($out) . ' pinjaman'), 'note' => 'Hanya pinjaman yang berlaku (disetujui dan belum dibalik). Terbayar, sisa, dan tunggakan = ' . $stateText . '.',
         ];
     }
 

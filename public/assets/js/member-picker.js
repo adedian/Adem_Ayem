@@ -69,7 +69,9 @@
         var id = 'mp' + (++uid);
 
         // Anggota terpilih terakhir (null = belum ada). Dibaca dari HTML server saat halaman dimuat.
-        var committed = hidden.value !== '' ? { value: hidden.value, label: input.value } : null;
+        // Konteks catat: teks saldo tabungan akhir bulan lalu tampil di bawah kolom (elemen saudara setelah kotak).
+        var note = wrap.nextElementSibling && wrap.nextElementSibling.hasAttribute('data-mp-balance') ? wrap.nextElementSibling : null;
+        var committed = hidden.value !== '' ? { value: hidden.value, label: input.value, note: note ? note.textContent.trim() : '' } : null;
         var dirty = false;   // teks sedang diubah dan belum dipilih dari daftar
 
         var panel = null, list = null, foot = null, status = null;
@@ -82,6 +84,11 @@
         function sync() {
             wrap.classList.toggle('has-value', hidden.value !== '');
             if (clearBtn) { clearBtn.hidden = input.value === '' || input.disabled; }
+            if (note) {
+                var text = committed && hidden.value !== '' ? committed.note : '';
+                note.textContent = text;
+                note.hidden = text === '';
+            }
         }
 
         function fire() {
@@ -338,7 +345,7 @@
             if (!m) { return; }
             var value = byNo ? m.member_no : String(m.id);
             var changed = hidden.value !== value;
-            committed = { value: value, label: m.label };
+            committed = { value: value, label: m.label, note: m.balance_text || '' };
             hidden.value = value;
             input.value = m.label;
             dirty = false;

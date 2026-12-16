@@ -1415,7 +1415,9 @@ check('laporan/saringan: pemilihan regu hanya untuk Head; Ketua Regu tidak memak
 check('laporan/saringan: nilai ngawur aman (periode, halaman, status, tanggal) dan pencarian tidak menjadi wildcard', $sh->get('/laporan/simpanan?periode=999&page=-5&status=zzz&dari=bukan-tanggal')['status'] === 200 && $sh->get('/laporan/transaksi?page=9999&jenis=x')['status'] === 200 && $has($sh->get('/laporan/simpanan?q=%25'), 'Tidak ada data') && $has($sh->get("/laporan/simpanan?q=%27%20OR%20%271%27%3D%271"), 'Tidak ada data'));
 check('laporan/saringan: isian pencarian dipantulkan sebagai teks (XSS)', !$has($sh->get('/laporan/transaksi?q=' . rawurlencode('<script>alert(1)</script>')), '<script>alert(1)') && $has($sh->last, '&lt;script&gt;alert(1)&lt;/script&gt;'));
 check('laporan/transaksi: default hanya Disetujui; filter jenis dan tanggal; memuat simpanan yang disetujui', $has($sh->get('/laporan/transaksi'), 'Laporan Transaksi') && $has($sh->last, 'Disetujui') && !$has($sh->last, '<td>Menunggu Validasi</td>') && $has($sh->get('/laporan/transaksi?jenis=SIMPANAN&dari=2026-01-01&sampai=2099-01-01&status='), 'Simpanan'));
-check('laporan/pinjaman dan regu: memuat pinjaman yang berlaku dan ringkasan per regu', $has($sh->get('/laporan/pinjaman'), 'Rekap Pinjaman') && $has($sh->get('/laporan/regu'), 'Regu Alfa') && $has($sh->last, 'Regu Beta') && $has($sh->last, 'Ketua regu'));
+check('catat/saldo bulan lalu: formulir simpanan memuat tempat saldo di bawah kotak anggota; API konteks catat membawa teks saldo; konteks lihat tidak', $has($sh->get('/transaksi/simpanan/baru'), 'data-mp-balance')
+    && $has($sh->get('/api/anggota?konteks=catat&q=a'), 'balance_text') && !$has($sh->get('/api/anggota?konteks=lihat&q=a'), 'balance_text'));
+check('laporan/pinjaman dan regu: kolom bulanan seperti rekap simpanan (Jumlah, Sisa pinjaman, Tunggakan) dan ringkasan per regu', $has($sh->get('/laporan/pinjaman'), 'Rekap Pinjaman') && $has($sh->last, 'Sisa pinjaman') && $has($sh->last, 'Tunggakan') && !$has($sh->last, 'Bulan cair') && $has($sh->get('/laporan/regu'), 'Regu Alfa') && $has($sh->last, 'Regu Beta') && $has($sh->last, 'Ketua regu'));
 
 // kartu anggota
 $kartuH = $sh->get('/laporan/anggota/' . $mid(2));
@@ -3085,8 +3087,8 @@ check('lanjutan/tambah periode: permintaan ulang tidak membuat ganda; yang berta
 
 // layar filter laporan dan cetak PDF
 $rvPin = $sh->get('/laporan/pinjaman');
-check('lanjutan/filter laporan pinjaman: Rentang cepat, Tanggal mulai, Tanggal akhir dihapus; Nomor pinjaman dan Periode tetap; tombol + Tambah Periode ada', $rvPin['status'] === 200 && !$has($rvPin, 'Rentang cepat') && !$has($rvPin, 'Tanggal mulai') && !$has($rvPin, 'Tanggal akhir')
-    && $has($rvPin, 'Nomor pinjaman') && $has($rvPin, 'Periode') && $has($rvPin, 'data-period-add') && $has($rvPin, 'js/period-add.js'));
+check('lanjutan/filter laporan pinjaman: Rentang cepat, Tanggal mulai, Tanggal akhir, Nomor pinjaman dihapus; Periode tetap; tombol + Tambah Periode ada', $rvPin['status'] === 200 && !$has($rvPin, 'Rentang cepat') && !$has($rvPin, 'Tanggal mulai') && !$has($rvPin, 'Tanggal akhir')
+    && !$has($rvPin, 'Nomor pinjaman') && $has($rvPin, 'Periode') && $has($rvPin, 'data-period-add') && $has($rvPin, 'js/period-add.js'));
 check('lanjutan/filter laporan: Ketua Regu tidak melihat tombol Tambah Periode (hak option.manage)', !$has($sa->get('/laporan/pinjaman'), 'data-period-add'));
 $rvTrx = $sh->get('/laporan/transaksi');
 check('lanjutan/filter laporan transaksi: rentang tanggal tetap ada di laporan yang memang butuh rentang', $rvTrx['status'] === 200 && $has($rvTrx, 'Tanggal mulai'));

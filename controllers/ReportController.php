@@ -393,8 +393,8 @@ final class ReportController extends BaseController
             if (\App\Services\MemberLookup::allowed(Auth::user(), 'lihat')) {
                 $out[] = ['name' => 'anggota', 'label' => 'Anggota', 'type' => 'member', 'value' => (string) ($f['anggota'] > 0 ? $f['anggota'] : '')];
             }
-            if ($key === 'transaksi' || $key === 'pinjaman') {
-                $out[] = ['name' => 'q', 'label' => $key === 'pinjaman' ? 'Nomor pinjaman' : 'Nomor dokumen', 'type' => 'text', 'value' => $f['q'], 'placeholder' => $key === 'pinjaman' ? 'Nomor pinjaman' : 'Nomor dokumen'];
+            if ($key === 'transaksi') {
+                $out[] = ['name' => 'q', 'label' => 'Nomor dokumen', 'type' => 'text', 'value' => $f['q'], 'placeholder' => 'Nomor dokumen'];
             }
         }
         if ($key === 'bagihasil') {
@@ -403,9 +403,6 @@ final class ReportController extends BaseController
                 $opts[$sn['id']] = 'Snapshot data ' . month_label($sn['as_of']) . ' (ditetapkan ' . date('d-m-Y', (int) strtotime($sn['created_at'])) . ($sn['voided'] === null ? '' : ', DIBATALKAN') . ')';
             }
             $out[] = ['name' => 'snapshot', 'label' => 'Sumber angka', 'type' => 'select', 'options' => $opts, 'value' => (string) $f['snap']];
-        }
-        if ($key === 'pinjaman') {
-            $out[] = ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'options' => ['' => 'Semua', 'AKTIF' => 'Aktif', 'LUNAS' => 'Lunas'], 'value' => $f['status']];
         }
         return $out;
     }

@@ -80,8 +80,9 @@ final class MemberLookup
             self::select() . ' WHERE ' . implode(' AND ', $where) . " ORDER BY {$order} LIMIT " . ($limit + 1) . " OFFSET {$offset}",
             array_merge($params, $orderParams)
         );
-        $more = count($rows) > $limit;
-        return ['items' => array_map([self::class, 'shape'], array_slice($rows, 0, $limit)), 'more' => $more];
+        $more  = count($rows) > $limit;
+        $items = array_map([self::class, 'shape'], array_slice($rows, 0, $limit));
+        return ['items' => $context === 'catat' ? self::withBalances($items) : $items, 'more' => $more];
     }
 
     /**
@@ -107,7 +108,42 @@ final class MemberLookup
         $where[]  = $byNo ? 'm.member_no = ?' : 'm.id = ?';
         $params[] = $key;
         $rows = Database::select(self::select() . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1', $params);
-        return $rows === [] ? null : self::shape($rows[0]);
+        if ($rows === []) {
+            return null;
+        }
+        $item = self::shape($rows[0]);
+        return $context === 'catat' ? self::withBalances([$item])[0] : $item;
+    }
+
+    /**
+     * Konteks "catat": tambahkan saldo tabungan TERAKHIR BULAN LALU (kumulatif sampai hari terakhir bulan kalender sebelumnya)
+     * sebagai teks siap tampil di bawah kotak anggota. Satu query untuk seluruh hasil.
+     * @param array<int,array<string,mixed>> $items
+     * @return array<int,array<string,mixed>>
+     */
+    private static function withBalances(array $items): array
+    {
+        if ($items === []) {
+            return $items;
+        }
+        $cutoff = date('Y-m-d', strtotime('last day of previous month'));
+        $ids    = array_map(static fn (array $m): int => (int) $m['id'], $items);
+        $rows   = Database::select(
+            'SELECT member_id, COALESCE(SUM(savings_delta), 0) AS saldo FROM v_ledger
+             WHERE member_id IN (' . implode(',', $ids) . ') AND trx_date <= ? GROUP BY member_id',
+            [$cutoff]
+        );
+        $by = [];
+        foreach ($rows as $r) {
+            $by[(int) $r['member_id']] = (int) $r['saldo'];
+        }
+        $label = 'Saldo tabungan akhir ' . month_label($cutoff) . ': ';
+        foreach ($items as &$m) {
+            $m['balance']      = $by[(int) $m['id']] ?? 0;
+            $m['balance_text'] = $label . money($m['balance']);
+        }
+        unset($m);
+        return $items;
     }
 
     /** Teks yang tampil di kolom setelah anggota dipilih. */

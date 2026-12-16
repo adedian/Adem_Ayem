@@ -200,5 +200,30 @@ foreach (['simpanan', 'pinjaman', 'angsuran', 'saldo', 'transaksi', 'bagihasil']
     check("saringan/anggota: laporan {$key} dibangun dengan saringan anggota", is_array($r) && isset($r['rows']) && count($r['rows']) <= 2);
 }
 
+// ======================= saldo akhir bulan lalu (konteks catat) =======================
+$mid5 = (int) $ids['AGT-005'];
+$approve = static function (string $type, int $member, int $amount, string $date) use ($pdo): void {
+    static $n = 0;
+    $n++;
+    $pdo->prepare('INSERT INTO transactions (trx_no, doc_no, type, member_id, team_id, period_month_id, trx_date, amount) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute(["T-SALDO-{$n}", "SALDO-{$n}", $type, $member, 2, 1, $date, $amount]);
+    $tid = (int) $pdo->lastInsertId();
+    $pdo->exec("INSERT INTO savings (transaction_id, kind) VALUES ({$tid}, 'POKOK')");
+    $pdo->exec("UPDATE transactions SET status = 'MENUNGGU_VALIDASI' WHERE id = {$tid}");
+    $pdo->exec("UPDATE transactions SET status = 'DISETUJUI' WHERE id = {$tid}");
+};
+$lastDay = date('Y-m-d', strtotime('last day of previous month'));
+$approve('SIMPANAN', $mid5, 250000, date('Y-m-d', strtotime('first day of -3 months')));   // sebelum bulan lalu: ikut (kumulatif)
+$approve('SIMPANAN', $mid5, 100000, $lastDay);                                                  // hari terakhir bulan lalu: ikut
+$approve('SIMPANAN', $mid5, 900000, date('Y-m-d'));                                              // bulan ini: TIDAK ikut
+$c5 = MemberLookup::find($head, 'catat', $mid5);
+check('saldo bulan lalu: kumulatif sampai hari terakhir bulan lalu (350.000), simpanan bulan ini tidak ikut', $c5 !== null && $c5['balance'] === 350000);
+check('saldo bulan lalu: teks siap tampil memuat bulan lalu dan nominal', $c5['balance_text'] === 'Saldo tabungan akhir ' . month_label($lastDay) . ': ' . money(350000));
+$found = array_values(array_filter(MemberLookup::search($head, 'catat', 'Budi')['items'], static fn (array $m): bool => $m['id'] === $mid5));
+check('saldo bulan lalu: hasil pencarian konteks catat ikut membawa saldo', count($found) === 1 && $found[0]['balance'] === 350000);
+$c4 = MemberLookup::find($head, 'catat', (int) $ids['AGT-004']);
+check('saldo bulan lalu: anggota tanpa transaksi bersaldo 0', $c4 !== null && $c4['balance'] === 0 && str_contains($c4['balance_text'], money(0)));
+check('saldo bulan lalu: konteks selain catat (lihat) tidak membawa saldo', !isset(MemberLookup::find($head, 'lihat', $mid5)['balance']) && !isset(MemberLookup::search($head, 'lihat', 'Budi')['items'][0]['balance']));
+
 echo "\n{$passed} lulus, " . count($failed) . " gagal\n";
 exit($failed === [] ? 0 : 1);

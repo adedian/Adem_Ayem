@@ -34,3 +34,7 @@ $placeholder = (string) ($p['placeholder'] ?? 'Cari nama / nomor anggota');
     <span class="mp__chevron" aria-hidden="true"></span>
     <noscript><span class="field__hint">Aktifkan JavaScript untuk memilih anggota.</span></noscript>
 </div>
+<?php if ($context === 'catat'): ?>
+    <?php $balanceText = (string) ($selected['balance_text'] ?? ''); ?>
+    <p class="mp__balance" data-mp-balance aria-live="polite"<?= $balanceText === '' ? ' hidden' : '' ?>><?= e($balanceText) ?></p>
+<?php endif; ?>

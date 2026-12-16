@@ -556,6 +556,8 @@ textarea.input { resize: vertical; min-height: 84px; }
 
 /* ---------- Kotak pilih anggota (dropdown pencarian anggota, hasil dari server) ---------- */
 .mp { position: relative; min-width: 0; }
+.mp__balance { display: inline-block; margin: 8px 0 0; padding: 5px 14px; border-radius: 999px; background: var(--brand-100); color: var(--brand-700); font-size: .86rem; font-weight: 600; }
+.mp__balance[hidden] { display: none; }
 .mp__input { padding-right: 68px; text-overflow: ellipsis; }
 .mp__input[aria-invalid="true"] { border-color: var(--bad); }
 .mp.is-disabled .mp__input { opacity: .6; cursor: not-allowed; }

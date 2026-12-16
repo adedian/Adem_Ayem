@@ -40,7 +40,7 @@ return [
             'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true,
             'children' => [
                 ['label' => 'Rekap Simpanan', 'desc' => 'Setoran dan saldo simpanan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
-                ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman, bunga, terbayar, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman cair per anggota per bulan, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
                 ['label' => 'Rekap Angsuran', 'desc' => 'Pembayaran angsuran per anggota per bulan', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
                 ['label' => 'Rekap Saldo', 'desc' => 'Saldo tabungan akhir bulan dan porsinya', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
                 ['label' => 'Pembagian Bunga', 'desc' => 'Bagi hasil per anggota dan snapshot penetapan', 'path' => '/laporan/bagihasil', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team']],

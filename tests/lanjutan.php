@@ -447,7 +447,7 @@ check('tambah periode: bulan tidak valid ditolak; Ketua Regu dan Anggota tidak b
     && isset(violation(fn () => PeriodService::quickPeriod(req(), $alfa, '2035-01', ''))['start']) && isset(violation(fn () => PeriodService::quickPeriod(req(), $memb, '2035-01', ''))['start']) && (int) one('SELECT COUNT(*) FROM periods') === $periodsBefore + 1);
 $f2 = ReportService::filters(['periode' => (string) $q1['id']], $head);
 check('periode terpilih mengikuti laporan: filter, laporan Jasa Pinjaman/Kas SHU, dan Laporan Pinjaman memakai periode baru', $f2['period'] === $q1['id']
-    && \App\Services\ShuReport::build($head, $f2)['rows'] === [] && ReportService::build('pinjaman', $head, $f2, 1, true)['rows'] === []);
+    && \App\Services\ShuReport::build($head, $f2)['rows'] === [] && ReportService::build('pinjaman', $head, $f2, 1, true)['totals']['total'] === 0);
 check('periode terpilih mengikuti tautan cetak: periode dibawa di alamat pratinjau/PDF/Excel (filter dari query)', ReportService::filters(['periode' => (string) $q1['id'], 'tampilan' => 'uraian'], $head)['period'] === $q1['id']);
 
 // penghapusan elemen X: Rentang cepat, Tanggal mulai, Tanggal akhir
@@ -463,7 +463,7 @@ foreach (['pinjaman', 'simpanan', 'angsuran', 'saldo', 'shu', 'bagihasil', 'regu
     check("filter {$k}: Rentang cepat, Tanggal mulai, Tanggal akhir sudah dihapus; Periode tetap ada", !isset($fs['rentang'], $fs['dari']) && !isset($fs['sampai']) && isset($fs['periode']));
 }
 $fp = $fieldsOf('pinjaman');
-check('filter pinjaman: Nomor pinjaman (✓) dan Status tetap ada', isset($fp['q']) && $fp['q']['label'] === 'Nomor pinjaman' && isset($fp['status']));
+check('filter pinjaman: sama dengan rekap simpanan (Periode, Regu, Anggota); tanpa Nomor pinjaman dan Status', array_keys($fp) === array_keys($fieldsOf('simpanan')) && !isset($fp['q']) && !isset($fp['status']));
 $ft = $fieldsOf('transaksi');
 check('filter transaksi (tanpa pilihan periode) tetap memakai rentang tanggal agar tetap bisa disaring', isset($ft['rentang'], $ft['dari'], $ft['sampai']) && !isset($ft['periode']));
 
