@@ -89,7 +89,19 @@ final class SheetWorkbook
         $s->height($r, 32);
         $r++;
         foreach ($sh['loan']['rows'] as $row) {
-            $s->set($r, 1, (int) $row['no'], $st['no'])->set($r, 2, Xlsx::date((string) $row['date']), $st['date']);
+            // NO sekali per bulan dan tanggal sekali per deretan tanggal sama: sel digabung ke bawah (sama seperti rowspan di layar)
+            if ($row['no_span'] > 0) {
+                $s->set($r, 1, (int) $row['no'], $st['no']);
+                if ($row['no_span'] > 1) {
+                    $s->merge($r, 1, $r + $row['no_span'] - 1, 1, $st['no']);
+                }
+            }
+            if ($row['date_span'] > 0) {
+                $s->set($r, 2, Xlsx::date((string) $row['date']), $st['date']);
+                if ($row['date_span'] > 1) {
+                    $s->merge($r, 2, $r + $row['date_span'] - 1, 2, $st['date']);
+                }
+            }
             $s->set($r, 3, (int) $row['pokok'], $st['num'])->set($r, 4, (int) $row['bunga'], $st['num'])->set($r, 5, (int) $row['bayar'], $st['num'])->set($r, 6, (int) $row['sisa'], $st['num']);
             $s->set($r, 7, (string) $row['note'], $st['text']);
             $lines = (int) ceil(mb_strlen((string) $row['note']) / (self::NOTE_WIDTH - 2));

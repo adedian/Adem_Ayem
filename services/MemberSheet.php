@@ -101,41 +101,39 @@ final class MemberSheet
             }
         }
 
-        // Bunga dan tenor pinjaman efektif per bulan pencairan.
-        $loans = [];
+        // Rincian dari transaksi ASLI (bukan memecah teks keterangan): satu entri per pinjaman yang dicairkan dan satu entri per cicilan
+        // yang dibayar. Pembayaran yang dibagi ke beberapa cicilan menjadi beberapa entri; pembayaran dari pinjaman berbeda tidak digabung.
+        $events = [];   // anggota => bulan => daftar entri
+        $loanSeen = [];   // anggota => pokok => jumlah pinjaman berpokok sama (untuk membedakan dengan tanggal cair)
         foreach (Database::select(
-            "SELECT ln.member_id, t.period_month_id, SUM(ln.total_interest) AS interest, GROUP_CONCAT(ln.tenor_months ORDER BY ln.id) AS tenors
+            "SELECT ln.id AS loan_id, ln.member_id, ln.principal, ln.total_interest, ln.tenor_months, t.id AS trx_id, t.period_month_id, t.trx_date
              FROM loans ln JOIN v_loan_balances b ON b.loan_id = ln.id
              JOIN transactions t ON t.id = ln.transaction_id JOIN period_months pm ON pm.id = t.period_month_id
-             WHERE pm.period_id = ? AND ln.member_id IN ({$in}) GROUP BY ln.member_id, t.period_month_id",
+             WHERE pm.period_id = ? AND ln.member_id IN ({$in})",
             array_merge([$periodId], $ids)
         ) as $r) {
-            $loans[(int) $r['member_id']][(int) $r['period_month_id']] = ['interest' => (int) $r['interest'], 'tenors' => array_map('intval', explode(',', (string) $r['tenors']))];
+            $mid = (int) $r['member_id'];
+            $loanSeen[$mid][(int) $r['principal']] = ($loanSeen[$mid][(int) $r['principal']] ?? 0) + 1;
+            $events[$mid][(int) $r['period_month_id']][] = [
+                'kind' => 'loan', 'date' => (string) $r['trx_date'], 'trx' => (int) $r['trx_id'], 'loan' => (int) $r['loan_id'], 'seq' => 0,
+                'p' => (int) $r['principal'], 'pokok' => (int) $r['principal'], 'bunga' => (int) $r['total_interest'], 'bayar' => 0, 'tenor' => (int) $r['tenor_months'],
+            ];
         }
-
-        // Cicilan yang dibayar (bersih) tiap bulan per pinjaman, untuk kolom Keterangan. Cicilan yang baru terbayar sebagian
-        // pada bulan itu (kumulatif sampai bulan itu masih kurang dari tagihannya) ditandai "(sebagian)".
-        $seqs = [];   // anggota => bulan => pinjaman => ['p' => pokok, 'items' => [[seq, sebagian]]]
-        $cum = [];
         foreach (Database::select(
-            "SELECT t.member_id, t.period_month_id, li.id AS inst, li.loan_id, ln.principal, li.seq, li.amount_due, SUM(ip.amount) AS a
+            "SELECT t.member_id, t.period_month_id, t.id AS trx_id, t.reverses_id, COALESCE(o.trx_date, t.trx_date) AS d, li.id AS inst, li.loan_id,
+                    ln.principal, ln.disbursed_on, li.seq, li.amount_due, ip.amount
              FROM installment_payments ip JOIN loan_installments li ON li.id = ip.installment_id JOIN loans ln ON ln.id = li.loan_id
              JOIN transactions t ON t.id = ip.transaction_id AND t.status = 'DISETUJUI' AND t.deleted_at IS NULL
+             LEFT JOIN transactions o ON o.id = t.reverses_id
              JOIN period_months pm ON pm.id = t.period_month_id
-             WHERE pm.period_id = ? AND t.member_id IN ({$in})
-             GROUP BY t.member_id, t.period_month_id, pm.month_date, li.id, li.loan_id, ln.principal, li.seq, li.amount_due
-             ORDER BY pm.month_date, li.loan_id, li.seq",
+             WHERE pm.period_id = ? AND t.member_id IN ({$in})",
             array_merge([$periodId], $ids)
         ) as $r) {
-            $inst = (int) $r['inst'];
-            $cum[$inst] = ($cum[$inst] ?? 0) + (int) $r['a'];
-            if ((int) $r['a'] <= 0) {
-                continue;
-            }
-            $g = &$seqs[(int) $r['member_id']][(int) $r['period_month_id']][(int) $r['loan_id']];
-            $g['p'] = (int) $r['principal'];
-            $g['items'][] = [(int) $r['seq'], $cum[$inst] < (int) $r['amount_due']];
-            unset($g);
+            $events[(int) $r['member_id']][(int) $r['period_month_id']][] = [
+                'kind' => $r['reverses_id'] === null ? 'pay' : 'rev', 'date' => (string) $r['d'], 'trx' => (int) $r['trx_id'], 'loan' => (int) $r['loan_id'], 'seq' => (int) $r['seq'],
+                'p' => (int) $r['principal'], 'disbursed' => (string) $r['disbursed_on'], 'inst' => (int) $r['inst'], 'due' => (int) $r['amount_due'],
+                'pokok' => 0, 'bunga' => 0, 'bayar' => (int) $r['amount'],
+            ];
         }
 
         $share = ProfitShare::compute($periodId);
@@ -151,6 +149,7 @@ final class MemberSheet
             $total = 0;
             $remain = 0;
             $disbursed = 0;
+            $cum = [];   // cicilan => terbayar kumulatif (menandai "(sebagian)")
             foreach ($months as $i => $pm) {
                 $pid  = (int) $pm['id'];
                 $date = (string) ($pm['meeting_date'] ?? $pm['month_date']);   // bulan tanpa transaksi: tanggal pertemuan, atau tanggal 1
@@ -164,23 +163,14 @@ final class MemberSheet
                 $saveRows[] = ['no' => $i + 1, 'date' => $dSave, 'in' => $in_, 'out' => $outg, 'total' => $total];
 
                 $pokok = (int) ($t['PENCAIRAN_PINJAMAN'] ?? 0);
-                $bunga = (int) ($loans[$id][$pid]['interest'] ?? 0);
                 $bayar = (int) ($t['ANGSURAN'] ?? 0);
-                $remain += $pokok + $bunga - $bayar;
                 $disbursed += $pokok;
-                $notes = [];
-                if (isset($loans[$id][$pid])) {
-                    $notes[] = 'Tenor ' . implode(' & ', $loans[$id][$pid]['tenors']) . ' bulan';
+                foreach (self::loanMonthRows($events[$id][$pid] ?? [], $pokok, $bayar, $dLoan, $loanSeen[$id] ?? [], $cum) as $part) {
+                    $remain += $part['pokok'] + $part['bunga'] - $part['bayar'];
+                    $loanRows[] = ['month' => $i + 1] + $part + ['sisa' => $remain];
                 }
-                if (isset($seqs[$id][$pid])) {
-                    $fmt = static fn (array $items): string => implode(' & ', array_map(static fn (array $i): string => $i[0] . ($i[1] ? ' (sebagian)' : ''), $items));
-                    $groups = $seqs[$id][$pid];
-                    $notes[] = count($groups) === 1
-                        ? 'Cicilan ke-' . $fmt(reset($groups)['items'])
-                        : implode('; ', array_map(static fn (array $g): string => 'Pinj. ' . \App\Helpers\Money::format($g['p'], false) . ': cicilan ke-' . $fmt($g['items']), $groups));
-                }
-                $loanRows[] = ['no' => $i + 1, 'date' => $dLoan, 'pokok' => $pokok, 'bunga' => $bunga, 'bayar' => $bayar, 'sisa' => $remain, 'note' => implode('; ', $notes)];
             }
+            $loanRows = self::mergeCells($loanRows);
 
             $s = $share['members'][$id] ?? ['saver' => 0, 'borrower' => 0];
             $out[] = [
@@ -202,5 +192,83 @@ final class MemberSheet
             ];
         }
         return $out;
+    }
+
+    /**
+     * Baris Rekap Pinjaman untuk SATU bulan, dari transaksi aslinya: satu baris per pinjaman yang dicairkan, satu baris per cicilan yang
+     * dibayar (pembayaran yang dibagi ke beberapa cicilan atau pinjaman jadi beberapa baris; pencairan tidak dicampur dengan pembayaran),
+     * dan pembalikan sebagai baris negatif. Bulan tanpa transaksi = satu baris kosong. Selisih terhadap jumlah bersih buku besar (data lama
+     * yang tidak punya rincian) ditampilkan sebagai satu baris tersendiri, jadi sisa pinjaman tetap sama dengan buku besar dan tidak ada
+     * rincian yang dikarang.
+     *
+     * @param array<int,array<string,mixed>> $ev entri bulan itu @param array<int,int> $samePrincipal pokok => jumlah pinjaman berpokok sama
+     * @param array<int,int> $cum terbayar kumulatif per cicilan (diperbarui)
+     * @return array<int,array{date:string,kind:string,pokok:int,bunga:int,bayar:int,note:string}>
+     */
+    private static function loanMonthRows(array $ev, int $netPokok, int $netBayar, string $fallbackDate, array $samePrincipal, array &$cum): array
+    {
+        $order = ['loan' => 0, 'pay' => 1, 'rev' => 2];
+        usort($ev, static fn (array $a, array $b): int => [$a['date'], $order[$a['kind']], $a['trx'], $a['loan'], $a['seq']] <=> [$b['date'], $order[$b['kind']], $b['trx'], $b['loan'], $b['seq']]);
+
+        $rows = [];
+        $sumP = 0;
+        $sumB = 0;
+        foreach ($ev as $e) {
+            $label = 'Pinjaman ' . \App\Helpers\Money::format((int) $e['p'], false);
+            if ($e['kind'] === 'loan') {
+                $rows[] = ['date' => $e['date'], 'kind' => 'loan', 'pokok' => $e['pokok'], 'bunga' => $e['bunga'], 'bayar' => 0, 'note' => $label . ' – Tenor ' . $e['tenor'] . ' bulan'];
+                $sumP += $e['pokok'];
+                continue;
+            }
+            if (($samePrincipal[$e['p']] ?? 0) > 1) {
+                $label .= ' (' . sheet_date($e['disbursed']) . ')';   // dua pinjaman berpokok sama: bedakan dengan tanggal cair
+            }
+            $cum[$e['inst']] = ($cum[$e['inst']] ?? 0) + $e['bayar'];
+            $note = $e['kind'] === 'rev'
+                ? 'Pembalikan: ' . $label . ' – Cicilan ke-' . $e['seq']
+                : $label . ' – Cicilan ke-' . $e['seq'] . ($cum[$e['inst']] < $e['due'] ? ' (sebagian)' : '');
+            $rows[] = ['date' => $e['date'], 'kind' => $e['kind'], 'pokok' => 0, 'bunga' => 0, 'bayar' => $e['bayar'], 'note' => $note];
+            $sumB += $e['bayar'];
+        }
+
+        $resP = $netPokok - $sumP;
+        $resB = $netBayar - $sumB;
+        if ($resP !== 0 || $resB !== 0) {
+            $rows[] = [
+                'date' => $fallbackDate, 'kind' => 'other', 'pokok' => $resP, 'bunga' => 0, 'bayar' => $resB,
+                'note' => implode('; ', array_filter([$resP !== 0 ? 'Pencairan tanpa rincian pinjaman' : '', $resB !== 0 ? 'Pembayaran tanpa rincian cicilan' : ''])),
+            ];
+        }
+        return $rows === [] ? [['date' => $fallbackDate, 'kind' => 'empty', 'pokok' => 0, 'bunga' => 0, 'bayar' => 0, 'note' => '']] : $rows;
+    }
+
+    /**
+     * Tandai sel yang digabung: NO ditampilkan sekali per bulan (no_span = jumlah barisnya), tanggal sekali per deretan baris bertanggal sama.
+     * @param array<int,array<string,mixed>> $rows baris berurutan, tiap baris punya 'month' dan 'date'
+     * @return array<int,array<string,mixed>>
+     */
+    private static function mergeCells(array $rows): array
+    {
+        $n = count($rows);
+        for ($i = 0; $i < $n; $i++) {
+            $newMonth = $i === 0 || $rows[$i]['month'] !== $rows[$i - 1]['month'];
+            $newDate  = $newMonth || $rows[$i]['date'] !== $rows[$i - 1]['date'];
+            $noSpan = 0;
+            $dateSpan = 0;
+            if ($newMonth) {
+                for ($j = $i; $j < $n && $rows[$j]['month'] === $rows[$i]['month']; $j++) {
+                    $noSpan++;
+                }
+            }
+            if ($newDate) {
+                for ($j = $i; $j < $n && $rows[$j]['month'] === $rows[$i]['month'] && $rows[$j]['date'] === $rows[$i]['date']; $j++) {
+                    $dateSpan++;
+                }
+            }
+            $rows[$i]['no'] = $newMonth ? $rows[$i]['month'] : null;
+            $rows[$i]['no_span'] = $noSpan;
+            $rows[$i]['date_span'] = $dateSpan;
+        }
+        return $rows;
     }
 }

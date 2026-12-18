@@ -27,7 +27,7 @@ foreach (array_slice($argv, 1) as $a) {
         $opts[$m[1]] = $m[2] ?? true;
     }
 }
-$all = ['run', 'xlsx', 'db', 'import', 'auth', 'master', 'lookup', 'saving', 'loan', 'payment', 'pending', 'lanjutan', 'validation', 'reversal', 'revisi', 'dashboard', 'report', 'sheet', 'profit', 'bagihasil', 'payout', 'expense', 'overdue', 'duedate', 'jadwal', 'profitconfig', 'audit', 'live', 'ops', 'security', 'concurrency', 'simulation', 'http', 'perf'];
+$all = ['run', 'xlsx', 'db', 'import', 'auth', 'master', 'lookup', 'saving', 'loan', 'payment', 'pickpay', 'pending', 'lanjutan', 'validation', 'reversal', 'revisi', 'dashboard', 'report', 'sheet', 'profit', 'bagihasil', 'payout', 'expense', 'overdue', 'duedate', 'jadwal', 'profitconfig', 'audit', 'live', 'ops', 'security', 'concurrency', 'simulation', 'http', 'perf'];
 $heavy = ['simulation', 'concurrency', 'ops'];
 $suites = array_values(array_filter($all, static fn (string $s): bool => $s !== 'perf' || isset($opts['perf'])));
 if (isset($opts['fast'])) {

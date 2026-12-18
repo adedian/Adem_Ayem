@@ -228,6 +228,8 @@ code { font-size: .9em; background: var(--brand-50); padding: 1px 5px; border-ra
 .badge--menunggu-validasi { background: var(--warn-bg); color: var(--warn); }
 .badge--disetujui         { background: var(--ok-bg); color: var(--ok); }
 .badge--ditolak           { background: var(--bad-bg); color: var(--bad); }
+.badge--warn              { background: var(--warn-bg); color: var(--warn); }
+.badge--bad               { background: var(--bad-bg); color: var(--bad); }
 .badge--dibatalkan        { background: #dde8f3; color: var(--ink-3); text-decoration: line-through; }
 
 .alert { padding: 13px 18px; border-radius: 16px; border: 1px solid transparent; font-size: 14px; }
@@ -1326,6 +1328,20 @@ textarea.input { resize: vertical; min-height: 84px; }
 .due-box[hidden] { display: none; }
 .due-box .dl { margin: 0 0 8px; }
 .due-box .alert { margin: 8px 0 0; }
+/* Daftar cicilan yang bisa dipilih (payment-due.js): satu kartu per cicilan */
+.pick-list { display: grid; gap: 10px; margin: 8px 0 12px; }
+.pick-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.pick-item.is-picked { border-color: var(--brand-600); box-shadow: 0 0 0 1px var(--brand-600) inset; }
+.pick-item__head { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 500; }
+.pick-item__head input { width: 20px; height: 20px; accent-color: var(--brand-700); flex: none; }
+.pick-item__dl { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin: 0; }
+.pick-item__dl > div { grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.pick-item__meta { display: flex; gap: 6px; flex-wrap: wrap; }
+.pick-item__pay { display: grid; gap: 4px; max-width: 280px; }
+.pick-item__pay .input { text-align: right; }
+.pick-summary { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--brand-600); border-radius: 12px; background: var(--surface); }
+.pick-summary__title { margin: 0 0 4px; font-size: 15px; }
+.pick-summary__total { margin: 8px 0 0; font-size: 1.05em; }
 
 /* Laporan Kas SHU: baris TOTAL dan SISA KAS SHU berpita biru (mengikuti formulir Excel koperasi) */
 .table--band tfoot th { background: var(--brand-600, #0b6bb8); color: #fff; font-weight: 700; border-top: 1px solid var(--brand-800, #0a4f87); }

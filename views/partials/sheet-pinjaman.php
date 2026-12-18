@@ -17,10 +17,11 @@ $m = $sheet['member'];
             <tr><th class="sheet__no">NO</th><th>TGL</th><th>PINJAMAN<br>POKOK</th><th>BUNGA</th><th>BAYAR ANGSURAN<br>+ BUNGA</th><th>SISA<br>PINJAMAN</th><th class="sheet__note-col">Keterangan</th></tr>
         </thead>
         <tbody>
-        <?php foreach ($sheet['loan']['rows'] as $r): ?>
+        <?php /* Satu baris per pinjaman yang dicair dan per cicilan yang dibayar; NO sekali per bulan dan tanggal sekali per deretan tanggal sama (rowspan) */
+        foreach ($sheet['loan']['rows'] as $r): ?>
             <tr>
-                <td class="sheet__no"><?= (int) $r['no'] ?></td>
-                <td class="sheet__date"><?= e(sheet_date($r['date'])) ?></td>
+                <?php if ($r['no_span'] > 0): ?><td class="sheet__no" rowspan="<?= max(1, (int) $r['no_span']) ?>"><?= (int) $r['no'] ?></td><?php endif; ?>
+                <?php if ($r['date_span'] > 0): ?><td class="sheet__date" rowspan="<?= max(1, (int) $r['date_span']) ?>"><?= e(sheet_date($r['date'])) ?></td><?php endif; ?>
                 <td class="sheet__num"><?= e(sheet_num($r['pokok'])) ?></td>
                 <td class="sheet__num"><?= e(sheet_num($r['bunga'])) ?></td>
                 <td class="sheet__num"><?= e(sheet_num($r['bayar'])) ?></td>

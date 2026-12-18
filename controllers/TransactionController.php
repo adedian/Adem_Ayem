@@ -680,9 +680,17 @@ final class TransactionController extends BaseController
     /** @param array<string,mixed> $trx @return array<string,string> */
     private function paymentValues(array $trx): array
     {
+        // Cicilan yang sudah tersimpan jadi pilihan awal formulir (pick[id] dan pay[id]); draft lama yang dibagi otomatis pun tampil per cicilan.
+        $pick = [];
+        $pay  = [];
+        foreach (Database::select('SELECT installment_id, amount FROM installment_payments WHERE transaction_id = ? AND amount > 0', [(int) $trx['id']]) as $a) {
+            $pick[(int) $a['installment_id']] = '1';
+            $pay[(int) $a['installment_id']]  = (string) (int) $a['amount'];
+        }
         return [
             'member_id' => (string) $trx['member_id'], 'period_month_id' => (string) $trx['period_month_id'],
             'amount' => number_format((int) $trx['amount'], 0, ',', '.'), 'trx_date' => (string) $trx['trx_date'], 'description' => (string) ($trx['description'] ?? ''),
+            'pick' => $pick, 'pay' => $pay,
         ];
     }
 

@@ -2,7 +2,7 @@
 /**
  * Satu field formulir. Parameter ($f):
  *   name, label, type (text|select|member|textarea|month|date|checkbox|number), value, context/team/include (khusus member: lihat partials/member-picker), min/max (khusus date), options (select: nilai => label),
- *   error, hint, placeholder, maxlength, required, disabled, autocomplete, inputmode, suffix,
+ *   error, hint, placeholder, maxlength, required, disabled, readonly, autocomplete, inputmode, suffix,
  *   quick (khusus select, tambah cepat: ['url' => endpoint JSON, 'label' => 'kategori biaya', 'kind', 'max' (panjang nama), 'note' (catatan di bawah tombol), 'hint' (placeholder pencarian), 'first' (pilihan baru ditaruh paling atas)])
  */
 $type  = $f['type'] ?? 'text';
@@ -13,6 +13,7 @@ $error = $f['error'] ?? null;
 $attrs = ''
     . (!empty($f['required']) ? ' required' : '')
     . (!empty($f['disabled']) ? ' disabled' : '')
+    . (!empty($f['readonly']) ? ' readonly' : '')
     . (!empty($f['maxlength']) ? ' maxlength="' . (int) $f['maxlength'] . '"' : '')
     . (!empty($f['placeholder']) ? ' placeholder="' . e($f['placeholder']) . '"' : '')
     . (!empty($f['autocomplete']) ? ' autocomplete="' . e($f['autocomplete']) . '"' : ' autocomplete="off"')

@@ -71,6 +71,14 @@ gaya yang sama. Angka tersimpan sebagai angka dan teks tidak pernah dibaca sebag
   "Pembayaran belum mencukupi tagihan. Masih terdapat kekurangan sebesar Rp…". Pembayaran sebagian tetap bisa disimpan; tidak pernah otomatis lunas, dan sisa
   kewajiban baru berkurang setelah divalidasi. Tagihan = sisa seluruh cicilan yang jatuh tempo sampai bulan pembayaran (`InstallmentService::dueSummary`). Detail transaksi
   dan Jadwal Cicilan memakai data yang sama.
+- **Pilih cicilan satu per satu** (`025_installment_pick_mode.sql`): formulir menampilkan SETIAP cicilan yang masih bisa dibayar (pinjaman asal, pokok, cicilan ke-, angsuran,
+  bunga angsuran, sisa, status) dengan kotak centang dan jumlah bayar sendiri; boleh satu, beberapa, atau sebagian. Total dan rincian terhitung otomatis dan ditampilkan
+  di kotak konfirmasi sebelum disimpan. Tiap cicilan tersimpan sebagai satu baris `installment_payments` (transaksi, cicilan, jumlah) sehingga terhubung ke pinjamannya;
+  kolom `transactions.alloc_manual` = 1 menandai pilihan manual (diajukan apa adanya, ditolak bila sisanya berubah). Pembayaran lama (jumlah tunggal, dibagi otomatis
+  cicilan tertua dulu) tetap berjalan dan tidak diubah.
+- **Rekap Pinjaman per baris**: satu baris per pinjaman yang dicairkan dan satu baris per cicilan yang dibayar (pembalikan = baris negatif), dari transaksi aslinya
+  (`MemberSheet`). NO dan tanggal digabung (rowspan) bila sebulan punya beberapa baris; sisa pinjaman berjalan per baris. Tampilan layar, cetak/PDF peramban, dan Excel
+  memakai data yang sama. Data lama yang tidak punya rincian cicilan tampil sebagai satu baris "tanpa rincian", tidak dikarang. Tes: `php tests/pickpay.php`, `php tests/sheet.php`.
 - **Laporan Jasa Pinjaman dan Kas SHU** (`/laporan/shu`): tab *Jasa Pinjaman* dan *Kas SHU*. Kas SHU berbentuk NO | TGL | KETERANGAN | PEMASUKAN | PENGELUARAN | SALDO AKHIR
   (saldo negatif dalam kurung, pita TOTAL dan SISA KAS SHU). Tombol **Cetak** membuka **pratinjau PDF** dulu (iframe di layar lebar; pratinjau HTML + "Buka PDF" di ponsel),
   lalu *Cetak*, *Unduh PDF*, *Unduh Excel*. PDF dibuat murni PHP (`services/ReportPdf.php`), jadi jalan di hosting bersama. Halaman ini melonggarkan CSP `object-src` ke `'self'`

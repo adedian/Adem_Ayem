@@ -125,7 +125,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
             <?php endif; ?>
         <?php endif; ?>
     <?php endif; ?>
-    <?php if (is_head()): ?><p class="muted">Dibagikan otomatis ke cicilan paling tua dulu, tanpa denda. Boleh sebagian dan boleh melunasi lebih awal.<?= $trx['status'] === 'DRAFT' ? ' Pembagian dihitung ulang saat diajukan, memakai keadaan terbaru.' : '' ?></p><?php endif; ?>
+    <?php if (is_head()): ?><p class="muted"><?php if (!empty($trx['alloc_manual'])): ?>Cicilan ini dipilih langsung oleh pencatat dan masing-masing tercatat sendiri. Boleh sebagian, tanpa denda.<?= $trx['status'] === 'DRAFT' ? ' Saat diajukan, pembayaran ditolak bila sisa salah satu cicilan sudah berubah.' : '' ?><?php else: ?>Dibagikan otomatis ke cicilan paling tua dulu, tanpa denda. Boleh sebagian dan boleh melunasi lebih awal.<?= $trx['status'] === 'DRAFT' ? ' Pembagian dihitung ulang saat diajukan, memakai keadaan terbaru.' : '' ?><?php endif; ?></p><?php endif; ?>
     <?php if ($allocations === []): ?>
         <p class="empty">Tidak ada pembagian.</p>
     <?php else: ?>

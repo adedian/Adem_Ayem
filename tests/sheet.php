@@ -165,7 +165,7 @@ check('catatan kartu: Superadmin mendapat catatan', str_contains((string) Member
 $ln = $sheetA['loan'];
 check('pinjaman: pokok, bunga, bayar per bulan', array_column($ln['rows'], 'pokok') === [1000000, 0, 0, 0] && array_column($ln['rows'], 'bunga') === [40000, 0, 0, 0] && array_column($ln['rows'], 'bayar') === [0, 520000, 0, 0]);
 check('pinjaman: sisa berjalan = pokok + bunga - bayar, dan sisa akhir', array_column($ln['rows'], 'sisa') === [1040000, 520000, 520000, 520000] && $ln['remaining'] === 520000);
-check('pinjaman: keterangan tenor dan nomor cicilan', $ln['rows'][0]['note'] === 'Tenor 2 bulan' && $ln['rows'][1]['note'] === 'Cicilan ke-1' && $ln['rows'][2]['note'] === '');
+check('pinjaman: keterangan per baris menyebut pinjaman dan tenor / cicilan ke-', $ln['rows'][0]['note'] === 'Pinjaman 1.000.000 – Tenor 2 bulan' && $ln['rows'][1]['note'] === 'Pinjaman 1.000.000 – Cicilan ke-1' && $ln['rows'][2]['note'] === '');
 
 $sheetB = MemberSheet::build($head, 2);
 check('anggota tanpa pinjaman: sisa nol, total pinjaman nol, bagi hasil pinjaman nol', $sheetB['loan']['remaining'] === 0 && $sheetB['saving']['loan_total'] === 0 && $sheetB['saving']['borrower_share'] === 0 && $sheetB['saving']['received'] === 300000 + 8957);
@@ -209,15 +209,12 @@ $lp  = $wb['sheets']['Rekap Pinjaman'] ?? [];
 $tb  = $wb['sheets']['Tabungan Hari Raya'] ?? [];
 check('excel formulir: berkas sah dengan dua lembar, bernama seperti formulir', $wb['ok'] && array_keys($wb['sheets']) === ['Rekap Pinjaman', 'Tabungan Hari Raya']);
 check('excel pinjaman: judul, identitas (NO. URUT / NAMA / ALAMAT), dan kepala tabel biru', xlsx_v($lp, 'A1') === 'REKAP PINJAMAN "ADEM_AYEM"' && xlsx_v($lp, 'A2') === 'NO. URUT' && xlsx_v($lp, 'D2') === 1.0 && xlsx_v($lp, 'D3') === 'Bu Alfa' && xlsx_v($lp, 'D4') === 'E - 08A'
-    && xlsx_v($lp, 'A5') === 'NO' && xlsx_v($lp, 'C5') === "PINJAMAN
-POKOK" && xlsx_v($lp, 'E5') === "BAYAR ANGSURAN
-+ BUNGA" && xlsx_v($lp, 'G5') === 'Keterangan' && in_array('A1:G1', $lp['merges'], true));
-check('excel pinjaman: baris bulan (tanggal asli Excel, pokok, bunga, bayar, sisa, keterangan) dan SISA PINJAMAN', xlsx_v($lp, 'B6') === 46086.0 && xlsx_v($lp, 'C6') === 1000000.0 && xlsx_v($lp, 'D6') === 40000.0 && xlsx_v($lp, 'F6') === 1040000.0 && xlsx_v($lp, 'G6') === 'Tenor 2 bulan'
-    && xlsx_v($lp, 'E7') === 520000.0 && xlsx_v($lp, 'F7') === 520000.0 && xlsx_v($lp, 'G7') === 'Cicilan ke-1' && xlsx_v($lp, 'A10') === 'SISA PINJAMAN' && xlsx_v($lp, 'F10') === 520000.0);
+    && xlsx_v($lp, 'A5') === 'NO' && xlsx_v($lp, 'C5') === "PINJAMAN\nPOKOK" && xlsx_v($lp, 'E5') === "BAYAR ANGSURAN\n+ BUNGA" && xlsx_v($lp, 'G5') === 'Keterangan' && in_array('A1:G1', $lp['merges'], true));
+check('excel pinjaman: baris bulan (tanggal asli Excel, pokok, bunga, bayar, sisa, keterangan) dan SISA PINJAMAN', xlsx_v($lp, 'B6') === 46086.0 && xlsx_v($lp, 'C6') === 1000000.0 && xlsx_v($lp, 'D6') === 40000.0 && xlsx_v($lp, 'F6') === 1040000.0 && xlsx_v($lp, 'G6') === 'Pinjaman 1.000.000 – Tenor 2 bulan'
+    && xlsx_v($lp, 'E7') === 520000.0 && xlsx_v($lp, 'F7') === 520000.0 && xlsx_v($lp, 'G7') === 'Pinjaman 1.000.000 – Cicilan ke-1' && xlsx_v($lp, 'A10') === 'SISA PINJAMAN' && xlsx_v($lp, 'F10') === 520000.0);
 check('excel pinjaman: formulir kedua (anggota B) menyusul di bawah dengan satu baris kosong', xlsx_v($lp, 'A12') === 'REKAP PINJAMAN "ADEM_AYEM"' && xlsx_v($lp, 'D13') === 2.0 && xlsx_v($lp, 'D14') === 'Bu Beta' && xlsx_v($lp, 'D15') === 'Non JH' && xlsx_v($lp, 'A11') === null);
 check('excel tabungan: judul, identitas, "Aktif Per", kepala tabel', xlsx_v($tb, 'A1') === 'Tabungan Hari Raya  "Adem_Ayem"' && xlsx_v($tb, 'A2') === 'NO. URUT' && xlsx_v($tb, 'C2') === 1.0 && xlsx_v($tb, 'C3') === 'Bu Alfa' && xlsx_v($tb, 'A4') === 'DAWIS / BLOK' && xlsx_v($tb, 'C4') === 'E - 08A'
-    && xlsx_v($tb, 'D5') === 'Aktif Per' && xlsx_v($tb, 'E5') === 'Maret 2026' && xlsx_v($tb, 'E6') === "TOTAL
-TABUNGAN");
+    && xlsx_v($tb, 'D5') === 'Aktif Per' && xlsx_v($tb, 'E5') === 'Maret 2026' && xlsx_v($tb, 'E6') === "TOTAL\nTABUNGAN");
 check('excel tabungan: masuk, keluar kosong, total berjalan, dan ringkasan (total, bagi hasil, total pinjaman, total di terima)', xlsx_v($tb, 'C7') === 100000.0 && xlsx_v($tb, 'E7') === 100000.0 && xlsx_v($tb, 'E8') === 200000.0 && ($tb['cells']['D7']['type'] ?? '') === 'empty'
     && xlsx_v($tb, 'A11') === 'Total Tabungan' && xlsx_v($tb, 'E11') === 200000.0 && xlsx_v($tb, 'A12') === 'Bagi Hasil Tabungan' && xlsx_v($tb, 'E12') === 4071.0 && xlsx_v($tb, 'A13') === 'Total Pinjaman' && xlsx_v($tb, 'D13') === 1000000.0
     && xlsx_v($tb, 'E14') === 15200.0 && xlsx_v($tb, 'A15') === 'Total di Terima' && xlsx_v($tb, 'E15') === 219271.0 && str_contains((string) xlsx_v($tb, 'A16'), 'perkiraan'));
@@ -248,13 +245,75 @@ $d2 = loan(4, 2, 500000, 1, 10000, $mo[1], '2026-03-05', [$mo[2]], [510000]);
 payment(4, 2, $mo[2], '2026-04-04', $d1[0], 520000);
 payment(4, 2, $mo[2], '2026-04-04', $d2[0], 80000);
 payment(4, 2, $mo[3], '2026-05-01', $d2[0], 430000);
-$notesD = array_column(MemberSheet::build($head, 4)['loan']['rows'], 'note');
-check('keterangan: tenor dua pinjaman satu bulan digabung ("Tenor 2 & 1 bulan")', $notesD[0] === 'Tenor 2 & 1 bulan');
-check('keterangan: cicilan dua pinjaman dibedakan per pinjaman (pokok) dan yang baru terbayar sebagian ditandai', $notesD[1] === 'Pinj. 1.000.000: cicilan ke-1; Pinj. 500.000: cicilan ke-1 (sebagian)');
-check('keterangan: pelunasan sisa cicilan yang tadinya sebagian tidak lagi ditandai sebagian', $notesD[2] === 'Cicilan ke-1' && $notesD[3] === '');
+$rowsD = MemberSheet::build($head, 4)['loan']['rows'];
+$col = static fn (array $rows, string $k): array => array_column($rows, $k);
+check('rekap: pencairan dua pinjaman satu bulan = dua baris terpisah (bukan digabung), masing-masing dengan pokok, bunga, tenor, dan sisa berjalan sendiri',
+    $col($rowsD, 'month') === [1, 1, 2, 2, 3, 4] && array_slice($col($rowsD, 'pokok'), 0, 2) === [1000000, 500000] && array_slice($col($rowsD, 'bunga'), 0, 2) === [40000, 10000]
+    && array_slice($col($rowsD, 'note'), 0, 2) === ['Pinjaman 1.000.000 – Tenor 2 bulan', 'Pinjaman 500.000 – Tenor 1 bulan'] && array_slice($col($rowsD, 'sisa'), 0, 2) === [1040000, 1550000]);
+check('rekap: dua cicilan dari pinjaman berbeda di bulan yang sama = dua baris, masing-masing satu pinjaman dan satu cicilan; yang baru terbayar sebagian ditandai',
+    array_slice($col($rowsD, 'bayar'), 2, 2) === [520000, 80000] && array_slice($col($rowsD, 'note'), 2, 2) === ['Pinjaman 1.000.000 – Cicilan ke-1', 'Pinjaman 500.000 – Cicilan ke-1 (sebagian)'] && array_slice($col($rowsD, 'sisa'), 2, 2) === [1030000, 950000]);
+check('rekap: pelunasan sisa cicilan yang tadinya sebagian tidak lagi ditandai sebagian; bulan tanpa transaksi = satu baris kosong; sisa akhir akurat',
+    $rowsD[4]['note'] === 'Pinjaman 500.000 – Cicilan ke-1' && $rowsD[4]['bayar'] === 430000 && $rowsD[5]['kind'] === 'empty' && $rowsD[5]['note'] === '' && MemberSheet::build($head, 4)['loan']['remaining'] === 520000);
+check('rekap: NO sekali per bulan (rowspan) dan tanggal sekali per deretan tanggal sama', $col($rowsD, 'no_span') === [2, 0, 2, 0, 1, 1] && $col($rowsD, 'date_span') === [2, 0, 2, 0, 1, 1] && $rowsD[1]['no'] === null);
+$htmlD = View::include('partials/sheet-pinjaman', ['sheet' => MemberSheet::build($head, 4)]);
+check('tampilan rekap: baris terpisah per pinjaman/cicilan dan sel NO + tanggal digabung (rowspan=2)', substr_count($htmlD, 'rowspan="2"') === 4 && substr_count($htmlD, 'rowspan="1"') === 4 && str_contains($htmlD, 'Pinjaman 500.000 – Cicilan ke-1 (sebagian)') && str_contains($htmlD, 'Pinjaman 1.000.000 – Cicilan ke-1'));
 $wbD = xlsx_read(SheetWorkbook::build([MemberSheet::build($head, 4)]));
 $lpD = $wbD['sheets']['Rekap Pinjaman'];
-check('excel: kolom Keterangan lebar (38) dan teks panjang diberi tinggi baris agar membungkus, bukan meluber; teks pendek memakai tinggi bawaan', ($lpD['cols'][7] ?? 0) >= 38.0 && ($lpD['heights'][7] ?? 0) >= 30.0 && !isset($lpD['heights'][6]) && xlsx_v($lpD, 'G7') === $notesD[1]);
+check('excel rekap: baris sama seperti layar (G6..G11) dan NO/tanggal digabung vertikal (A6:A7, B6:B7, A8:A9, B8:B9)',
+    xlsx_v($lpD, 'G6') === $rowsD[0]['note'] && xlsx_v($lpD, 'G7') === $rowsD[1]['note'] && xlsx_v($lpD, 'G8') === $rowsD[2]['note'] && xlsx_v($lpD, 'G9') === $rowsD[3]['note'] && xlsx_v($lpD, 'G10') === $rowsD[4]['note']
+    && xlsx_v($lpD, 'E8') === 520000.0 && xlsx_v($lpD, 'E9') === 80000.0 && xlsx_v($lpD, 'F9') === 950000.0 && xlsx_v($lpD, 'A12') === 'SISA PINJAMAN' && xlsx_v($lpD, 'F12') === 520000.0
+    && in_array('A6:A7', $lpD['merges'], true) && in_array('B6:B7', $lpD['merges'], true) && in_array('A8:A9', $lpD['merges'], true) && in_array('B8:B9', $lpD['merges'], true));
+check('excel: kolom Keterangan lebar (38) dan teks panjang diberi tinggi baris agar membungkus, bukan meluber; teks pendek memakai tinggi bawaan', ($lpD['cols'][7] ?? 0) >= 38.0 && ($lpD['heights'][9] ?? 0) >= 30.0 && !isset($lpD['heights'][8]) && !isset($lpD['heights'][10]));
+
+// E (id 5): dua pinjaman. X 1.000.000 tenor 2 (520.000 x 2, jatuh tempo bln 2 dan 3); Y 600.000 tenor 1 (612.000, bln 2). Disetujui bulan 1.
+// SATU pembayaran 04-04 = X#1 520.000 + Y#1 612.000 (dibagi ke dua pinjaman) -> harus jadi DUA baris; pembayaran 04-20 = X#2 100.000 (sebagian);
+// lalu pembayaran 04-20 itu dibalik (pembalik bernilai negatif di bulan asal).
+$pdo->prepare('INSERT INTO members (member_no, name, address_block, active_from, status, reserve_exempt) VALUES (?,?,?,?,?,?)')->execute(['AGT-005', 'Bu Epsilon', 'Q - 05', '2026-03-01', 'AKTIF', 0]);
+$pdo->exec("INSERT INTO member_team_assignments (member_id, team_id, valid_from) VALUES (5,2,'2026-03-01')");
+$ex = loan(5, 2, 1000000, 2, 40000, $mo[1], '2026-03-05', [$mo[2], $mo[3]], [520000, 520000]);
+$ey = loan(5, 2, 600000, 1, 12000, $mo[1], '2026-03-05', [$mo[2]], [612000]);
+$multi = trx('ANGSURAN', 5, 2, 1132000, $mo[2], '2026-04-04');
+$pdo->prepare('INSERT INTO installment_payments (transaction_id, installment_id, amount) VALUES (?,?,?)')->execute([$multi, $ex[0], 520000]);
+$pdo->prepare('INSERT INTO installment_payments (transaction_id, installment_id, amount) VALUES (?,?,?)')->execute([$multi, $ey[0], 612000]);
+setStatus($multi, 'DISETUJUI');
+$late = trx('ANGSURAN', 5, 2, 100000, $mo[2], '2026-04-20');
+$pdo->prepare('INSERT INTO installment_payments (transaction_id, installment_id, amount) VALUES (?,?,?)')->execute([$late, $ex[1], 100000]);
+setStatus($late, 'DISETUJUI');
+$sheetE = MemberSheet::build($head, 5);
+$rowsE = $sheetE['loan']['rows'];
+check('rekap: satu pembayaran yang dibagi ke dua pinjaman tampil sebagai dua baris (bukan satu keterangan bertumpuk), plus pembayaran lain di tanggal berbeda',
+    $col($rowsE, 'month') === [1, 1, 2, 2, 2, 3, 4] && array_slice($col($rowsE, 'bayar'), 2, 3) === [520000, 612000, 100000]
+    && array_slice($col($rowsE, 'note'), 2, 3) === ['Pinjaman 1.000.000 – Cicilan ke-1', 'Pinjaman 600.000 – Cicilan ke-1', 'Pinjaman 1.000.000 – Cicilan ke-2 (sebagian)']);
+check('rekap: tanggal tiap baris = tanggal transaksinya; NO sekali (3 baris), tanggal 04-04 digabung (2 baris) dan 04-20 sendiri',
+    array_slice($col($rowsE, 'date'), 2, 3) === ['2026-04-04', '2026-04-04', '2026-04-20'] && $col($rowsE, 'no_span') === [2, 0, 3, 0, 0, 1, 1] && $col($rowsE, 'date_span') === [2, 0, 2, 0, 1, 1, 1]);
+check('rekap: sisa pinjaman berjalan per baris tidak terduplikasi akibat pemecahan baris (1.040.000, 1.652.000, 1.132.000, 520.000, 420.000, sisa akhir 420.000)',
+    $col($rowsE, 'sisa') === [1040000, 1652000, 1132000, 520000, 420000, 420000, 420000] && $sheetE['loan']['remaining'] === 420000);
+check('rekap: jumlah baris bayar per bulan = angsuran bersih buku besar (tidak ada baris sisa tanpa rincian)', array_sum(array_column(array_filter($rowsE, static fn (array $r): bool => $r['month'] === 2), 'bayar')) === 1232000 && !in_array('other', $col($rowsE, 'kind'), true));
+// Pembalikan pembayaran 04-20: alokasi negatif di bulan asal, tercatat sebagai baris tersendiri; sisa pinjaman kembali.
+$revE = trx('ANGSURAN', 5, 2, 100000, $mo[2], '2026-12-18');
+$pdo->exec("UPDATE transactions SET reverses_id = {$late} WHERE id = {$revE}");
+$pdo->prepare('INSERT INTO installment_payments (transaction_id, installment_id, amount) VALUES (?,?,?)')->execute([$revE, $ex[1], -100000]);
+setStatus($revE, 'DISETUJUI');
+$rowsE2 = MemberSheet::build($head, 5)['loan']['rows'];
+$rev = array_values(array_filter($rowsE2, static fn (array $r): bool => $r['kind'] === 'rev'))[0] ?? null;
+check('rekap: pembalikan = baris negatif bertanda "Pembalikan", bertanggal transaksi aslinya; sisa kembali dan tidak ada baris tanpa rincian',
+    $rev !== null && $rev['bayar'] === -100000 && $rev['date'] === '2026-04-20' && $rev['note'] === 'Pembalikan: Pinjaman 1.000.000 – Cicilan ke-2' && MemberSheet::build($head, 5)['loan']['remaining'] === 520000 && !in_array('other', array_column($rowsE2, 'kind'), true));
+// Dua pinjaman berpokok SAMA: dibedakan dengan tanggal cair di keterangan.
+$pdo->prepare('INSERT INTO members (member_no, name, address_block, active_from, status, reserve_exempt) VALUES (?,?,?,?,?,?)')->execute(['AGT-006', 'Bu Zeta', 'R - 06', '2026-03-01', 'AKTIF', 0]);
+$pdo->exec("INSERT INTO member_team_assignments (member_id, team_id, valid_from) VALUES (6,2,'2026-03-01')");
+$za = loan(6, 2, 500000, 1, 10000, $mo[1], '2026-03-05', [$mo[2]], [510000]);
+$zb = loan(6, 2, 500000, 1, 10000, $mo[2], '2026-04-04', [$mo[3]], [510000]);
+payment(6, 2, $mo[3], '2026-05-04', $za[0], 510000);
+$noteZ = array_column(MemberSheet::build($head, 6)['loan']['rows'], 'note');
+check('rekap: dua pinjaman berpokok sama dibedakan dengan tanggal cair', in_array('Pinjaman 500.000 (5-Mar-26) – Cicilan ke-1', $noteZ, true));
+// Data lama tanpa rincian cicilan: tidak dikarang; selisih tampil sebagai satu baris tersendiri dan sisa tetap sama dengan buku besar.
+$pdo->prepare('INSERT INTO members (member_no, name, address_block, active_from, status, reserve_exempt) VALUES (?,?,?,?,?,?)')->execute(['AGT-007', 'Bu Eta', 'S - 07', '2026-03-01', 'AKTIF', 0]);
+$pdo->exec("INSERT INTO member_team_assignments (member_id, team_id, valid_from) VALUES (7,2,'2026-03-01')");
+$legacy = trx('ANGSURAN', 7, 2, 50000, $mo[3], '2026-05-04');
+setStatus($legacy, 'DISETUJUI');
+$rowsL = MemberSheet::build($head, 7)['loan']['rows'];
+check('rekap: angsuran lama tanpa rincian cicilan tampil sebagai satu baris "tanpa rincian" (tidak dikarang) dan menjaga saldo buku besar',
+    $rowsL[2]['kind'] === 'other' && $rowsL[2]['bayar'] === 50000 && $rowsL[2]['note'] === 'Pembayaran tanpa rincian cicilan' && $rowsL[2]['sisa'] === -50000);
 
 echo "\n";
 if ($failed === []) {
