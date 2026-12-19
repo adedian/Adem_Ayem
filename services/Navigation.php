@@ -11,7 +11,7 @@ final class Navigation
 {
     /**
      * @param array{roles?:array<int,string>}|null $user
-     * @return array<int,array{label:string,items:array<int,array{label:string,path:string,icon:string,phase:int,available:bool,active:bool,badge:?string}>}>
+     * @return array<int,array{label:string,items:array<int,array{label:string,path:string,icon:string,phase:int,available:bool,active:bool,badge:?string,drawer:bool}>}>
      */
     public static function forUser(?array $user, string $currentPath): array
     {
@@ -49,6 +49,7 @@ final class Navigation
                     'available' => (bool) $item['available'],
                     'active'    => $item['path'] === $activePath,
                     'badge'     => $item['badge'] ?? null,
+                    'drawer'    => !(($item['hide_drawer_for_member'] ?? false) && self::isMember($user)),   // false = tidak ditampilkan di sidebar/laci (bilah bawah ponsel tetap memakainya)
                 ];
             }
             if ($items !== []) {
@@ -152,6 +153,12 @@ final class Navigation
             array_pop($parts);
         }
         return ['path' => '/', 'parent' => true];
+    }
+
+    /** Anggota biasa: hanya boleh melihat laporan miliknya sendiri (tanpa cakupan regu atau seluruh koperasi). */
+    public static function isMember(?array $user): bool
+    {
+        return $user !== null && !Gate::allows($user, 'report.view.global') && !Gate::allows($user, 'report.view.team');
     }
 
     /** @param array<int,string> $permissions */

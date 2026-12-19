@@ -6,6 +6,7 @@ declare(strict_types=1);
  * 'phase'     = fase pengembangan yang mengaktifkan halamannya.
  * 'available' = false membuat item tampil nonaktif (belum dibangun). Ubah ke true saat halaman jadi.
  * 'badge'     = (opsional) kunci penanda jumlah di menu; angkanya dihitung LiveFeed::badges() dan diperbarui langsung.
+ * 'hide_drawer_for_member' = item tidak tampil di sidebar/laci untuk Anggota (tetap di bilah bawah ponsel); 'hide_for_member' (pada 'children') = kartu tidak tampil untuk Anggota.
  * Menyembunyikan menu BUKAN pengamanan; route tetap dilindungi middleware 'can:'.
  */
 return [
@@ -37,12 +38,12 @@ return [
     // Satu pintu ke semua laporan (pola yang sama dengan Master Data: 'children' = kartu di halaman induk).
     ['label' => 'Laporan', 'items' => [
         ['label' => 'Laporan', 'path' => '/laporan', 'icon' => 'file',
-            'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true,
+            'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true, 'hide_drawer_for_member' => true,
             'children' => [
-                ['label' => 'Rekap Simpanan', 'desc' => 'Setoran dan saldo simpanan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
-                ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman cair per anggota per bulan, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
-                ['label' => 'Rekap Angsuran', 'desc' => 'Pembayaran angsuran per anggota per bulan', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
-                ['label' => 'Rekap Saldo', 'desc' => 'Saldo tabungan akhir bulan dan porsinya', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self']],
+                ['label' => 'Rekap Simpanan', 'desc' => 'Setoran dan saldo simpanan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
+                ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman cair per anggota per bulan, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
+                ['label' => 'Rekap Angsuran', 'desc' => 'Pembayaran angsuran per anggota per bulan', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
+                ['label' => 'Rekap Saldo', 'desc' => 'Saldo tabungan akhir bulan dan porsinya', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
                 ['label' => 'Pembagian Bunga', 'desc' => 'Bagi hasil per anggota dan snapshot penetapan', 'path' => '/laporan/bagihasil', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team']],
                 ['label' => 'Pencairan Akhir', 'desc' => 'Rekap pembagian akhir tabungan dan bunga', 'path' => '/pencairan', 'icon' => 'card', 'can' => ['payout.manage', 'payout.view']],
                 ['label' => 'Jasa Pinjaman dan Kas SHU', 'desc' => 'Jasa pinjaman, biaya, dan saldo kas SHU', 'path' => '/laporan/shu', 'icon' => 'chart', 'can' => ['report.view.shu']],

@@ -181,7 +181,23 @@ check('nav: Laporan satu menu (bukan sepuluh), kartunya mengikuti peran', (stati
     return in_array('Laporan', $labels($head), true) && array_intersect($all, $labels($head)) === [] && $repo($head) === $all
         && !in_array('Laporan Per Ketua Regu', $repo($ketua), true) && !in_array('Pencairan Akhir', $repo($ketua), true) && in_array('Laporan Per Anggota', $repo($ketua), true)
         && in_array('Jasa Pinjaman dan Kas SHU', $repo($ketua), true)
-        && $repo($anggota) === ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Kartu Rincian Pinjaman', 'Kartu Rincian Tabungan dan Bunga'] && $repo(null) === [];
+        && $repo($anggota) === ['Kartu Rincian Pinjaman', 'Kartu Rincian Tabungan dan Bunga'] && $repo(null) === [];
+})());
+check('nav: Anggota tidak melihat Laporan di sidebar tetapi tetap di bilah bawah ponsel; Head dan Ketua Regu tetap melihatnya di sidebar', (static function () use ($head, $ketua, $anggota): bool {
+    $drawer = static function (?array $u): array {
+        $out = [];
+        foreach (Navigation::forUser($u, '/') as $g) {
+            foreach ($g['items'] as $i) {
+                if ($i['drawer']) {
+                    $out[] = $i['label'];
+                }
+            }
+        }
+        return $out;
+    };
+    $bar = static fn (?array $u): array => array_column(Navigation::mobileBar(Navigation::forUser($u, '/'), $u), 'label');
+    return !in_array('Laporan', $drawer($anggota), true) && in_array('Laporan', $bar($anggota), true)
+        && in_array('Laporan', $drawer($head), true) && in_array('Laporan', $drawer($ketua), true);
 })());
 check('nav: halaman laporan menyalakan menu Laporan dan Kembali menuju hub-nya', (static function () use ($head): bool {
     $active = static function (string $path) use ($head): ?string {

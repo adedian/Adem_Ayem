@@ -30,6 +30,9 @@ final class MasterHub
                     continue;
                 }
                 foreach ((array) ($item['children'] ?? []) as $c) {
+                    if (!empty($c['hide_for_member']) && Navigation::isMember($user)) {
+                        continue;   // kartu yang disembunyikan dari Anggota (mis. rekap seluruh anggota)
+                    }
                     if (self::any($user, (array) $c['can'])) {
                         $cards[] = [
                             'label' => (string) $c['label'], 'desc' => (string) $c['desc'], 'path' => (string) $c['path'],

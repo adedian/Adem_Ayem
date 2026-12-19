@@ -10,6 +10,7 @@
             <div class="nav__group">
                 <p class="nav__label"><?= e($group['label']) ?></p>
                 <?php foreach ($group['items'] as $item): ?>
+                    <?php if (!($item['drawer'] ?? true)) { continue; } ?>
                     <?php if ($item['available']): ?>
                         <a class="nav__item<?= $item['active'] ? ' is-active' : '' ?>" href="<?= e(url($item['path'])) ?>"<?= $item['active'] ? ' aria-current="page"' : '' ?>>
                             <?= icon($item['icon'], 18) ?><span><?= e($item['label']) ?></span>
