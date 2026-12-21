@@ -387,7 +387,7 @@ final class ReportService
     public static function build(string $key, ?array $user, array $f, int $page = 1, bool $all = false): array
     {
         return match ($key) {
-            'simpanan'  => self::matrixReport('simpanan', 'Rekap Simpanan', 'SIMPANAN', $user, $f, 'Setoran bersih per bulan siklus (pembalik mengurangi); kolom terakhir = saldo tabungan sekarang.'),
+            'simpanan'  => self::matrixReport('simpanan', 'Rekap Tabungan', 'SIMPANAN', $user, $f, 'Setoran bersih per bulan siklus (pembalik mengurangi); kolom terakhir = saldo tabungan sekarang.'),
             'angsuran'  => self::matrixReport('angsuran', 'Rekap Angsuran', 'ANGSURAN', $user, $f, 'Angsuran bersih per bulan siklus; sisa pinjaman dan tunggakan = keadaan sekarang.'),
             'saldo'     => self::balanceReport($user, $f),
             'pinjaman'  => self::matrixReport('pinjaman', 'Rekap Pinjaman', 'PENCAIRAN_PINJAMAN', $user, $f, 'Pinjaman yang dicairkan per bulan siklus (pembalik mengurangi); sisa pinjaman dan tunggakan = keadaan sekarang.'),

@@ -37,7 +37,7 @@ final class NoteController extends BaseController
         }
 
         return $this->view($request, 'transaksi/notes', [
-            'title'   => 'Catatan Pinjaman & Simpanan',
+            'title'   => 'Catatan Pinjaman & Tabungan',
             'rows'    => $result['rows'],
             'pager'   => $result['pager'],
             'totals'  => $result['totals'],

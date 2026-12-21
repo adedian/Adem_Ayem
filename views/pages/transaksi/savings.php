@@ -1,7 +1,7 @@
 <section class="card">
     <div class="card__head">
-        <h2 class="card__title">Simpanan <span class="muted">· <?= (int) $pager['total'] ?></span></h2>
-        <?php if ($canCreate): ?><a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat simpanan</a><?php endif; ?>
+        <h2 class="card__title">Tabungan <span class="muted">· <?= (int) $pager['total'] ?></span></h2>
+        <?php if ($canCreate): ?><a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat tabungan</a><?php endif; ?>
     </div>
 
     <?= \App\Core\View::include('partials/transaction-summary', ['totals' => $totals]) ?>
@@ -45,11 +45,11 @@
         <?php endif; ?>
     </form>
     <?php if ($member !== null): ?>
-        <p class="muted">Menampilkan simpanan <strong><?= e($member['name']) ?></strong> (<?= e($member['member_no']) ?>).</p>
+        <p class="muted">Menampilkan tabungan <strong><?= e($member['name']) ?></strong> (<?= e($member['member_no']) ?>).</p>
     <?php endif; ?>
 
     <?php if ($rows === []): ?>
-        <p class="empty">Belum ada simpanan yang cocok.</p>
+        <p class="empty">Belum ada tabungan yang cocok.</p>
     <?php else: ?>
         <?= \App\Core\View::include('partials/transaction-table', ['rows' => $rows, 'showType' => false]) ?>
         <?= \App\Core\View::include('partials/pagination', ['pager' => $pager, 'basePath' => '/transaksi/simpanan',

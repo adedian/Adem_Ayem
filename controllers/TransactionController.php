@@ -31,7 +31,7 @@ final class TransactionController extends BaseController
     /** Segmen URL formulir ubah menurut jenis transaksi, dan layanan yang mengurusnya. */
     private const EDIT_SEGMENT = ['SIMPANAN' => 'simpanan', 'PENCAIRAN_PINJAMAN' => 'pinjaman', 'ANGSURAN' => 'angsuran'];
     private const SERVICE = ['SIMPANAN' => SavingService::class, 'PENCAIRAN_PINJAMAN' => LoanService::class, 'ANGSURAN' => InstallmentService::class];
-    private const NOUN = ['SIMPANAN' => 'Simpanan', 'PENCAIRAN_PINJAMAN' => 'Pinjaman', 'ANGSURAN' => 'Pembayaran'];
+    private const NOUN = ['SIMPANAN' => 'Tabungan', 'PENCAIRAN_PINJAMAN' => 'Pinjaman', 'ANGSURAN' => 'Pembayaran'];
 
     // ------------------------------------------------------------------ daftar
 
@@ -43,7 +43,7 @@ final class TransactionController extends BaseController
         $result  = Transaction::search($user, $filters, (int) ($request->query['page'] ?? 1));
 
         return $this->view($request, 'transaksi/savings', [
-            'title'     => 'Simpanan',
+            'title'     => 'Tabungan',
             'rows'      => $result['rows'],
             'pager'     => $result['pager'],
             'totals'    => $result['totals'],
@@ -493,7 +493,7 @@ final class TransactionController extends BaseController
 
         // Token formulir sekali pakai: kiriman ganda (klik dua kali, kirim ulang) tidak membuat transaksi kedua.
         if (!FormToken::consume($request->str('_form_id'))) {
-            Session::flash('warning', 'Formulir ini sudah pernah dikirim, jadi tidak diproses lagi. Periksa daftar simpanan sebelum mencatat ulang.');
+            Session::flash('warning', 'Formulir ini sudah pernah dikirim, jadi tidak diproses lagi. Periksa daftar tabungan sebelum mencatat ulang.');
             return $this->redirect('/transaksi/simpanan');
         }
 
@@ -502,7 +502,7 @@ final class TransactionController extends BaseController
             try {
                 $submit = $request->str('action', 'draft') === 'submit';
                 $id = SavingService::create($request, $user, $data, $submit);
-                Session::flash('success', $submit ? 'Simpanan dicatat dan diajukan ke validasi.' : 'Simpanan disimpan sebagai draft. Ajukan ke validasi bila sudah benar.');
+                Session::flash('success', $submit ? 'Tabungan dicatat dan diajukan ke validasi.' : 'Tabungan disimpan sebagai draft. Ajukan ke validasi bila sudah benar.');
                 return $this->redirect('/transaksi/' . $id);
             } catch (RuleViolation $e) {
                 $errors = $e->errors;
@@ -519,7 +519,7 @@ final class TransactionController extends BaseController
         $trx  = $this->findOr404($request, $user, $id);
         $this->requireOwner($user, $trx);
         if ($trx['type'] !== 'SIMPANAN' || $trx['status'] !== 'DRAFT') {
-            Session::flash('warning', 'Hanya draft simpanan yang bisa diubah.');
+            Session::flash('warning', 'Hanya draft tabungan yang bisa diubah.');
             return $this->redirect('/transaksi/' . $id);
         }
         return $this->form($request, $trx, $this->savingValues($trx));
@@ -538,7 +538,7 @@ final class TransactionController extends BaseController
             try {
                 $submit = $request->str('action', 'draft') === 'submit';
                 SavingService::update($request, $user, $id, $data, $request->str('_version'), $submit);
-                Session::flash('success', $submit ? 'Perubahan disimpan dan simpanan diajukan ke validasi.' : 'Draft simpanan disimpan.');
+                Session::flash('success', $submit ? 'Perubahan disimpan dan tabungan diajukan ke validasi.' : 'Draft tabungan disimpan.');
                 return $this->redirect('/transaksi/' . $id);
             } catch (RuleViolation $e) {
                 $errors = $e->errors;
@@ -612,7 +612,7 @@ final class TransactionController extends BaseController
         $id   = (int) $params['id'];
         $trx  = $this->findOr404($request, $user, $id);
         if (!ApprovedRevisionService::canOffer($user, $trx)) {
-            Session::flash('warning', 'Hanya simpanan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
+            Session::flash('warning', 'Hanya tabungan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
             return $this->redirect('/transaksi/' . $id);
         }
         return match ($trx['type']) {
@@ -629,7 +629,7 @@ final class TransactionController extends BaseController
         $id   = (int) $params['id'];
         $trx  = $this->findOr404($request, $user, $id);
         if (!ApprovedRevisionService::canOffer($user, $trx)) {
-            Session::flash('warning', 'Hanya simpanan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
+            Session::flash('warning', 'Hanya tabungan, pinjaman, dan angsuran yang sudah disetujui (bukan pembalik) yang bisa diubah dari sini.');
             return $this->redirect('/transaksi/' . $id);
         }
 
@@ -806,7 +806,7 @@ final class TransactionController extends BaseController
         }
 
         return $this->view($request, 'transaksi/saving-form', [
-            'title'         => $trx === null ? 'Catat Simpanan' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
+            'title'         => $trx === null ? 'Catat Tabungan' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
             'monthOptions'  => $monthOptions,

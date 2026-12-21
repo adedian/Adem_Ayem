@@ -22,7 +22,7 @@ use App\Helpers\Money;
 final class SavingService
 {
     /** @var array<string,string> */
-    public const KINDS = ['POKOK' => 'Simpanan pokok', 'WAJIB' => 'Simpanan wajib', 'SUKARELA' => 'Simpanan sukarela'];
+    public const KINDS = ['POKOK' => 'Tabungan pokok', 'WAJIB' => 'Tabungan wajib', 'SUKARELA' => 'Tabungan sukarela'];
     /** Label untuk tampilan; CAMPURAN hanya ada pada data impor Excel dan tidak bisa dibuat dari aplikasi. */
     public const KIND_LABELS = self::KINDS + ['CAMPURAN' => 'Campuran (impor Excel)'];
     /** Batas kewajaran satu setoran; mencegah salah ketik nol berlebih. */
@@ -49,7 +49,7 @@ final class SavingService
         $errors = Validator::validate(
             ['kind' => $data['kind'], 'description' => $description],
             ['kind' => 'required|in:' . implode(',', array_keys(self::KINDS)), 'description' => 'max:255'],
-            ['kind' => 'Jenis simpanan', 'description' => 'Keterangan'],
+            ['kind' => 'Jenis tabungan', 'description' => 'Keterangan'],
         );
         if ($data['member_id'] <= 0) {
             $errors['member_id'] = 'Anggota wajib dipilih.';
@@ -234,7 +234,7 @@ final class SavingService
             $stmt->execute([$ctx['member_id'], (int) $data['period_month_id'], $data['kind'], (int) $data['amount'], $exceptId ?? 0]);
             $dup = $stmt->fetch();
             if ($dup !== false) {
-                throw RuleViolation::field('duplicate', "Simpanan yang sama persis (anggota, bulan, jenis, nominal) sudah ada: {$dup['doc_no']}. Centang konfirmasi bila ini memang setoran terpisah.");
+                throw RuleViolation::field('duplicate', "Tabungan yang sama persis (anggota, bulan, jenis, nominal) sudah ada: {$dup['doc_no']}. Centang konfirmasi bila ini memang setoran terpisah.");
             }
         }
         return $ctx;

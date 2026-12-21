@@ -1,11 +1,11 @@
 <?php $isEdit = $trx !== null; $revise = !empty($revise); $approved = !empty($approved); $v = static fn (string $k, string $d = ''): string => (string) ($values[$k] ?? $d); ?>
 <section class="card">
-    <h2 class="card__title"><?php if ($revise): ?>Ubah <?= e($trx['doc_no']) ?> <span class="muted">· <?= $approved ? 'sudah divalidasi' : 'menunggu validasi' ?></span><?php else: ?><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat simpanan' ?><?php endif; ?></h2>
+    <h2 class="card__title"><?php if ($revise): ?>Ubah <?= e($trx['doc_no']) ?> <span class="muted">· <?= $approved ? 'sudah divalidasi' : 'menunggu validasi' ?></span><?php else: ?><?= $isEdit ? 'Ubah draft ' . e($trx['doc_no']) : 'Catat tabungan' ?><?php endif; ?></h2>
     <?php if ($approved): ?>
         <?= \App\Core\View::include('partials/approved-notice', ['warnings' => $warnings ?? []]) ?>
     <?php elseif ($revise): ?>
-        <?php if (is_head()): ?><p class="muted">Perubahan disimpan langsung dan simpanan tetap <strong>menunggu validasi</strong>; belum memengaruhi saldo sampai Anda menyetujuinya. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
-    <?php elseif (is_head()): ?><p class="muted">Simpanan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
+        <?php if (is_head()): ?><p class="muted">Perubahan disimpan langsung dan tabungan tetap <strong>menunggu validasi</strong>; belum memengaruhi saldo sampai Anda menyetujuinya. Isi sebelum dan sesudah tercatat di audit dan riwayat status.</p><?php endif; ?>
+    <?php elseif (is_head()): ?><p class="muted">Tabungan baru belum memengaruhi saldo. Saldo baru bertambah setelah divalidasi dan disetujui.</p><?php endif; ?>
 
     <?php if (!empty($errors['_form'])): ?><div class="alert alert--danger" role="alert"><?= e($errors['_form']) ?></div><?php endif; ?>
 
@@ -18,7 +18,7 @@
 
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'period_month_id', 'label' => 'Bulan setoran', 'type' => 'select', 'options' => $monthOptions, 'quick' => \App\Services\PeriodService::quickField($user), 'value' => $v('period_month_id'), 'error' => $errors['period_month_id'] ?? null, 'required' => true]]) ?>
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'kind', 'label' => 'Jenis simpanan', 'type' => 'select', 'options' => $kinds, 'value' => $v('kind', 'WAJIB'), 'error' => $errors['kind'] ?? null, 'required' => true]]) ?>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'kind', 'label' => 'Jenis tabungan', 'type' => 'select', 'options' => $kinds, 'value' => $v('kind', 'WAJIB'), 'error' => $errors['kind'] ?? null, 'required' => true]]) ?>
         </div>
 
         <div class="form__row">
@@ -42,7 +42,7 @@
             <?php else: ?>
             <?php /* Draft di urutan pertama: tombol bawaan saat Enter ditekan harus yang paling aman. */ ?>
             <button type="submit" class="btn btn--secondary" name="action" value="draft">Simpan sebagai draft</button>
-            <button type="submit" class="btn btn--primary" name="action" value="submit" data-confirm="Ajukan simpanan ini ke validasi? Setelah diajukan, nominalnya tidak bisa diubah lagi.">Simpan dan ajukan</button>
+            <button type="submit" class="btn btn--primary" name="action" value="submit" data-confirm="Ajukan tabungan ini ke validasi? Setelah diajukan, nominalnya tidak bisa diubah lagi.">Simpan dan ajukan</button>
             <?php endif; ?>
             <a class="btn btn--link" href="<?= e($isEdit ? url('/transaksi/' . (int) $trx['id']) : url('/transaksi/simpanan')) ?>">Batal</a>
         </div>

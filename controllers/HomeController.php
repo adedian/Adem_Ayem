@@ -170,7 +170,7 @@ final class HomeController extends BaseController
         }
         return [
             'flow' => $this->chart('flow', 'Arus per bulan', 'bar', $labels, [
-                ['label' => 'Simpanan', 'data' => array_column($flow['months'], 'simpanan'), 'slot' => 1],
+                ['label' => 'Tabungan', 'data' => array_column($flow['months'], 'simpanan'), 'slot' => 1],
                 ['label' => 'Angsuran', 'data' => array_column($flow['months'], 'angsuran'), 'slot' => 2],
                 ['label' => 'Pencairan pinjaman', 'data' => array_column($flow['months'], 'pencairan'), 'slot' => 3],
             ], false, 'Transaksi disetujui, bersih dari koreksi.'),

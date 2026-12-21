@@ -282,7 +282,7 @@ final class ReportController extends BaseController
             $label  = (string) $report['key'];
             $rows   = count($report['rows']);
             $bytes  = \App\Services\ReportWorkbook::build($report);
-            $name   = 'laporan-' . preg_replace('/[^a-z0-9_-]+/i', '-', $label) . '-' . date('Y-m-d') . '.xlsx';
+            $name   = 'laporan-' . preg_replace('/[^a-z0-9_-]+/i', '-', str_replace('simpanan', 'tabungan', $label)) . '-' . date('Y-m-d') . '.xlsx';
         }
 
         AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $label, null, [

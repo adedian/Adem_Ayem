@@ -22,7 +22,7 @@ final class NoteService
 
     /** @var array<string,string> */
     public const TYPE_LABELS = [
-        'SIMPANAN'           => 'Simpanan',
+        'SIMPANAN'           => 'Tabungan',
         'PENARIKAN'          => 'Penarikan',
         'PENCAIRAN_PINJAMAN' => 'Pinjaman',
         'ANGSURAN'           => 'Angsuran',

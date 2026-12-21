@@ -754,10 +754,10 @@ $put = fn (Browser $br, array $over = []): array => $br->post('/transaksi/simpan
 
 // akses menurut peran
 check('simpanan/akses: tamu dialihkan ke login', (new Browser())->get('/transaksi/simpanan')['status'] === 302);
-check('simpanan/akses: Head (Superadmin) melihat daftar dengan tombol Catat', $sh->get('/transaksi/simpanan')['status'] === 200 && $has($sh->last, 'Catat simpanan'));
+check('simpanan/akses: Head (Superadmin) melihat daftar dengan tombol Catat', $sh->get('/transaksi/simpanan')['status'] === 200 && $has($sh->last, 'Catat tabungan'));
 check('simpanan/akses: Head boleh membuka formulir catat (200)', $sh->get('/transaksi/simpanan/baru')['status'] === 200 && $has($sh->last, 'name="_form_id"'));
-check('simpanan/akses: Anggota melihat daftar tapi formulir catat 403', $sm->get('/transaksi/simpanan')['status'] === 200 && $sm->get('/transaksi/simpanan/baru')['status'] === 403 && !$has($sm->get('/transaksi/simpanan'), 'Catat simpanan'));
-check('simpanan/akses: Ketua Regu melihat tombol Catat', $has($sa->get('/transaksi/simpanan'), 'Catat simpanan'));
+check('simpanan/akses: Anggota melihat daftar tapi formulir catat 403', $sm->get('/transaksi/simpanan')['status'] === 200 && $sm->get('/transaksi/simpanan/baru')['status'] === 403 && !$has($sm->get('/transaksi/simpanan'), 'Catat tabungan'));
+check('simpanan/akses: Ketua Regu melihat tombol Catat', $has($sa->get('/transaksi/simpanan'), 'Catat tabungan'));
 $headPost = $post($sh, '/transaksi/simpanan', ['_form_id' => 'x', 'member_id' => (string) $mid(2), 'period_month_id' => '1', 'kind' => 'WAJIB', 'amount' => '50.000', 'trx_date' => $today]);
 check('simpanan/akses: Head POST dengan token formulir tak sah tidak membuat transaksi (bukan 403 lagi)', $headPost['status'] === 302 && $trxCount() === 0);
 check('simpanan/csrf: POST catat tanpa token = 419', $sa->post('/transaksi/simpanan', ['member_id' => (string) $mid(2)], false)['status'] === 419 && $trxCount() === 0);
@@ -862,12 +862,12 @@ check('simpanan/daftar: Anggota hanya melihat miliknya', $has($listM, 'Anggota B
 check('simpanan/daftar: Head melihat semua', $has($sh->get('/transaksi/simpanan'), 'Anggota Alfa Dua') && $has($sh->last, 'Anggota Beta Dua'));
 check('simpanan/filter: status, bulan, jenis, cari bekerja tanpa galat', $sa->get('/transaksi/simpanan?status=DRAFT')['status'] === 200 && $sa->get('/transaksi/simpanan?bulan=1&jenis=WAJIB&q=alfa')['status'] === 200 && $has($sa->get('/transaksi/simpanan?status=DIBATALKAN'), 'SMP-' . date('Y') . '-000001'));
 check('simpanan/filter: nilai ngawur tidak membuat 500', $sa->get('/transaksi/simpanan?bulan=abc&status=%27&page=-9&anggota=x')['status'] === 200);
-check('simpanan/filter: "%" dibaca harfiah', $has($sa->get('/transaksi/simpanan?q=%25'), 'Belum ada simpanan yang cocok'));
-check('simpanan/filter: ketua A melompat ke anggota regu B lewat ?anggota= tetap kosong', $has($sa->get('/transaksi/simpanan?anggota=' . $mid(4)), 'Belum ada simpanan yang cocok'));
+check('simpanan/filter: "%" dibaca harfiah', $has($sa->get('/transaksi/simpanan?q=%25'), 'Belum ada tabungan yang cocok'));
+check('simpanan/filter: ketua A melompat ke anggota regu B lewat ?anggota= tetap kosong', $has($sa->get('/transaksi/simpanan?anggota=' . $mid(4)), 'Belum ada tabungan yang cocok'));
 
 // riwayat
 $h = $sh->get('/transaksi/riwayat');
-check('riwayat: Head melihat semua jenis dengan kolom Jenis', $h['status'] === 200 && $has($h, 'Riwayat transaksi') && $has($h, 'Simpanan') && $has($h, 'Anggota Beta Dua'));
+check('riwayat: Head melihat semua jenis dengan kolom Jenis', $h['status'] === 200 && $has($h, 'Riwayat transaksi') && $has($h, 'Tabungan') && $has($h, 'Anggota Beta Dua'));
 check('riwayat: Ketua A hanya regunya, Anggota hanya miliknya', !$has($sa->get('/transaksi/riwayat'), 'Anggota Beta Dua') && !$has($sm->get('/transaksi/riwayat'), 'Anggota Alfa Dua'));
 check('riwayat: filter jenis transaksi dan anggota', $sh->get('/transaksi/riwayat?type=SIMPANAN')['status'] === 200 && $has($sh->get('/transaksi/riwayat?type=PENCAIRAN_PINJAMAN'), 'Belum ada transaksi yang cocok') && $has($sh->get('/transaksi/riwayat?anggota=' . $mid(4)), 'Anggota Beta Dua'));
 check('riwayat: tamu dialihkan ke login', (new Browser())->get('/transaksi/riwayat')['status'] === 302);
@@ -1118,7 +1118,7 @@ check('angsuran/silang: rute ubah angsuran tidak menyentuh simpanan atau pinjama
 check('angsuran/IDOR baca: ketua B dan Anggota 4 tidak bisa membuka angsuran milik anggota regu A (404); Head bisa', $sb->get('/transaksi/' . $pid)['status'] === 404 && $sh->get('/transaksi/' . $pid)['status'] === 200 && $sm->get('/transaksi/' . $pid)['status'] === 404);
 check('angsuran/cakupan: Head membuka angsuran tanpa tombol aksi', !$has($sh->get('/transaksi/' . $pid), 'Batalkan transaksi') && $has($sh->last, 'Pembagian ke cicilan'));
 $lp = $sa->get('/transaksi/angsuran');
-check('angsuran/daftar: nomor ANG- tampil dengan nominal dan status; tanpa kolom jenis simpanan', $has($lp, 'ANG-' . date('Y') . '-000001') && $has($lp, 'Rp 2.000.000') && !$has($lp, 'Simpanan</th>') && $has($lp, 'Nominal</th>'));
+check('angsuran/daftar: nomor ANG- tampil dengan nominal dan status; tanpa kolom jenis simpanan', $has($lp, 'ANG-' . date('Y') . '-000001') && $has($lp, 'Rp 2.000.000') && !$has($lp, 'Tabungan</th>') && $has($lp, 'Nominal</th>'));
 check('angsuran/daftar: ketua B kosong; filter dan simbol aman', $has($sb->get('/transaksi/angsuran'), 'Belum ada angsuran yang cocok') && $sa->get('/transaksi/angsuran?status=DRAFT&bulan=' . $payMonth . '&q=alfa')['status'] === 200 && $has($sa->get('/transaksi/angsuran?q=%25'), 'Belum ada angsuran yang cocok') && $sa->get('/transaksi/angsuran?bulan=x&status=%27&page=-3')['status'] === 200);
 check('angsuran/riwayat: tampil di Riwayat Transaksi sebagai Angsuran', $has($sh->get('/transaksi/riwayat?type=ANGSURAN'), 'Angsuran') && $has($sh->last, 'ANG-' . date('Y') . '-000001'));
 
@@ -1351,16 +1351,16 @@ $g = Database::pdo()->query('SELECT * FROM v_global_summary')->fetch();
 check('dashboard/head: ringkasan koperasi dengan angka dari view saldo (kas, tabungan, piutang)', $dHead['status'] === 200 && $has($dHead, 'Ringkasan koperasi') && $has($dHead, $rp((int) $g['kas_tersedia'])) && $has($dHead, $rp((int) $g['saldo_tabungan'])) && $has($dHead, $rp((int) $g['piutang_beredar'])) && $has($dHead, 'Selisih Rp 0'));
 check('dashboard/head: grafik (canvas bertabel), skrip Chart.js lokal, tanpa CDN', substr_count($dHead['body'], 'data-chart="') >= 3 && $has($dHead, 'Lihat angka') && $has($dHead, '/assets/vendor/chart.umd.min.js') && $has($dHead, '/assets/js/charts.js') && !preg_match('#https?://(?!localhost|127\.0\.0\.1)#', preg_replace('#<a [^>]*>#', '', $dHead['body'])));
 check('dashboard/head: antrean validasi diberitahukan dengan tautan; ringkasan per regu; transaksi terbaru', $has($dHead, 'menunggu validasi') && $has($dHead, 'href="/validasi"') && $has($dHead, 'Regu Alfa') && $has($dHead, 'Regu Beta') && $has($dHead, 'Transaksi terbaru') && $has($dHead, $str('SELECT doc_no FROM transactions WHERE id = ?', [$dashPending])));
-check('dashboard/head: tidak ada bagian Regu saya atau cakupan lain, tapi ada pintasan catat transaksi', !$has($dHead, 'id="regu-saya"') && $has($dHead, 'Catat simpanan') && !$has($dHead, 'Tabungan dan pinjaman saya'));
+check('dashboard/head: tidak ada bagian Regu saya atau cakupan lain, tapi ada pintasan catat transaksi', !$has($dHead, 'id="regu-saya"') && $has($dHead, 'Catat tabungan') && !$has($dHead, 'Tabungan dan pinjaman saya'));
 $dPer = $sp->get('/');
-check('dashboard/pemeriksa: ringkasan global yang sama, dengan pintasan catat', $dPer['status'] === 200 && $has($dPer, 'Ringkasan koperasi') && $has($dPer, 'Catat simpanan') && !$has($dPer, 'id="regu-saya"'));
+check('dashboard/pemeriksa: ringkasan global yang sama, dengan pintasan catat', $dPer['status'] === 200 && $has($dPer, 'Ringkasan koperasi') && $has($dPer, 'Catat tabungan') && !$has($dPer, 'id="regu-saya"'));
 $dAlfa = $sa->get('/');
-check('dashboard/ketua regu: hanya regunya (anggota Alfa), tombol catat, pekerjaan sendiri; dan Ringkasan koperasi yang sama dengan Superadmin', $dAlfa['status'] === 200 && $has($dAlfa, 'id="regu-saya"') && $has($dAlfa, 'Anggota Alfa Dua') && $has($dAlfa, 'Catat simpanan') && $has($dAlfa, 'menunggu validasi') && $has($dAlfa, 'Ringkasan koperasi') && $has($dAlfa, 'Kas tersedia') && !$has($dAlfa, 'id="ringkasan"'));
+check('dashboard/ketua regu: hanya regunya (anggota Alfa), tombol catat, pekerjaan sendiri; dan Ringkasan koperasi yang sama dengan Superadmin', $dAlfa['status'] === 200 && $has($dAlfa, 'id="regu-saya"') && $has($dAlfa, 'Anggota Alfa Dua') && $has($dAlfa, 'Catat tabungan') && $has($dAlfa, 'menunggu validasi') && $has($dAlfa, 'Ringkasan koperasi') && $has($dAlfa, 'Kas tersedia') && !$has($dAlfa, 'id="ringkasan"'));
 check('dashboard/ketua regu: anggota dan transaksi regu lain TIDAK tampil (Alfa tak melihat Beta)', !$has($dAlfa, 'Anggota Beta Dua') && !$has($dAlfa, 'Ketua Regu Beta') && !$has($dAlfa, 'Regu Beta'));
 $dBeta = $sb->get('/');
 check('dashboard/ketua regu: Beta melihat regunya sendiri dan tidak melihat Alfa', $has($dBeta, 'Anggota Beta Dua') && !$has($dBeta, 'Anggota Alfa Dua') && !$has($dBeta, $str('SELECT doc_no FROM transactions WHERE id = ?', [$dashPending])));
 $dMe = $sm->get('/');
-check('dashboard/anggota: tabungan dan pinjaman sendiri saja, tanpa regu atau ringkasan koperasi', $dMe['status'] === 200 && $has($dMe, 'Tabungan dan pinjaman saya') && $has($dMe, 'Saldo tabungan') && !$has($dMe, 'id="regu-saya"') && !$has($dMe, 'Ringkasan koperasi') && !$has($dMe, 'Anggota Alfa Dua') && !$has($dMe, 'Catat simpanan'));
+check('dashboard/anggota: tabungan dan pinjaman sendiri saja, tanpa regu atau ringkasan koperasi', $dMe['status'] === 200 && $has($dMe, 'Tabungan dan pinjaman saya') && $has($dMe, 'Saldo tabungan') && !$has($dMe, 'id="regu-saya"') && !$has($dMe, 'Ringkasan koperasi') && !$has($dMe, 'Anggota Alfa Dua') && !$has($dMe, 'Catat tabungan'));
 $post($sa, '/transaksi/' . $dashPending . '/batal', ['_version' => $verOf($dashPending), 'note' => 'Hanya untuk uji dashboard']);
 
 // Head + Ketua Regu (seperti Purwati): ringkasan global ditambah bagian Regu saya
@@ -1405,7 +1405,7 @@ check('laporan/menu: menu Laporan aktif (tanpa penanda "belum dibangun"); kartu 
 
 // isi dan cakupan
 $simH = $sh->get('/laporan/simpanan');
-check('laporan/simpanan: Head melihat semua regu; judul, periode, cap cetak, tombol cetak dan unduh', $has($simH, 'Rekap Simpanan') && $has($simH, 'Anggota Alfa Dua') && $has($simH, 'Anggota Beta Dua') && $has($simH, 'Periode Uji') && $has($simH, 'Dicetak') && $has($simH, 'data-print') && $has($simH, '/laporan/simpanan/unduh'));
+check('laporan/simpanan: Head melihat semua regu; judul, periode, cap cetak, tombol cetak dan unduh', $has($simH, 'Rekap Tabungan') && $has($simH, 'Anggota Alfa Dua') && $has($simH, 'Anggota Beta Dua') && $has($simH, 'Periode Uji') && $has($simH, 'Dicetak') && $has($simH, 'data-print') && $has($simH, '/laporan/simpanan/unduh'));
 check('laporan/tata letak: tabel laporan memakai seluruh lebar area kerja (content--wide); halaman lain tetap kolom biasa', $has($simH, '<main class="content content--wide">') && $has($sh->get('/laporan/regu'), 'content--wide') && !$has($sh->get('/laporan/anggota'), 'content--wide') && $has($sh->get('/'), '<main class="content">'));
 $simA = $sa->get('/laporan/simpanan');
 check('laporan/simpanan: Ketua Regu Alfa hanya anggota regunya; tanpa tombol unduh', $has($simA, 'Anggota Alfa Dua') && !$has($simA, 'Anggota Beta Dua') && !$has($simA, 'Ketua Regu Beta') && !$has($simA, '/unduh') && $has($simA, 'data-print'));
@@ -1450,7 +1450,7 @@ $xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 $auditExport = $audits('REPORT_EXPORTED');
 $xlH = $sh->get('/laporan/simpanan/unduh');
 $xlHr = xlsx_read($xlH['body']);
-check('laporan/unduh: Excel .xlsx sah, lampiran laporan-simpanan-tanggal.xlsx, tidak di-cache, berisi anggota', $xlH['status'] === 200 && str_contains($xlH['headers']['content-type'] ?? '', $xlsxType) && str_contains($xlH['headers']['content-disposition'] ?? '', 'attachment; filename="laporan-simpanan-' . date('Y-m-d') . '.xlsx"')
+check('laporan/unduh: Excel .xlsx sah, lampiran laporan-simpanan-tanggal.xlsx, tidak di-cache, berisi anggota', $xlH['status'] === 200 && str_contains($xlH['headers']['content-type'] ?? '', $xlsxType) && str_contains($xlH['headers']['content-disposition'] ?? '', 'attachment; filename="laporan-tabungan-' . date('Y-m-d') . '.xlsx"')
     && str_contains(strtolower($xlH['headers']['cache-control'] ?? ''), 'no-store') && str_starts_with($xlH['body'], 'PK') && $xlHr['ok'] && in_array('AGT-002', array_column(reset($xlHr['sheets'])['cells'], 'v'), true));
 check('laporan/unduh: tercatat di audit log (siapa, laporan apa, jumlah baris)', $audits('REPORT_EXPORTED') === $auditExport + 1 && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'REPORT_EXPORTED' AND username = 'kepala' AND reference_no = 'simpanan' AND after_data LIKE '%\"rows\":%'") === 1);
 $allXlsx = true;
@@ -2746,7 +2746,7 @@ check('catatan-internal/hapus: hilang dari daftar tetapi barisnya tetap di datab
 
 // -- revisi lanjutan: catatan keterangan hanya untuk Superadmin (dirender di server, bukan disembunyikan CSS)
 $noteProbe = [
-    ['/transaksi/simpanan/baru', 'Simpanan baru belum memengaruhi saldo'], ['/jadwal-cicilan', 'Kewajiban pembayaran dari pinjaman yang sudah disetujui'],
+    ['/transaksi/simpanan/baru', 'Tabungan baru belum memengaruhi saldo'], ['/jadwal-cicilan', 'Kewajiban pembayaran dari pinjaman yang sudah disetujui'],
     ['/transaksi/angsuran/baru', 'paling tua dulu'], ['/laporan', 'Pilih laporan.'], ['/', 'Hanya transaksi yang sudah disetujui, hanya anggota regu Anda'],
 ];
 $noteOk = true;
@@ -2754,7 +2754,7 @@ foreach ($noteProbe as [$path, $text]) {
     $noteOk = $noteOk && !$has($sa->get($path), $text) && !$has($sm->get($path), $text);
 }
 check('catatan: teks keterangan (Simpanan baru..., Kewajiban pembayaran..., dst.) TIDAK ada di HTML Admin dan Anggota', $noteOk);
-check('catatan: Superadmin tetap melihat teks keterangan', $has($sh->get('/transaksi/simpanan/baru'), 'Simpanan baru belum memengaruhi saldo') && $has($sh->get('/jadwal-cicilan'), 'Kewajiban pembayaran dari pinjaman yang sudah disetujui') && $has($sh->get('/laporan'), 'Pilih laporan.'));
+check('catatan: Superadmin tetap melihat teks keterangan', $has($sh->get('/transaksi/simpanan/baru'), 'Tabungan baru belum memengaruhi saldo') && $has($sh->get('/jadwal-cicilan'), 'Kewajiban pembayaran dari pinjaman yang sudah disetujui') && $has($sh->get('/laporan'), 'Pilih laporan.'));
 check('catatan: dashboard Superadmin memuat keterangan pembukuan; Admin tidak (dan tidak ada di HTML-nya sama sekali)', $has($sh->get('/'), 'Pembukuan seimbang') && !$has($sa->get('/'), 'Pembukuan seimbang') && !$has($sa->last, 'Angka ini mencakup seluruh Ketua Regu'));
 check('catatan: Pusat Informasi tidak berubah (pengumuman tetap tampil untuk semua peran yang berhak)', $sa->get('/informasi')['status'] === 200 && $sm->get('/informasi')['status'] === 200);
 
@@ -2954,7 +2954,7 @@ $dashA = $sm->get('/');
 check('dashboard/anggota: kartu "Bunga diperoleh" milik anggota itu tampil di Tabungan dan pinjaman saya (tanpa tautan ke laporan yang disembunyikan); Ketua Regu tidak memilikinya', $dashA['status'] === 200 && $has($dashA, 'Bunga diperoleh') && !$has($dashA, 'href="/laporan/bagihasil"') && !$has($sa->get('/'), 'Bunga diperoleh'));
 check('revisi/dashboard anggota: tampilan simpel, tiga kartu angka Saldo tabungan, Sisa pinjaman, dan Bunga diperoleh (tanpa cicilan, tunggakan, pengumuman, rincian, transaksi, regu) dan dua grafik milik sendiri',
     $dashA['status'] === 200 && $has($dashA, 'Saldo tabungan') && $has($dashA, 'Sisa pinjaman') && $has($dashA, 'Bunga diperoleh') && substr_count($dashA['body'], 'class="stat"') === 3
-    && !$has($dashA, 'Cicilan berikutnya') && !$has($dashA, 'Tunggakan') && !$has($dashA, 'Pengumuman terbaru') && !$has($dashA, 'Transaksi terbaru') && !$has($dashA, 'Rincian simpanan')
+    && !$has($dashA, 'Cicilan berikutnya') && !$has($dashA, 'Tunggakan') && !$has($dashA, 'Pengumuman terbaru') && !$has($dashA, 'Transaksi terbaru') && !$has($dashA, 'Rincian tabungan')
     && !$has($dashA, 'Pinjaman saya') && !$has($dashA, 'id="regu-anggota"') && $has($dashA, 'id="grafik-saya"') && $has($dashA, 'chart.umd')
     && $has($dashA, 'id="cetak-kartu"') && $has($dashA, 'href="/laporan/kartu/pinjaman"') && $has($dashA, 'href="/laporan/kartu/tabungan"') && !$has($sa->get('/'), 'id="cetak-kartu"') && !$has($sh->get('/'), 'id="cetak-kartu"'));
 $kPin = $sm->get('/laporan/kartu/pinjaman');
@@ -2971,7 +2971,7 @@ check('revisi/kartu anggota: tidak memuat anggota lain; selain Anggota 403, tamu
 $lapA = $sm->get('/laporan');
 check('laporan/hub: Anggota hanya melihat 2 kartu cetak miliknya (tanpa 4 rekap); tamu dialihkan ke login', $lapA['status'] === 200 && substr_count($lapA['body'], 'class="hub__card"') === 2 && !$has($lapA, 'href="/laporan/simpanan"') && !$has($lapA, 'href="/laporan/saldo"') && $has($lapA, 'href="/laporan/kartu/pinjaman"') && $has($lapA, 'href="/laporan/kartu/tabungan"') && !$has($lapA, 'href="/laporan/anggota"') && !$has($lapA, 'href="/laporan/bagihasil"') && !$has($lapA, 'href="/laporan/transaksi"') && (new Browser())->get('/laporan')['status'] === 302);
 $navL = $navOf($sh->get('/profil'));
-check('menu: satu menu Laporan (tanpa sepuluh item) dan menyala di halaman laporan dan Pencairan Akhir', substr_count($navL, '<span>Laporan</span>') === 1 && !$has(['body' => $navL], 'Rekap Simpanan') && !$has(['body' => $navL], 'Pencairan Akhir') && $has(['body' => $navL], 'href="/laporan"')
+check('menu: satu menu Laporan (tanpa sepuluh item) dan menyala di halaman laporan dan Pencairan Akhir', substr_count($navL, '<span>Laporan</span>') === 1 && !$has(['body' => $navL], 'Rekap Tabungan') && !$has(['body' => $navL], 'Pencairan Akhir') && $has(['body' => $navL], 'href="/laporan"')
     && array_reduce(['/laporan', '/laporan/simpanan', '/laporan/anggota', '/pencairan'], static fn (bool $ok, string $path): bool => $ok && preg_match('#<a class="nav__item is-active" href="/laporan"#', $navOf($sh->get($path))) === 1, true));
 check('menu: Kembali dari laporan menuju hub Laporan', $back($sh->get('/laporan/simpanan')) === '/laporan' && $back($sh->get('/pencairan')) === '/laporan' && $back($sh->get('/laporan')) === '/');
 

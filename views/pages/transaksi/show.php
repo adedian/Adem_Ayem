@@ -37,7 +37,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
             <?php else: ?>-<?php endif; ?>
         </dd></div>
         <div><dt>Regu saat dicatat</dt><dd><?= e($trx['team_name'] ?? '-') ?></dd></div>
-        <?php if ($isSaving): ?><div><dt>Jenis simpanan</dt><dd><?= e($kinds[$trx['kind']] ?? $trx['kind']) ?></dd></div><?php endif; ?>
+        <?php if ($isSaving): ?><div><dt>Jenis tabungan</dt><dd><?= e($kinds[$trx['kind']] ?? $trx['kind']) ?></dd></div><?php endif; ?>
         <div><dt><?= $isLoan ? 'Pokok pinjaman' : ($isPayment ? 'Jumlah dibayar' : 'Nominal') ?></dt><dd><strong><?= e(money(($isReversal ? -1 : 1) * (int) $trx['amount'])) ?></strong></dd></div>
         <div><dt><?= $isLoan ? 'Bulan pencairan' : ($isPayment ? 'Bulan pembayaran' : 'Bulan setoran') ?></dt><dd><?= e(month_label((string) $trx['month_date'])) ?></dd></div>
         <?php if ($isLoan): $ln = $loanInfo['loan']; ?>
@@ -61,7 +61,7 @@ $statusText = static fn (string $s): string => strip_tags(status_badge($s));
             <?php if ($trx['status'] === 'DRAFT'): ?>
                 <form class="inline" method="post" action="<?= e(url('/transaksi/' . (int) $trx['id'] . '/ajukan')) ?>">
                     <?= csrf_field() ?><input type="hidden" name="_version" value="<?= e($trx['updated_at']) ?>">
-                    <button type="submit" class="btn btn--primary" data-confirm="Ajukan <?= $isLoan ? 'pinjaman' : ($isPayment ? 'pembayaran' : 'simpanan') ?> ini ke validasi? Setelah diajukan, <?= $isLoan ? 'jumlah dan jadwalnya' : ($isPayment ? 'jumlah dan pembagiannya' : 'nominalnya') ?> tidak bisa diubah lagi.">Ajukan ke validasi</button>
+                    <button type="submit" class="btn btn--primary" data-confirm="Ajukan <?= $isLoan ? 'pinjaman' : ($isPayment ? 'pembayaran' : 'tabungan') ?> ini ke validasi? Setelah diajukan, <?= $isLoan ? 'jumlah dan jadwalnya' : ($isPayment ? 'jumlah dan pembagiannya' : 'nominalnya') ?> tidak bisa diubah lagi.">Ajukan ke validasi</button>
                 </form>
             <?php endif; ?>
             <details class="disclosure">

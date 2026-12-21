@@ -234,7 +234,7 @@ final class ReversalService
                 $stmt->execute([(int) $orig['member_id']]);
                 $balance = (int) $stmt->fetchColumn();
                 if ($balance < $amount) {
-                    throw RuleViolation::field('_form', 'Saldo tabungan anggota sekarang ' . Money::format($balance) . ', lebih kecil dari simpanan yang akan dibalik (' . Money::format($amount) . '). Membalik akan membuat saldo negatif.');
+                    throw RuleViolation::field('_form', 'Saldo tabungan anggota sekarang ' . Money::format($balance) . ', lebih kecil dari tabungan yang akan dibalik (' . Money::format($amount) . '). Membalik akan membuat saldo negatif.');
                 }
                 self::assertCashCovers($pdo, $amount);
                 break;

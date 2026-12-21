@@ -33,9 +33,9 @@ final class SettingsService
             'help' => 'Bawaan: Minggu. Bila diubah, tanggal cicilan yang BELUM dibayar ikut digeser; cicilan yang sudah ada pembayarannya dan seluruh riwayat pembayaran tidak berubah.'],
         'allow_negative_cash' => ['group' => 'Kas', 'label' => 'Izinkan pencairan melebihi kas tersedia', 'type' => 'bool',
             'help' => 'Disarankan mati: pinjaman hanya boleh dicairkan sebesar kas yang ada.'],
-        'saving_pokok_amount' => ['group' => 'Simpanan', 'label' => 'Simpanan pokok', 'type' => 'int', 'min' => 0, 'max' => 100000000, 'money' => true,
+        'saving_pokok_amount' => ['group' => 'Tabungan', 'label' => 'Tabungan pokok', 'type' => 'int', 'min' => 0, 'max' => 100000000, 'money' => true,
             'help' => 'BELUM FINAL: Excel menghitung Rp 50.000, pengumuman menyebut Rp 25.000. Pastikan sebelum dipakai.'],
-        'withdrawals_enabled' => ['group' => 'Simpanan', 'label' => 'Izinkan penarikan tabungan', 'type' => 'bool',
+        'withdrawals_enabled' => ['group' => 'Tabungan', 'label' => 'Izinkan penarikan tabungan', 'type' => 'bool',
             'help' => 'Default mati: tabungan baru dicairkan pada pembagian akhir.'],
         // Komponen dan persentase pembagian bunga (penabung, peminjam, Kas SHU, dana lain) kini diatur di menu Pembagian Bunga (ProfitConfig), per bulan berlaku.
         'reserve_pct' => ['group' => 'Bagi hasil bunga', 'label' => 'Potongan cadangan', 'type' => 'decimal', 'min' => 0, 'max' => 50, 'unit' => '%',

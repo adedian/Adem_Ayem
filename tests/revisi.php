@@ -305,7 +305,7 @@ check('notifikasi: pemilik melihatnya dan jumlah belum dibaca benar; Ketua Regu/
 $s4 = saving($beta, 4, '700.000');
 ValidationService::reject(req(), $head, $s4, ver($s4), 'Bukti setoran tidak ada');
 $rj = Database::select("SELECT * FROM notifications WHERE transaction_id = ? AND kind = 'DITOLAK'", [$s4]);
-check('notifikasi: ditolak -> satu notifikasi DITOLAK dengan alasan penolakan', count($rj) === 1 && $rj[0]['note'] === 'Bukti setoran tidak ada' && NotificationService::title($rj[0]) === 'Simpanan ditolak');
+check('notifikasi: ditolak -> satu notifikasi DITOLAK dengan alasan penolakan', count($rj) === 1 && $rj[0]['note'] === 'Bukti setoran tidak ada' && NotificationService::title($rj[0]) === 'Tabungan ditolak');
 $cnt = (int) one('SELECT COUNT(*) FROM notifications');
 Database::pdo()->beginTransaction();
 NotificationService::onStatusChange(Database::pdo(), $s4, 'MENUNGGU_VALIDASI', 'DITOLAK', (int) $rj[0]['validation_id'], 'ulang');
@@ -322,7 +322,7 @@ check('notifikasi: tandai semua dibaca -> 0 belum dibaca; kunci member tetap', $
 $rev = ReversalService::request(req(), $beta, $s3, 'Salah anggota');
 approved($head, $rev);
 $nr = Database::select('SELECT * FROM notifications WHERE transaction_id = ?', [$rev]);
-check('notifikasi: pembalik disetujui -> notifikasi bertanda koreksi ("Koreksi Simpanan disetujui")', count($nr) === 1 && NotificationService::title($nr[0]) === 'Koreksi Simpanan disetujui');
+check('notifikasi: pembalik disetujui -> notifikasi bertanda koreksi ("Koreksi Simpanan disetujui")', count($nr) === 1 && NotificationService::title($nr[0]) === 'Koreksi Tabungan disetujui');
 
 // ======================= #1 hapus transaksi =======================
 $kasBefore = cash();

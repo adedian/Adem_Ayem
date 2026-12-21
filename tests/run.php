@@ -177,7 +177,7 @@ check('nav: ketua regu TIDAK melihat Menunggu Validasi', !in_array('Menunggu Val
 check('nav: ketua regu TIDAK melihat Audit Log', !in_array('Audit Log', $labels($ketua), true));
 check('nav: Laporan satu menu (bukan sepuluh), kartunya mengikuti peran', (static function () use ($head, $ketua, $anggota, $labels, $cards): bool {
     $repo = static fn (?array $u): array => array_column(\App\Services\MasterHub::cards($u, '/laporan'), 'label');
-    $all = ['Rekap Simpanan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Pencairan Akhir', 'Jasa Pinjaman dan Kas SHU', 'Laporan Transaksi', 'Laporan Per Ketua Regu', 'Laporan Per Anggota'];
+    $all = ['Rekap Tabungan', 'Rekap Pinjaman', 'Rekap Angsuran', 'Rekap Saldo', 'Pembagian Bunga', 'Pencairan Akhir', 'Jasa Pinjaman dan Kas SHU', 'Laporan Transaksi', 'Laporan Per Ketua Regu', 'Laporan Per Anggota'];
     return in_array('Laporan', $labels($head), true) && array_intersect($all, $labels($head)) === [] && $repo($head) === $all
         && !in_array('Laporan Per Ketua Regu', $repo($ketua), true) && !in_array('Pencairan Akhir', $repo($ketua), true) && in_array('Laporan Per Anggota', $repo($ketua), true)
         && in_array('Jasa Pinjaman dan Kas SHU', $repo($ketua), true)

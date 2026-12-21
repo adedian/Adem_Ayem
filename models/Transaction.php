@@ -16,7 +16,7 @@ final class Transaction
 {
     /** @var array<string,string> */
     public const TYPE_LABELS = [
-        'SIMPANAN'           => 'Simpanan',
+        'SIMPANAN'           => 'Tabungan',
         'PENARIKAN'          => 'Penarikan',
         'PENCAIRAN_PINJAMAN' => 'Pencairan pinjaman',
         'ANGSURAN'           => 'Angsuran',

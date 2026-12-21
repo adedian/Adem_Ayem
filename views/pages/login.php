@@ -61,7 +61,7 @@
                 <p class="auth__name"><?= e(config('app.short')) ?></p>
             </div>
             <h2 class="auth__welcome">Selamat datang kembali</h2>
-            <p class="auth__lead">Catat simpanan, pinjaman, dan angsuran dengan tenang. Saldo baru bertambah setelah transaksi divalidasi, jadi angkanya selalu bisa dipercaya.</p>
+            <p class="auth__lead">Catat tabungan, pinjaman, dan angsuran dengan tenang. Saldo baru bertambah setelah transaksi divalidasi, jadi angkanya selalu bisa dipercaya.</p>
         </aside>
     </div>
 </main>

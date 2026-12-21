@@ -59,7 +59,7 @@ final class PrintController extends BaseController
         if ($download) {
             AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $key, null, ['format' => 'pdf', 'rows' => count($report['rows'])]);
         }
-        $name = 'laporan-' . preg_replace('/[^a-z0-9_-]+/i', '-', $key) . '-' . date('Y-m-d') . '.pdf';
+        $name = 'laporan-' . preg_replace('/[^a-z0-9_-]+/i', '-', str_replace('simpanan', 'tabungan', $key)) . '-' . date('Y-m-d') . '.pdf';
         $headers = [
             'Content-Type'           => 'application/pdf',
             'Content-Disposition'    => ($download ? 'attachment' : 'inline') . '; filename="' . $name . '"',
@@ -82,7 +82,7 @@ final class PrintController extends BaseController
         $report = $this->report($request, $user, $key);
         $bytes  = ReportWorkbook::build($report);
         AuditLog::record($request, $user, 'REPORT_EXPORTED', 'report', null, $key, null, ['format' => 'xlsx', 'rows' => count($report['rows'])]);
-        $file = match ($key) { 'jadwal' => 'jadwal-cicilan', 'biaya' => 'bukti-biaya', default => 'catatan-pinjaman-simpanan' };
+        $file = match ($key) { 'jadwal' => 'jadwal-cicilan', 'biaya' => 'bukti-biaya', default => 'catatan-pinjaman-tabungan' };
         return new Response($bytes, 200, [
             'Content-Type'           => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition'    => 'attachment; filename="' . $file . '-' . date('Y-m-d') . '.xlsx"',
@@ -169,7 +169,7 @@ final class PrintController extends BaseController
             ];
         }
         return [
-            'key' => 'catatan', 'title' => 'Catatan Pinjaman dan Simpanan',
+            'key' => 'catatan', 'title' => 'Catatan Pinjaman dan Tabungan',
             'subtitle' => 'Dibuat otomatis dari transaksi; pembalik dihitung negatif. ' . $res['totals']['n'] . ' catatan, nominal disetujui '
                 . \App\Helpers\Money::format((int) $res['totals']['approved']) . '.',
             'columns' => [

@@ -15,13 +15,13 @@ return [
     ]],
 
     ['label' => 'Transaksi', 'items' => [
-        ['label' => 'Simpanan', 'path' => '/transaksi/simpanan', 'icon' => 'download', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
+        ['label' => 'Tabungan', 'path' => '/transaksi/simpanan', 'icon' => 'download', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
         ['label' => 'Pinjaman', 'path' => '/transaksi/pinjaman', 'icon' => 'upload', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 7, 'available' => true],
         ['label' => 'Angsuran', 'path' => '/transaksi/angsuran', 'icon' => 'card', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 8, 'available' => true],
         ['label' => 'Jadwal Cicilan', 'path' => '/jadwal-cicilan', 'icon' => 'calendar', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 24, 'available' => true],
         ['label' => 'Biaya', 'path' => '/biaya', 'icon' => 'upload', 'can' => ['expense.manage', 'expense.view'], 'phase' => 20, 'available' => true],
         ['label' => 'Riwayat Transaksi', 'path' => '/transaksi/riwayat', 'icon' => 'clock', 'can' => ['transaction.view.all', 'transaction.view.team', 'transaction.view.self'], 'phase' => 6, 'available' => true],
-        ['label' => 'Catatan Pinjaman & Simpanan', 'path' => '/transaksi/catatan', 'icon' => 'file', 'can' => ['transaction.view.all', 'transaction.view.team'], 'phase' => 23, 'available' => true],
+        ['label' => 'Catatan Pinjaman & Tabungan', 'path' => '/transaksi/catatan', 'icon' => 'file', 'can' => ['transaction.view.all', 'transaction.view.team'], 'phase' => 23, 'available' => true],
         ['label' => 'Riwayat Penghapusan', 'path' => '/transaksi/dihapus', 'icon' => 'shield', 'can' => ['transaction.delete', 'deletion.view'], 'phase' => 23, 'available' => true],
     ]],
 
@@ -40,7 +40,7 @@ return [
         ['label' => 'Laporan', 'path' => '/laporan', 'icon' => 'file',
             'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'phase' => 12, 'available' => true, 'hide_drawer_for_member' => true,
             'children' => [
-                ['label' => 'Rekap Simpanan', 'desc' => 'Setoran dan saldo simpanan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
+                ['label' => 'Rekap Tabungan', 'desc' => 'Setoran dan saldo tabungan per anggota per bulan', 'path' => '/laporan/simpanan', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
                 ['label' => 'Rekap Pinjaman', 'desc' => 'Pinjaman cair per anggota per bulan, sisa, dan tunggakan', 'path' => '/laporan/pinjaman', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
                 ['label' => 'Rekap Angsuran', 'desc' => 'Pembayaran angsuran per anggota per bulan', 'path' => '/laporan/angsuran', 'icon' => 'layers', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],
                 ['label' => 'Rekap Saldo', 'desc' => 'Saldo tabungan akhir bulan dan porsinya', 'path' => '/laporan/saldo', 'icon' => 'chart', 'can' => ['report.view.global', 'report.view.team', 'report.view.self'], 'hide_for_member' => true],

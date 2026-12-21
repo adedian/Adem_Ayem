@@ -68,7 +68,7 @@ final class Navigation
      */
     public static function mobileBar(array $nav, ?array $user = null): array
     {
-        $labels = ['/' => 'Beranda', '/validasi' => 'Validasi', '/transaksi/simpanan' => 'Simpanan', '/transaksi/riwayat' => 'Riwayat',
+        $labels = ['/' => 'Beranda', '/validasi' => 'Validasi', '/transaksi/simpanan' => 'Tabungan', '/transaksi/riwayat' => 'Riwayat',
             '/jadwal-cicilan' => 'Jadwal', '/laporan' => 'Laporan', '/informasi' => 'Info', '/profil' => 'Profil'];   // urutan prioritas
         $byPath = [];
         foreach ($nav as $group) {

@@ -15,7 +15,7 @@ $kindLabels = \App\Services\SavingService::KIND_LABELS;
                 <?php elseif ($isPlain): ?>
                 <th class="num">Nominal</th><th>Status</th>
                 <?php else: ?>
-                <th><?= !empty($showType) ? 'Jenis' : 'Simpanan' ?></th>
+                <th><?= !empty($showType) ? 'Jenis' : 'Tabungan' ?></th>
                 <th class="num">Nominal</th><th>Status</th>
                 <?php endif; ?>
             </tr>
@@ -44,7 +44,7 @@ $kindLabels = \App\Services\SavingService::KIND_LABELS;
                 <td data-label="Nominal" class="num"><?= e(money(($r['reverses_id'] !== null ? -1 : 1) * (int) $r['amount'])) ?></td>
                 <td data-label="Status"><?= status_badge((string) $r['status']) ?></td>
                 <?php else: ?>
-                <td data-label="<?= !empty($showType) ? 'Jenis' : 'Simpanan' ?>">
+                <td data-label="<?= !empty($showType) ? 'Jenis' : 'Tabungan' ?>">
                     <?= e(!empty($showType) ? ($typeLabels[$r['type']] ?? $r['type']) . ($r['kind'] ? ' · ' . ($kindLabels[$r['kind']] ?? $r['kind']) : '') : ($kindLabels[$r['kind']] ?? $r['kind'])) ?>
                 </td>
                 <td data-label="Nominal" class="num"><?= e(money(($r['reverses_id'] !== null ? -1 : 1) * (int) $r['amount'])) ?></td>

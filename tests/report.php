@@ -281,9 +281,9 @@ check('transaksi: halaman 50 baris, halaman 2 sisanya, ekspor memuat semua tanpa
 // ======================= EXCEL =======================
 require_once __DIR__ . '/xlsx_reader.php';
 $xl = xlsx_read(ReportWorkbook::build(ReportService::build('simpanan', $head, f())));
-$sh = $xl['sheets']['Rekap Simpanan'] ?? ['cells' => [], 'freeze' => 0];
+$sh = $xl['sheets']['Rekap Tabungan'] ?? ['cells' => [], 'freeze' => 0];
 $rowsX = xlsx_rows($sh);
-check('excel: berkas .xlsx sah (zip, XML well-formed), satu lembar bernama sesuai laporan, judul dan kepala tabel membeku', $xl['ok'] && count($xl['sheets']) === 1 && isset($xl['sheets']['Rekap Simpanan']) && $sh['freeze'] === 4 && str_contains((string) xlsx_v($sh, 'A1'), 'REKAP SIMPANAN'));
+check('excel: berkas .xlsx sah (zip, XML well-formed), satu lembar bernama sesuai laporan, judul dan kepala tabel membeku', $xl['ok'] && count($xl['sheets']) === 1 && isset($xl['sheets']['Rekap Tabungan']) && $sh['freeze'] === 4 && str_contains((string) xlsx_v($sh, 'A1'), 'REKAP SIMPANAN'));
 check('excel: judul kolom, satu baris per anggota + baris jumlah', xlsx_v($sh, 'A4') === 'No. Anggota' && xlsx_v($sh, 'B4') === 'Nama' && count($rowsX) === 3 + 1 + 5 + 1 && xlsx_v($sh, 'A10') !== null);
 $r4 = null;
 foreach ($rowsX as $r) {

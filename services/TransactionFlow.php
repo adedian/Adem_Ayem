@@ -130,7 +130,7 @@ final class TransactionFlow
 
     /** Nama kolom (kunci snapshot audit) untuk catatan riwayat saat validator mengubah transaksi. */
     public const REVISION_LABELS = [
-        'member_id' => 'anggota', 'team_id' => 'regu', 'period_month_id' => 'bulan', 'kind' => 'jenis simpanan', 'amount' => 'nominal', 'principal' => 'pokok pinjaman',
+        'member_id' => 'anggota', 'team_id' => 'regu', 'period_month_id' => 'bulan', 'kind' => 'jenis tabungan', 'amount' => 'nominal', 'principal' => 'pokok pinjaman',
         'tenor' => 'tenor', 'rate_hundredths' => 'tarif bunga', 'interest' => 'bunga', 'trx_date' => 'tanggal', 'description' => 'keterangan', 'allocations' => 'pembagian cicilan',
     ];
 

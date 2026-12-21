@@ -115,7 +115,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
         <?php if ($summary['selisih'] === 0): ?><span class="badge badge--disetujui">Selisih Rp 0</span><?php else: ?><span class="badge badge--ditolak">Selisih <?= e(money($summary['selisih'])) ?></span><?php endif; ?></p><?php endif; ?>
     <?php if (\App\Services\TransactionFlow::canRecord($user)): ?>
     <div class="actions">
-        <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat simpanan</a>
+        <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat tabungan</a>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran/baru')) ?>">Catat angsuran</a>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/pinjaman/baru')) ?>">Catat pinjaman</a>
     </div>
@@ -194,7 +194,7 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
     </div>
     <?php if (\App\Core\Gate::allows($user, 'transaction.create')): ?>
     <div class="actions">
-        <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat simpanan</a>
+        <a class="btn btn--primary" href="<?= e(url('/transaksi/simpanan/baru')) ?>">Catat tabungan</a>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran/baru')) ?>">Catat angsuran</a>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/pinjaman/baru')) ?>">Catat pinjaman</a>
         <a class="btn btn--secondary" href="<?= e(url('/transaksi/angsuran/tagihan')) ?>">Lihat tagihan</a>

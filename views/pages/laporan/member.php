@@ -27,7 +27,7 @@ $s = $card['summary'];
         <div class="stat"><span class="stat__label">Tunggakan</span><strong class="stat__value<?= $s['overdue'] > 0 ? ' stat__value--negative' : '' ?>"><?= e(money($s['overdue'])) ?></strong></div>
     </div>
     <?php if ($s['byKind'] !== []): ?>
-        <p class="muted">Rincian simpanan:
+        <p class="muted">Rincian tabungan:
             <?php $parts = []; foreach ($s['byKind'] as $k => $v) { $parts[] = e($kinds[$k] ?? $k) . ' ' . e(money((int) $v)); } echo implode(' · ', $parts); ?></p>
     <?php endif; ?>
 </section>
@@ -39,7 +39,7 @@ $s = $card['summary'];
     <?php else: ?>
     <div class="table-wrap table-wrap--report">
         <table class="table table--report">
-            <thead><tr><th>Bulan</th><th class="num">Simpanan</th><th class="num">Pencairan pinjaman</th><th class="num">Angsuran</th><th class="num">Saldo tabungan</th></tr></thead>
+            <thead><tr><th>Bulan</th><th class="num">Tabungan</th><th class="num">Pencairan pinjaman</th><th class="num">Angsuran</th><th class="num">Saldo tabungan</th></tr></thead>
             <tbody>
             <?php foreach ($card['monthly'] as $r): ?>
                 <tr>
