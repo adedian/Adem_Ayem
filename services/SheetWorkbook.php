@@ -13,7 +13,7 @@ final class SheetWorkbook
     private const BLUE = 'C9E2F6';
     private const PEACH = 'FBE3D6';
     private const PER_PAGE = 2;
-    private const NOTE_WIDTH = 38;   // lebar kolom Keterangan (karakter); teks lebih panjang membungkus ke baris berikut
+    private const NOTE_WIDTH = 48;   // lebar kolom Keterangan (karakter); teks lebih panjang membungkus ke baris berikut
 
     /**
      * @param array<int,array<string,mixed>> $sheets hasil MemberSheet

@@ -304,7 +304,8 @@ $cur = array_values(array_filter($sheet['loan']['rows'], static fn (array $r): b
 $last3 = array_slice($cur, -3);
 check('rekap: tiga cicilan yang dibayar sekaligus tampil sebagai TIGA baris terpisah dengan nominal masing-masing (bukan satu keterangan bertumpuk)', count($last3) === 3 && array_column($last3, 'bayar') === [1100000, 660000, 660000] && count(array_unique(array_column($last3, 'date'))) === 1 && $last3[1]['date_span'] === 0 && $last3[2]['date_span'] === 0 && $cur[0]['date_span'] === count(array_filter($sheet['loan']['rows'], static fn (array $r): bool => $r['month'] === $cur[0]['month'] && $r['date'] === $today)));
 $curNotes = array_column($cur, 'note');
-check('rekap: keterangan satu baris = satu pinjaman + satu cicilan', in_array('Pinjaman 5.000.000 – Cicilan ke-4', $curNotes, true) && in_array('Pinjaman 3.000.000 – Cicilan ke-4', $curNotes, true) && in_array('Pinjaman 3.000.000 – Cicilan ke-5', $curNotes, true) && !str_contains(implode('|', $curNotes), ';'));
+$tgl = static fn (int $loanId): string => ' (' . sheet_date((string) one('SELECT disbursed_on FROM loans WHERE id = ?', [$loanId])) . ')';   // tanggal cair di keterangan
+check('rekap: keterangan satu baris = satu pinjaman + satu cicilan', in_array('Pinjaman 5.000.000' . $tgl($idLoanA) . ' – Cicilan ke-4', $curNotes, true) && in_array('Pinjaman 3.000.000' . $tgl($idLoanB) . ' – Cicilan ke-4', $curNotes, true) && in_array('Pinjaman 3.000.000' . $tgl($idLoanB) . ' – Cicilan ke-5', $curNotes, true) && !str_contains(implode('|', $curNotes), ';'));
 $bayarTotal = array_sum(array_column($sheet['loan']['rows'], 'bayar'));
 $pokokTotal = array_sum(array_column($sheet['loan']['rows'], 'pokok'));
 $bungaTotal = array_sum(array_column($sheet['loan']['rows'], 'bunga'));
@@ -326,7 +327,7 @@ foreach ($lp['cells'] as $ref => $c) {
 }
 check('excel rekap: setiap cicilan juga baris tersendiri di Excel (keterangan sama dengan layar)', array_values(array_intersect(array_column($sheet['loan']['rows'], 'note'), $noteCol)) === array_values(array_filter(array_column($sheet['loan']['rows'], 'note'), static fn (string $n): bool => $n !== '')) && $noteCol !== []);
 $html = View::include('partials/sheet-pinjaman', ['sheet' => $sheet]);
-check('tampilan rekap: keterangan per cicilan muncul dan NO digabung (rowspan)', str_contains($html, 'Pinjaman 3.000.000 – Cicilan ke-5') && str_contains($html, 'rowspan='));
+check('tampilan rekap: keterangan per cicilan muncul dan NO digabung (rowspan)', str_contains($html, 'Pinjaman 3.000.000' . $tgl($idLoanB) . ' – Cicilan ke-5') && str_contains($html, 'rowspan='));
 
 // ======================= konsistensi =======================
 check('konsistensi: invarian buku besar tetap 0 dan pemeriksa integritas bersih (alokasi = nominal, tak ada kelebihan bayar)', (int) global_()['selisih'] === 0 && (int) one('SELECT COUNT(*) FROM v_integrity_issues') === 0);

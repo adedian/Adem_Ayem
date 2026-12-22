@@ -104,7 +104,6 @@ final class MemberSheet
         // Rincian dari transaksi ASLI (bukan memecah teks keterangan): satu entri per pinjaman yang dicairkan dan satu entri per cicilan
         // yang dibayar. Pembayaran yang dibagi ke beberapa cicilan menjadi beberapa entri; pembayaran dari pinjaman berbeda tidak digabung.
         $events = [];   // anggota => bulan => daftar entri
-        $loanSeen = [];   // anggota => pokok => jumlah pinjaman berpokok sama (untuk membedakan dengan tanggal cair)
         foreach (Database::select(
             "SELECT ln.id AS loan_id, ln.member_id, ln.principal, ln.total_interest, ln.tenor_months, t.id AS trx_id, t.period_month_id, t.trx_date
              FROM loans ln JOIN v_loan_balances b ON b.loan_id = ln.id
@@ -112,9 +111,7 @@ final class MemberSheet
              WHERE pm.period_id = ? AND ln.member_id IN ({$in})",
             array_merge([$periodId], $ids)
         ) as $r) {
-            $mid = (int) $r['member_id'];
-            $loanSeen[$mid][(int) $r['principal']] = ($loanSeen[$mid][(int) $r['principal']] ?? 0) + 1;
-            $events[$mid][(int) $r['period_month_id']][] = [
+            $events[(int) $r['member_id']][(int) $r['period_month_id']][] = [
                 'kind' => 'loan', 'date' => (string) $r['trx_date'], 'trx' => (int) $r['trx_id'], 'loan' => (int) $r['loan_id'], 'seq' => 0,
                 'p' => (int) $r['principal'], 'pokok' => (int) $r['principal'], 'bunga' => (int) $r['total_interest'], 'bayar' => 0, 'tenor' => (int) $r['tenor_months'],
             ];
@@ -165,7 +162,7 @@ final class MemberSheet
                 $pokok = (int) ($t['PENCAIRAN_PINJAMAN'] ?? 0);
                 $bayar = (int) ($t['ANGSURAN'] ?? 0);
                 $disbursed += $pokok;
-                foreach (self::loanMonthRows($events[$id][$pid] ?? [], $pokok, $bayar, $dLoan, $loanSeen[$id] ?? [], $cum) as $part) {
+                foreach (self::loanMonthRows($events[$id][$pid] ?? [], $pokok, $bayar, $dLoan, $cum) as $part) {
                     $remain += $part['pokok'] + $part['bunga'] - $part['bayar'];
                     $loanRows[] = ['month' => $i + 1] + $part + ['sisa' => $remain];
                 }
@@ -201,11 +198,11 @@ final class MemberSheet
      * yang tidak punya rincian) ditampilkan sebagai satu baris tersendiri, jadi sisa pinjaman tetap sama dengan buku besar dan tidak ada
      * rincian yang dikarang.
      *
-     * @param array<int,array<string,mixed>> $ev entri bulan itu @param array<int,int> $samePrincipal pokok => jumlah pinjaman berpokok sama
+     * @param array<int,array<string,mixed>> $ev entri bulan itu
      * @param array<int,int> $cum terbayar kumulatif per cicilan (diperbarui)
      * @return array<int,array{date:string,kind:string,pokok:int,bunga:int,bayar:int,note:string}>
      */
-    private static function loanMonthRows(array $ev, int $netPokok, int $netBayar, string $fallbackDate, array $samePrincipal, array &$cum): array
+    private static function loanMonthRows(array $ev, int $netPokok, int $netBayar, string $fallbackDate, array &$cum): array
     {
         $order = ['loan' => 0, 'pay' => 1, 'rev' => 2];
         usort($ev, static fn (array $a, array $b): int => [$a['date'], $order[$a['kind']], $a['trx'], $a['loan'], $a['seq']] <=> [$b['date'], $order[$b['kind']], $b['trx'], $b['loan'], $b['seq']]);
@@ -220,9 +217,7 @@ final class MemberSheet
                 $sumP += $e['pokok'];
                 continue;
             }
-            if (($samePrincipal[$e['p']] ?? 0) > 1) {
-                $label .= ' (' . sheet_date($e['disbursed']) . ')';   // dua pinjaman berpokok sama: bedakan dengan tanggal cair
-            }
+            $label .= ' (' . sheet_date($e['disbursed']) . ')';   // selalu: tanggal cair menunjukkan cicilan ini milik pinjaman yang mana
             $cum[$e['inst']] = ($cum[$e['inst']] ?? 0) + $e['bayar'];
             $note = $e['kind'] === 'rev'
                 ? 'Pembalikan: ' . $label . ' – Cicilan ke-' . $e['seq']
