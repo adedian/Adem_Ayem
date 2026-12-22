@@ -203,7 +203,8 @@ final class LoanService
         $id   = (int) $trx['id'];
         $old  = self::loadLoan($pdo, $id);
         $oldH = (int) round((float) $old['rate_pct_month'] * 100);
-        $plan = self::plan($pdo, $actor, $data, $id, !$approved, $approved ? $oldH : null);
+        // Bulan dan tanggal yang tidak diubah tidak diperiksa lagi (bulan itu bisa saja sudah ditutup sejak pinjaman diajukan).
+        $plan = self::plan($pdo, $actor, $data + ['_existing' => ['period_month_id' => (int) $trx['period_month_id'], 'trx_date' => (string) $trx['trx_date']]], $id, !$approved, $approved ? $oldH : null);
         $before  = self::snapshot(self::rowData($trx, $old), ['ctx' => ['team_id' => (int) $trx['team_id']], 'rate_h' => $oldH, 'quote' => ['interest' => (int) $old['total_interest']]]);
         $after   = self::snapshot($data, $plan);
         $changed = array_keys(array_filter($after, static fn ($v, $k): bool => (string) ($before[$k] ?? '') !== (string) $v, ARRAY_FILTER_USE_BOTH));

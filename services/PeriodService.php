@@ -12,7 +12,8 @@ use App\Core\Request;
  * dibuat sekaligus bersama periode, jadi "bulan setoran" di formulir tidak pernah ditambah satu per satu.
  *
  * Tambah cepat dari dropdown bulan: pengguna mengetik bulan yang belum ada (mis. "Maret 2026"); bila bulan itu belum masuk periode
- * mana pun, dibuatlah periode 12 bulan yang DIMULAI dari bulan itu. Bulan yang belum berjalan ditolak (sama seperti aturan mencatat transaksi).
+ * mana pun, dibuatlah periode 12 bulan yang DIMULAI dari bulan itu. Bulan yang belum berjalan ditolak (sama seperti aturan mencatat transaksi):
+ * bulan berjalan = bulan kalender, atau bulan sesudah bulan yang terakhir ditutup (lihat MonthClose). Bulan yang sudah ditutup juga ditolak.
  * Periode tidak boleh saling tumpang tindih. Periode tidak diubah atau dihapus di sini: transaksi, bagi hasil, dan pencairan bergantung padanya.
  * Yang boleh diatur per bulan hanya jadwal pertemuan (tanggal dan lokasi dari master Lokasi Pertemuan); tanggal pertemuan dipakai
  * sebagai tanggal kolom di lembar tabungan anggota.
@@ -44,7 +45,7 @@ final class PeriodService
         }
         return [
             'url' => url('/api/bulan'), 'label' => 'bulan', 'max' => 30, 'first' => true, 'hint' => 'Ketik bulan, mis. Maret 2026…',
-            'note' => 'Bulan yang belum ada membuat periode baru berisi 12 bulan, mulai dari bulan yang Anda ketik.',
+            'note' => 'Bulan yang belum ada membuat periode baru berisi 12 bulan, mulai dari bulan yang Anda ketik. Bulan berikutnya otomatis ada saat bulan setoran ditutup.',
         ];
     }
 
@@ -189,7 +190,7 @@ final class PeriodService
                 throw new RuleViolation($errors);
             }
             if ($after !== []) {
-                AuditLog::record($request, $actor, 'PERIOD_MEETING_UPDATED', 'period', $periodId, (string) $period['name'], $before, $after, $pdo);
+                AuditLog::record($request, $actor, 'PERIOD_MEETING_UPDATED', 'period', $periodId, mb_substr((string) $period['name'], 0, 30), $before, $after, $pdo);
             }
             return count($after);
         });
@@ -210,37 +211,48 @@ final class PeriodService
         if ($start === false || $start->format('d') !== '01') {
             throw RuleViolation::field('start', 'Bulan awal tidak valid.');
         }
+        return Database::transaction(static fn (\PDO $pdo): array => self::createWithin($pdo, $request, $actor, $start, $name));
+    }
+
+    /**
+     * Inti pembuatan periode 12 bulan; WAJIB di dalam transaksi database pemanggil (dipakai juga oleh MonthClose::close yang membuka
+     * bulan berikutnya). $start = tanggal 1 bulan awal; nama kosong = dibuat otomatis dari rentangnya.
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @return array{id:int,name:string,first_month_id:int}
+     */
+    public static function createWithin(\PDO $pdo, Request $request, array $actor, \DateTimeImmutable $start, string $name = ''): array
+    {
+        $name = clean_text($name);
         $last = $start->modify('+' . (self::MONTHS - 1) . ' months');
         $end  = $last->modify('last day of this month');
         if ($name === '') {
             $name = 'Periode ' . month_label($start->format('Y-m-d')) . ' - ' . month_label($last->format('Y-m-d'));
         }
 
-        return Database::transaction(static function (\PDO $pdo) use ($request, $actor, $start, $last, $end, $name): array {
-            $stmt = $pdo->prepare('SELECT name FROM periods WHERE start_date <= ? AND end_date >= ? LIMIT 1 FOR UPDATE');
-            $stmt->execute([$end->format('Y-m-d'), $start->format('Y-m-d')]);
-            $clash = $stmt->fetchColumn();
-            if ($clash !== false) {
-                throw RuleViolation::field('start', '12 bulan mulai ' . month_label($start->format('Y-m-d')) . ' bertabrakan dengan "' . $clash . '". Pilih bulan awal yang tidak tumpang tindih dengan periode lain.');
-            }
-            $dup = $pdo->prepare('SELECT 1 FROM periods WHERE name = ?');
-            $dup->execute([$name]);
-            if ($dup->fetchColumn() !== false) {
-                throw RuleViolation::field('name', 'Sudah ada periode dengan nama ini.');
-            }
+        $stmt = $pdo->prepare('SELECT name FROM periods WHERE start_date <= ? AND end_date >= ? LIMIT 1 FOR UPDATE');
+        $stmt->execute([$end->format('Y-m-d'), $start->format('Y-m-d')]);
+        $clash = $stmt->fetchColumn();
+        if ($clash !== false) {
+            throw RuleViolation::field('start', '12 bulan mulai ' . month_label($start->format('Y-m-d')) . ' bertabrakan dengan "' . $clash . '". Pilih bulan awal yang tidak tumpang tindih dengan periode lain.');
+        }
+        $dup = $pdo->prepare('SELECT 1 FROM periods WHERE name = ?');
+        $dup->execute([$name]);
+        if ($dup->fetchColumn() !== false) {
+            throw RuleViolation::field('name', 'Sudah ada periode dengan nama ini.');
+        }
 
-            $pdo->prepare('INSERT INTO periods (name, start_date, end_date) VALUES (?,?,?)')->execute([$name, $start->format('Y-m-d'), $end->format('Y-m-d')]);
-            $periodId = (int) $pdo->lastInsertId();
-            $ins = $pdo->prepare('INSERT INTO period_months (period_id, month_date) VALUES (?,?)');
-            $firstId = 0;
-            for ($i = 0; $i < self::MONTHS; $i++) {
-                $ins->execute([$periodId, $start->modify("+{$i} months")->format('Y-m-d')]);
-                $firstId = $firstId === 0 ? (int) $pdo->lastInsertId() : $firstId;
-            }
-            AuditLog::record($request, $actor, 'PERIOD_CREATED', 'period', $periodId, $name, null,
-                ['name' => $name, 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d'), 'months' => self::MONTHS], $pdo);
-            return ['id' => $periodId, 'name' => $name, 'first_month_id' => $firstId];
-        });
+        $pdo->prepare('INSERT INTO periods (name, start_date, end_date) VALUES (?,?,?)')->execute([$name, $start->format('Y-m-d'), $end->format('Y-m-d')]);
+        $periodId = (int) $pdo->lastInsertId();
+        $ins = $pdo->prepare('INSERT INTO period_months (period_id, month_date) VALUES (?,?)');
+        $firstId = 0;
+        for ($i = 0; $i < self::MONTHS; $i++) {
+            $ins->execute([$periodId, $start->modify("+{$i} months")->format('Y-m-d')]);
+            $firstId = $firstId === 0 ? (int) $pdo->lastInsertId() : $firstId;
+        }
+        // reference_no hanya 30 karakter; nama otomatis ("Periode Januari 2027 - Desember 2027") lebih panjang dan ditolak di server MySQL yang strict.
+        AuditLog::record($request, $actor, 'PERIOD_CREATED', 'period', $periodId, mb_substr($name, 0, 30), null,
+            ['name' => $name, 'start_date' => $start->format('Y-m-d'), 'end_date' => $end->format('Y-m-d'), 'months' => self::MONTHS], $pdo);
+        return ['id' => $periodId, 'name' => $name, 'first_month_id' => $firstId];
     }
 
     /**
@@ -284,8 +296,13 @@ final class PeriodService
         if ($month === null) {
             throw RuleViolation::field('name', 'Bulan tidak dikenali. Tulis seperti "Maret 2026" atau "2026-03".');
         }
-        if ($month > date('Y-m-01')) {
-            throw RuleViolation::field('name', month_label($month) . ' belum berjalan, jadi belum bisa dicatat. Pilih bulan ini atau yang sebelumnya.');
+        if (MonthClose::isClosed($month)) {
+            throw RuleViolation::field('name', month_label($month) . ' sudah ditutup, jadi tidak bisa ditambah atau dicatat lagi.');
+        }
+        if ($month > MonthClose::horizon()) {
+            $prev = date('Y-m-01', strtotime($month . ' -1 month'));
+            throw RuleViolation::field('name', month_label($month) . ' belum berjalan, jadi belum bisa dicatat. Bulan baru dibuka setelah ' . month_label($prev)
+                . ' ditutup (Master Data > Periode dan Bulan > Tutup bulan setoran).');
         }
 
         $row = Database::select(

@@ -245,9 +245,9 @@ code { font-size: .9em; background: var(--brand-50); padding: 1px 5px; border-ra
 .topbar__logout { margin: 0; }
 
 /* Formulir */
-.form { display: grid; gap: 16px; max-width: 460px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 460px; }   /* minmax(0,1fr): isi yang lebar (daftar cicilan) tidak boleh melebarkan formulir melewati layar */
 .guest__card .form { max-width: none; }
-.field { display: grid; gap: 6px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .field label { font-size: 14px; font-weight: 600; }
 .input {
     width: 100%; min-height: 46px; padding: 8px 16px; font: inherit; color: var(--ink);
@@ -468,6 +468,18 @@ textarea.input { resize: vertical; min-height: 84px; }
     .btn { min-height: 46px; }
     .actions .btn { flex: 1 1 140px; }
 
+    /* Topbar ponsel: ikon 40px, jarak rapat, dan judul boleh dua baris, supaya judul halaman tidak tergencet dan tombol Keluar tidak terdorong keluar layar */
+    .topbar { gap: 8px; padding: 8px 12px; }
+    .topbar .icon-btn, .topbar__back { width: 40px; height: 40px; min-height: 40px; }
+    .topbar__title {
+        font-size: 17px; line-height: 1.2; white-space: normal;
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    }
+}
+
+/* Ponsel kecil: penanda realtime dan avatar disembunyikan (nama dan peran ada di Profil / menu), judul mendapat ruang */
+@media (max-width: 480px) {
+    .topbar .live-dot, .topbar .userchip { display: none; }
 }
 
 /* Tabel bertumpuk (label: nilai) sampai tablet potret: di 641-860px kolom-kolomnya terlalu sempit dan teks terpotong-potong */
@@ -682,8 +694,8 @@ textarea.input { resize: vertical; min-height: 84px; }
 }
 @media (max-width: 640px) {
     .report { padding: 18px 14px; }
-    .report__head .actions { width: 100%; flex-wrap: nowrap; }   /* Cetak dan Unduh sebaris, masing-masing separuh lebar */
-    .report__head .actions .btn { flex: 1 1 0; }
+    .report__head .actions { width: 100%; flex-wrap: wrap; }   /* Cetak dan Unduh sebaris separuh lebar; bila tombolnya banyak, turun ke baris berikutnya (bukan meluap) */
+    .report__head .actions .btn { flex: 1 1 140px; }
     .table--report td { white-space: nowrap; }   /* tabel pasti digeser di ponsel: baris tidak perlu ditinggikan oleh teks yang dipatah */
     .report .toolbar > .toolbar__field, .report .toolbar > .btn { flex: 1 1 100%; }
     .report .toolbar > .btn--link { flex: 0 0 auto; margin: 0 auto; }
@@ -1050,6 +1062,7 @@ textarea.input { resize: vertical; min-height: 84px; }
     .team-card { padding: 12px; }
     .team-card__value { font-size: 17px; }
     .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stats:not(.stats--jadwal) > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* kartu ganjil terakhir selebar baris, bukan menggantung sendirian */
     .stat { padding: 12px; }
     .stat__value { font-size: 18px; overflow-wrap: anywhere; }
     .hero { padding: 18px 16px; }

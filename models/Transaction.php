@@ -242,7 +242,8 @@ final class Transaction
     }
 
     /**
-     * Bulan siklus yang boleh dicatat (periode aktif, tidak lebih dari bulan berjalan), terbaru dulu.
+     * Bulan siklus yang sudah berjalan di periode aktif (termasuk yang sudah ditutup), terbaru dulu. Dipakai formulir Biaya;
+     * Ketua Regu memakai openMonths().
      * @return array<int,array{id:int,month_date:string}>
      */
     public static function recordableMonths(): array
@@ -250,8 +251,17 @@ final class Transaction
         return Database::select(
             "SELECT pm.id, pm.month_date FROM period_months pm JOIN periods p ON p.id = pm.period_id
              WHERE p.status = 'AKTIF' AND pm.month_date <= ? ORDER BY pm.month_date DESC",
-            [date('Y-m-01')]
+            [\App\Services\MonthClose::horizon()]
         );
+    }
+
+    /**
+     * Bulan setoran yang masih boleh dicatat Ketua Regu: sudah berjalan, periode aktif, dan belum ditutup. Terbaru dulu.
+     * @return array<int,array{id:int,month_date:string}>
+     */
+    public static function openMonths(): array
+    {
+        return \App\Services\MonthClose::openMonths();
     }
 
     /**

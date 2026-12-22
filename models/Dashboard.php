@@ -63,7 +63,15 @@ final class Dashboard
     /** Nama periode aktif, atau null bila tidak ada. */
     public static function activePeriod(): ?string
     {
-        $r = Database::select("SELECT name FROM periods WHERE status = 'AKTIF' ORDER BY id DESC LIMIT 1");
+        // Periode yang memuat bulan setoran berjalan (setelah tutup bulan bisa sudah pindah ke periode berikutnya); cadangan: periode aktif terbaru
+        $r = Database::select(
+            "SELECT p.name FROM periods p JOIN period_months pm ON pm.period_id = p.id
+             WHERE p.status = 'AKTIF' AND pm.month_date = ? ORDER BY p.id DESC LIMIT 1",
+            [\App\Services\MonthClose::horizon()]
+        );
+        if ($r === []) {
+            $r = Database::select("SELECT name FROM periods WHERE status = 'AKTIF' ORDER BY id DESC LIMIT 1");
+        }
         return $r === [] ? null : (string) $r[0]['name'];
     }
 
@@ -88,7 +96,7 @@ final class Dashboard
              LEFT JOIN v_ledger l ON l.period_month_id = pm.id AND ({$cond})
              WHERE pm.month_date <= ?
              GROUP BY pm.id, pm.month_date ORDER BY pm.month_date",
-            array_merge($params, [date('Y-m-01')])
+            array_merge($params, [\App\Services\MonthClose::horizon()])
         );
         $months = array_map(static fn (array $r): array => [
             'month' => (string) $r['month_date'], 'simpanan' => (int) $r['simpanan'], 'angsuran' => (int) $r['angsuran'],

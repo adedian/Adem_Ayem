@@ -54,6 +54,15 @@ tumpang tindih dan tidak diubah atau dihapus dari sini (transaksi bergantung pad
 juga punya tambah cepat untuk Superadmin: ketik mis. "Maret 2026" (atau `2026-03`); bila bulan itu belum masuk periode mana pun, periode 12 bulan yang dimulai
 dari bulan itu dibuat otomatis. Bulan yang belum berjalan dan bulan di periode yang sudah ditutup ditolak. Pembuatan periode tercatat di audit (`PERIOD_CREATED`).
 
+**Tutup bulan setoran** (kartu di atas halaman Periode dan Bulan, Superadmin; migrasi `026_month_close.sql`): satu bulan setoran ditutup pada tanggal tertentu, mis. Desember 2026
+ditutup **15 Des 2026**. Sejak itu Ketua Regu tidak bisa lagi mencatat simpanan, pinjaman, atau angsuran untuk bulan itu (dan bulan sebelumnya), dan **bulan berikutnya otomatis
+dibuka**: Januari 2027 berjalan mulai **16 Des 2026** sampai ia ditutup (periodenya dibuat otomatis bila belum ada). Jendela tanggal tiap bulan = sehari setelah tanggal tutup bulan
+sebelumnya sampai tanggal tutupnya sendiri; formulir menampilkan catatannya dan tanggal paling awalnya. Yang dibatasi hanya pencatatan baru atau pemindahan ke bulan itu: transaksi
+yang sudah diajukan tetap divalidasi, validator/Superadmin tetap bisa memperbaiki isinya di bulan aslinya, koreksi (transaksi pembalik) tetap di bulan asalnya, dan laporan mengelompokkan
+per bulan siklus (bukan tanggal) sehingga angkanya tidak bergeser. Selama belum ada bulan yang ditutup, aturan lama berlaku apa adanya (bulan berjalan = bulan kalender). Penutupan hanya
+bisa dibatalkan untuk bulan yang terakhir ditutup dan selama bulan berikutnya belum punya transaksi. Dicatat di audit (`MONTH_CLOSED`, `MONTH_REOPENED`). Pencatatan Biaya tidak ikut
+ditutup. Logikanya di `services/MonthClose.php`; saldo "akhir bulan lalu" di pemilih anggota memakai tanggal tutup bulan sebelumnya.
+
 ## Formulir cetak
 Dari **Laporan Per Anggota** (kartu anggota, atau tombol "Cetak semua formulir" untuk satu regu/semua anggota):
 **Rekap Pinjaman** dan **Tabungan Hari Raya**, A4 tegak, mengikuti formulir Excel koperasi. Bagi hasil di formulir

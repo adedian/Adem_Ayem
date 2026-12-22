@@ -347,6 +347,10 @@ $noLeader = TeamService::create(req(), $actor, TeamService::parse(['name' => 'Re
 check('regu/buat tanpa ketua: tersimpan dengan ketua kosong', $noLeader > 0 && one('SELECT leader_member_id FROM team_leaders WHERE id = ?', [$noLeader]) === null);
 check('regu/buat tanpa ketua: audit mencatat ketua kosong', lastAudit('TEAM_CREATED')['after']['leader_member_id'] === null);
 check('regu/daftar: regu tanpa ketua tetap tampil', count(array_filter(Team::all(), fn ($t) => (int) $t['id'] === $noLeader && $t['leader_member_id'] === null && $t['leader_name'] === null)) === 1);
+// No. Telp dan No. Rekening hanya milik ketua regu (anggota biasa tidak ikut tampil di daftar regu)
+$pdo->exec("UPDATE members SET phone = '0812-3456-7890', bank_name = 'BCA', bank_account_no = '1234567890' WHERE id = 3");
+$rowBeta = array_values(array_filter(Team::all(), fn ($t) => $t['name'] === 'Regu Beta'))[0];
+check('regu/daftar: menampilkan No. Telp dan No. Rekening ketua regu', $rowBeta['leader_phone'] === '0812-3456-7890' && $rowBeta['leader_bank_name'] === 'BCA' && $rowBeta['leader_bank_account_no'] === '1234567890');
 $free = MemberService::create(req(), $actor, data(['name' => 'Belum Beregu', 'address_block' => 'Q - 1', 'team_id' => 0]));
 check('anggota/buat tanpa regu: tersimpan tanpa penugasan', $free > 0 && (int) one('SELECT COUNT(*) FROM member_team_assignments WHERE member_id = ?', [$free]) === 0);
 check('anggota/buat tanpa regu: tetap muncul di daftar Superadmin', array_filter(Member::search($actor, ['q' => 'Belum Beregu', 'team' => 0, 'status' => '', 'member' => 0], 1)['rows'], fn ($r) => (int) $r['id'] === $free) !== []);

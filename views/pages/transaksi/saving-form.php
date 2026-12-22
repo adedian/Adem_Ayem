@@ -16,6 +16,7 @@
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'member_id', 'label' => 'Anggota', 'type' => 'member', 'context' => 'catat', 'value' => $v('member_id'), 'error' => $errors['member_id'] ?? null, 'required' => true,
             'hint' => 'Hanya anggota aktif di regu Anda.']]) ?>
 
+        <?= \App\Core\View::include('partials/cycle-note', ['cycleNote' => $cycleNote ?? '']) ?>
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'period_month_id', 'label' => 'Bulan setoran', 'type' => 'select', 'options' => $monthOptions, 'quick' => \App\Services\PeriodService::quickField($user), 'value' => $v('period_month_id'), 'error' => $errors['period_month_id'] ?? null, 'required' => true]]) ?>
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'kind', 'label' => 'Jenis tabungan', 'type' => 'select', 'options' => $kinds, 'value' => $v('kind', 'WAJIB'), 'error' => $errors['kind'] ?? null, 'required' => true]]) ?>
@@ -24,7 +25,7 @@
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'amount', 'label' => 'Nominal', 'value' => $v('amount'), 'error' => $errors['amount'] ?? null, 'required' => true, 'inputmode' => 'numeric', 'money' => true, 'maxlength' => 15, 'placeholder' => '50.000', 'suffix' => 'Rupiah',
                 'hint' => 'Angka bulat tanpa desimal. Titik pemisah ribuan boleh.']]) ?>
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal setoran', 'type' => 'date', 'value' => $v('trx_date', $today), 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal setoran', 'type' => 'date', 'value' => $v('trx_date', $today), 'min' => $dateMin ?? '', 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
         </div>
 
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'description', 'label' => 'Keterangan', 'value' => $v('description'), 'error' => $errors['description'] ?? null, 'maxlength' => 255, 'hint' => 'Opsional.']]) ?>

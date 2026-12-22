@@ -36,7 +36,7 @@ final class HomeController extends BaseController
             'title'  => 'Dashboard',
             'level'  => $level,
             'period' => Dashboard::activePeriod(),
-            'month'  => month_label(date('Y-m-01')),
+            'month'  => month_label(\App\Services\MonthClose::horizon()),   // bulan setoran berjalan (ikut penutupan bulan)
             'charts' => true,
             'recent' => Dashboard::recent($user, 6),
             'blocks' => [],
@@ -113,7 +113,7 @@ final class HomeController extends BaseController
             'title'  => 'Dashboard',
             'level'  => Scope::SELF,
             'period' => Dashboard::activePeriod(),
-            'month'  => month_label(date('Y-m-01')),
+            'month'  => month_label(\App\Services\MonthClose::horizon()),   // bulan setoran berjalan (ikut penutupan bulan)
         ];
         $memberId = (int) ($user['member_id'] ?? 0);
         if ($memberId > 0) {

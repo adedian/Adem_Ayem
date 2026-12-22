@@ -299,15 +299,19 @@ final class ExpenseService
         if ($month === false) {
             throw RuleViolation::field('period_month_id', 'Bulan tidak ditemukan atau periodenya sudah ditutup.');
         }
-        if ((string) $month['month_date'] > date('Y-m-01')) {
+        // Bulan berjalan mengikuti tutup bulan setoran (MonthClose::horizon), tetapi pencatatan biaya tidak ikut ditutup.
+        if ((string) $month['month_date'] > MonthClose::horizon()) {
             throw RuleViolation::field('period_month_id', 'Belum bisa mencatat biaya untuk bulan yang belum berjalan.');
         }
         $date = (string) $data['trx_date'];
         if ($date > date('Y-m-d')) {
             throw RuleViolation::field('trx_date', 'Tanggal tidak boleh di masa depan.');
         }
-        if ($date < (string) $month['month_date']) {
-            throw RuleViolation::field('trx_date', 'Tanggal tidak boleh sebelum awal bulan ' . month_label((string) $month['month_date']) . '.');
+        $start = MonthClose::windowStart((string) $month['month_date']);
+        if ($date < $start) {
+            throw RuleViolation::field('trx_date', $start === (string) $month['month_date']
+                ? 'Tanggal tidak boleh sebelum awal bulan ' . month_label((string) $month['month_date']) . '.'
+                : 'Tanggal ' . month_label((string) $month['month_date']) . ' dimulai ' . MonthClose::dayLabel($start) . '; tanggal tidak boleh lebih awal.');
         }
         if (empty($data['confirm_duplicate'])) {
             $q = $pdo->prepare("SELECT t.doc_no FROM transactions t JOIN expenses e ON e.transaction_id = t.id

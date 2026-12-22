@@ -15,6 +15,7 @@ final class Team
     {
         return Database::select(
             "SELECT tl.id, tl.name, tl.team_code, tl.leader_code, tl.is_active, tl.leader_member_id, lm.name AS leader_name, lm.member_no AS leader_no,
+                    lm.phone AS leader_phone, lm.bank_name AS leader_bank_name, lm.bank_account_no AS leader_bank_account_no,
                     COUNT(DISTINCT a.member_id) AS member_count,
                     COALESCE(SUM(s.savings_balance), 0) AS savings_total,
                     COALESCE(SUM(lb.outstanding), 0) AS outstanding_total
@@ -23,7 +24,7 @@ final class Team
              LEFT JOIN member_team_assignments a ON a.team_id = tl.id AND a.valid_to IS NULL
              LEFT JOIN v_member_savings s ON s.member_id = a.member_id
              LEFT JOIN (SELECT member_id, SUM(outstanding) AS outstanding FROM v_loan_balances GROUP BY member_id) lb ON lb.member_id = a.member_id
-             GROUP BY tl.id, tl.name, tl.team_code, tl.leader_code, tl.is_active, tl.leader_member_id, lm.name, lm.member_no
+             GROUP BY tl.id, tl.name, tl.team_code, tl.leader_code, tl.is_active, tl.leader_member_id, lm.name, lm.member_no, lm.phone, lm.bank_name, lm.bank_account_no
              ORDER BY tl.is_active DESC, tl.name"
         );
     }

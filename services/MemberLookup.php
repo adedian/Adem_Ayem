@@ -126,7 +126,9 @@ final class MemberLookup
         if ($items === []) {
             return $items;
         }
-        $cutoff = date('Y-m-d', strtotime('last day of previous month'));
+        // Bulan setoran awal formulir = bulan terbuka terbaru; saldonya sampai hari terakhir sebelum jendela bulan itu mulai
+        // (akhir bulan sebelumnya, atau tanggal tutup bulan sebelumnya bila sudah ditutup). Tanpa penutupan sama dengan akhir bulan kalender lalu.
+        $cutoff = MonthClose::cutoffBefore(MonthClose::horizon());
         $ids    = array_map(static fn (array $m): int => (int) $m['id'], $items);
         $rows   = Database::select(
             'SELECT member_id, COALESCE(SUM(savings_delta), 0) AS saldo FROM v_ledger
@@ -161,7 +163,7 @@ final class MemberLookup
         if ($rows === []) {
             return null;
         }
-        $cutoff = date('Y-m-d', strtotime(date('Y-m-01', strtotime((string) $rows[0]['month_date'])) . ' -1 day'));
+        $cutoff = MonthClose::cutoffBefore(date('Y-m-01', strtotime((string) $rows[0]['month_date'])));
         $sum    = Database::select('SELECT COALESCE(SUM(savings_delta), 0) AS saldo FROM v_ledger WHERE member_id = ? AND trx_date <= ?', [$memberId, $cutoff]);
         $balance = (int) ($sum[0]['saldo'] ?? 0);
         return ['balance' => $balance, 'text' => self::balanceText($cutoff, $balance)];

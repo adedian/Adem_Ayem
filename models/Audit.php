@@ -66,6 +66,8 @@ final class Audit
         'TEAM_UPDATED'        => ['Regu diubah', 'master'],
         'PERIOD_CREATED'      => ['Periode dibuat', 'master'],
         'PERIOD_MEETING_UPDATED' => ['Jadwal pertemuan diubah', 'master'],
+        'MONTH_CLOSED'        => ['Bulan setoran ditutup', 'master', 'transaksi'],
+        'MONTH_REOPENED'      => ['Penutupan bulan setoran dibatalkan', 'master', 'transaksi'],
         'OPTION_CREATED'      => ['Pilihan master ditambah', 'master'],
         'OPTION_UPDATED'      => ['Pilihan master diubah', 'master'],
         'OPTION_DELETED'      => ['Pilihan master dihapus', 'master'],

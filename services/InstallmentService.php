@@ -194,7 +194,8 @@ final class InstallmentService
     public static function applyRevision(\PDO $pdo, array $actor, array $trx, array $data, bool $approved): ?array
     {
         $id      = (int) $trx['id'];
-        $plan    = self::plan($pdo, $actor, $data, $id);
+        // Bulan dan tanggal yang tidak diubah tidak diperiksa lagi (bulan itu bisa saja sudah ditutup sejak pembayaran diajukan).
+        $plan    = self::plan($pdo, $actor, $data + ['_existing' => ['period_month_id' => (int) $trx['period_month_id'], 'trx_date' => (string) $trx['trx_date']]], $id);
         $before  = self::snapshot(self::rowData($trx), ['ctx' => ['team_id' => (int) $trx['team_id']], 'allocations' => self::storedAllocations($pdo, $id)]);
         $after   = self::snapshot($data, $plan);
         $changed = array_keys(array_filter($after, static fn ($v, $k): bool => json_encode($before[$k] ?? null) !== json_encode($v), ARRAY_FILTER_USE_BOTH));
@@ -349,7 +350,7 @@ final class InstallmentService
     public static function dueSummaryFor(array $actor, int $memberId, int $monthId, ?int $exceptTrxId = null): array
     {
         return Database::transaction(static function (\PDO $pdo) use ($actor, $memberId, $monthId, $exceptTrxId): array {
-            $ctx = TransactionFlow::assertRecordable($pdo, $actor, ['member_id' => $memberId, 'period_month_id' => $monthId, 'trx_date' => date('Y-m-d')]);
+            $ctx = TransactionFlow::assertRecordable($pdo, $actor, ['member_id' => $memberId, 'period_month_id' => $monthId, 'trx_date' => date('Y-m-d')], true);
             return self::dueSummary($pdo, $ctx['member_id'], $ctx['month'], $exceptTrxId);
         });
     }

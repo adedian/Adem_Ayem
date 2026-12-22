@@ -170,7 +170,8 @@ final class SavingService
         $stmt = $pdo->prepare('SELECT kind FROM savings WHERE transaction_id = ?');
         $stmt->execute([$id]);
         $trx += ['kind' => (string) $stmt->fetchColumn()];
-        $ctx = self::assertRecordable($pdo, $actor, $data, $id);
+        // Bulan dan tanggal yang tidak diubah tidak diperiksa lagi (bulan itu bisa saja sudah ditutup sejak transaksinya diajukan).
+        $ctx = self::assertRecordable($pdo, $actor, $data + ['_existing' => ['period_month_id' => (int) $trx['period_month_id'], 'trx_date' => (string) $trx['trx_date']]], $id);
 
         $before  = self::snapshot(self::rowData($trx), ['team_id' => (int) $trx['team_id']]);
         $after   = self::snapshot($data, $ctx);

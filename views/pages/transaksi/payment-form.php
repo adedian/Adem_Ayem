@@ -18,9 +18,10 @@
         <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'member_id', 'label' => 'Anggota', 'type' => 'member', 'context' => 'catat', 'value' => $v('member_id'), 'error' => $errors['member_id'] ?? null, 'required' => true,
             'hint' => 'Hanya anggota aktif di regu Anda.']]) ?>
 
+        <?= \App\Core\View::include('partials/cycle-note', ['cycleNote' => $cycleNote ?? '']) ?>
         <div class="form__row">
             <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'period_month_id', 'label' => 'Bulan pembayaran', 'type' => 'select', 'options' => $monthOptions, 'quick' => \App\Services\PeriodService::quickField($user), 'value' => $v('period_month_id'), 'error' => $errors['period_month_id'] ?? null, 'required' => true]]) ?>
-            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal pembayaran', 'type' => 'date', 'value' => $v('trx_date', $today), 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
+            <?= \App\Core\View::include('partials/field', ['f' => ['name' => 'trx_date', 'label' => 'Tanggal pembayaran', 'type' => 'date', 'value' => $v('trx_date', $today), 'min' => $dateMin ?? '', 'max' => $today, 'error' => $errors['trx_date'] ?? null, 'required' => true]]) ?>
         </div>
 
         <input type="hidden" name="by_pick" value="1">

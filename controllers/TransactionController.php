@@ -18,6 +18,7 @@ use App\Services\Auth;
 use App\Services\FormToken;
 use App\Services\InstallmentService;
 use App\Services\LoanService;
+use App\Services\MonthClose;
 use App\Services\Pagination;
 use App\Services\ReversalService;
 use App\Services\RuleViolation;
@@ -198,7 +199,7 @@ final class TransactionController extends BaseController
     {
         $this->requireRecorder(Auth::user());
 
-        $months = Transaction::recordableMonths();
+        $months = Transaction::openMonths();
         $nominal = (int) ($request->query['nominal'] ?? 0);
         return $this->paymentForm($request, null, [
             'member_id' => (string) (int) ($request->query['anggota'] ?? 0) ?: '', 'period_month_id' => (string) ($months[0]['id'] ?? ''),
@@ -402,7 +403,7 @@ final class TransactionController extends BaseController
     {
         $this->requireRecorder(Auth::user());
 
-        $months = Transaction::recordableMonths();
+        $months = Transaction::openMonths();
         return $this->loanForm($request, null, [
             'member_id' => '', 'period_month_id' => (string) ($months[0]['id'] ?? ''), 'principal' => '', 'tenor' => '',
             'trx_date' => date('Y-m-d'), 'description' => '',
@@ -478,7 +479,7 @@ final class TransactionController extends BaseController
         $user = Auth::user();
         $this->requireRecorder($user);
 
-        $months = Transaction::recordableMonths();
+        $months = Transaction::openMonths();
         return $this->form($request, null, [
             'member_id' => '', 'period_month_id' => (string) ($months[0]['id'] ?? ''), 'kind' => 'WAJIB',
             'amount' => '', 'trx_date' => date('Y-m-d'), 'description' => '',
@@ -791,6 +792,32 @@ final class TransactionController extends BaseController
     // ------------------------------------------------------------------ bantu
 
     /**
+     * Bahan formulir pencatatan yang bergantung pada tutup bulan: opsi Bulan (hanya bulan yang masih terbuka), catatan siklus, dan batas
+     * tanggal paling awal. Saat mengubah transaksi yang bulannya kini sudah ditutup, bulan itu tetap tampil (bertanda "ditutup") agar pilihannya
+     * tidak hilang diam-diam; menyimpannya ke bulan itu ditolak dengan alasan jelas, kecuali validator/Superadmin yang hanya memperbaiki isi.
+     *
+     * @param array<string,mixed>|null $trx null = formulir baru
+     * @return array{monthOptions:array<int|string,string>,cycleNote:string,dateMin:string}
+     */
+    private function monthContext(?array $trx): array
+    {
+        $options = ['' => 'Pilih bulan'];
+        $open    = Transaction::openMonths();
+        foreach ($open as $mo) {
+            $options[$mo['id']] = month_label((string) $mo['month_date']);
+        }
+        if ($trx !== null && !isset($options[(int) $trx['period_month_id']])) {
+            $cur = Database::select('SELECT month_date FROM period_months WHERE id = ?', [(int) $trx['period_month_id']])[0] ?? null;
+            if ($cur !== null) {
+                $options[(int) $trx['period_month_id']] = month_label((string) $cur['month_date']) . (MonthClose::isClosed((string) $cur['month_date']) ? ' (ditutup)' : '');
+            }
+        }
+        // Batas tanggal paling awal hanya dipasang bila pilihannya satu bulan (selalu benar); selain itu server yang memeriksa.
+        $min = count($open) === 1 ? MonthClose::windowStart((string) $open[0]['month_date']) : '';
+        return ['monthOptions' => $options, 'cycleNote' => MonthClose::note(), 'dateMin' => $min];
+    }
+
+    /**
      * @param array<string,mixed>|null $trx null = formulir baru
      * @param array<string,mixed> $defaults nilai awal bila belum ada isian lama
      */
@@ -800,16 +827,10 @@ final class TransactionController extends BaseController
         $old    = Session::get('_old', []);   // dibaca tanpa dihapus: view() menariknya untuk galat
         $values = $old !== [] ? $old : $defaults;
 
-        $monthOptions = ['' => 'Pilih bulan'];
-        foreach (Transaction::recordableMonths() as $mo) {
-            $monthOptions[$mo['id']] = month_label((string) $mo['month_date']);
-        }
-
-        return $this->view($request, 'transaksi/saving-form', [
+        return $this->view($request, 'transaksi/saving-form', $this->monthContext($trx) + [
             'title'         => $trx === null ? 'Catat Tabungan' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
-            'monthOptions'  => $monthOptions,
             'kinds'         => SavingService::KINDS,
             'action'        => $trx === null ? url('/transaksi/simpanan') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/simpanan/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
@@ -831,16 +852,10 @@ final class TransactionController extends BaseController
         $old    = Session::get('_old', []);
         $values = $old !== [] ? $old : $defaults;
 
-        $monthOptions = ['' => 'Pilih bulan'];
-        foreach (Transaction::recordableMonths() as $mo) {
-            $monthOptions[$mo['id']] = month_label((string) $mo['month_date']);
-        }
-
-        return $this->view($request, 'transaksi/loan-form', [
+        return $this->view($request, 'transaksi/loan-form', $this->monthContext($trx) + [
             'title'         => $trx === null ? 'Catat Pinjaman' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
-            'monthOptions'  => $monthOptions,
             'action'        => $trx === null ? url('/transaksi/pinjaman') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/pinjaman/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
             'revise'        => $revise,
@@ -865,17 +880,11 @@ final class TransactionController extends BaseController
         $old    = Session::get('_old', []);
         $values = $old !== [] ? $old : $defaults;
 
-        $monthOptions = ['' => 'Pilih bulan'];
-        foreach (Transaction::recordableMonths() as $mo) {
-            $monthOptions[$mo['id']] = month_label((string) $mo['month_date']);
-        }
-
-        return $this->view($request, 'transaksi/payment-form', [
+        return $this->view($request, 'transaksi/payment-form', $this->monthContext($trx) + [
             'scripts'       => ['js/payment-due.js'],
             'title'         => $trx === null ? 'Catat Angsuran' : ($revise ? 'Ubah ' : 'Ubah Draft ') . $trx['doc_no'],
             'trx'           => $trx,
             'values'        => $values,
-            'monthOptions'  => $monthOptions,
             'action'        => $trx === null ? url('/transaksi/angsuran') : ($approved ? url('/transaksi/' . (int) $trx['id'] . '/ubah-tervalidasi') : ($revise ? url('/validasi/' . (int) $trx['id'] . '/ubah') : url('/transaksi/angsuran/' . (int) $trx['id']))),
             'version'       => $trx['updated_at'] ?? '',
             'revise'        => $revise,

@@ -32,11 +32,11 @@ $admin  = [(string) Config::get('database.admin_user'), (string) Config::get('da
 // ---------- berkas env uji (tanpa rahasia: akun admin lokal ke DB uji) ----------
 file_put_contents(BASE_PATH . '/.env.testing', implode("\n", [
     'APP_ENV=local', 'APP_DEBUG=false', 'APP_BASE_PATH=/', 'SESSION_IDLE_TIMEOUT=300',
-    'DB_HOST=127.0.0.1', 'DB_PORT=3306', "DB_NAME={$testDb}", "DB_USER={$admin[0]}", "DB_PASS={$admin[1]}",
+    'DB_HOST=127.0.0.1', 'DB_PORT=' . (getenv('TEST_DB_PORT') ?: '3306'), "DB_NAME={$testDb}", "DB_USER={$admin[0]}", "DB_PASS={$admin[1]}",
 ]) . "\n");
 file_put_contents(BASE_PATH . '/.env.testingi', implode("\n", [
     'APP_ENV=local', 'APP_DEBUG=false', 'APP_BASE_PATH=/', 'SESSION_IDLE_TIMEOUT=4',
-    'DB_HOST=127.0.0.1', 'DB_PORT=3306', "DB_NAME={$testDb}", "DB_USER={$admin[0]}", "DB_PASS={$admin[1]}",
+    'DB_HOST=127.0.0.1', 'DB_PORT=' . (getenv('TEST_DB_PORT') ?: '3306'), "DB_NAME={$testDb}", "DB_USER={$admin[0]}", "DB_PASS={$admin[1]}",
 ]) . "\n");
 
 // ---------- database uji + fixture ----------

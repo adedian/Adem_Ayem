@@ -83,6 +83,8 @@ return static function (Router $r): void {
     // Master data: periode (12 bulan) dan bulan setoran. Tambah cepat dari dropdown bulan di /api/bulan.
     $r->get('/master/periode', [PeriodController::class, 'index'], ['auth', 'can:option.manage|option.view']);
     $r->post('/master/periode', [PeriodController::class, 'store'], ['auth', 'can:option.manage']);
+    $r->post('/master/periode/tutup-bulan', [PeriodController::class, 'closeMonth'], ['auth', 'can:option.manage']);
+    $r->post('/master/periode/batal-tutup-bulan', [PeriodController::class, 'reopenMonth'], ['auth', 'can:option.manage']);
     $r->get('/master/periode/{id:\d+}', [PeriodController::class, 'show'], ['auth', 'can:option.manage|option.view']);
     $r->post('/master/periode/{id:\d+}/pertemuan', [PeriodController::class, 'saveMeetings'], ['auth', 'can:option.manage']);
 

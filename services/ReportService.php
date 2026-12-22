@@ -87,7 +87,7 @@ final class ReportService
         $rows = Database::select(
             "SELECT pm.id, pm.month_date FROM period_months pm JOIN periods p ON p.id = pm.period_id
              WHERE pm.period_id = ? AND (p.status = 'TUTUP' OR pm.month_date <= ?) ORDER BY pm.month_date",
-            [$periodId, date('Y-m-01')]
+            [$periodId, MonthClose::horizon()]   // bulan berjalan = kalender, atau bulan yang sudah dibuka oleh tutup bulan (Januari sejak 16 Des)
         );
         return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'month' => (string) $r['month_date']], $rows);
     }

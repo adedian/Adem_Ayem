@@ -36,14 +36,15 @@ final class TransactionFlow
     }
 
     /**
-     * Anggota harus aktif dan berada di regu pencatat (Superadmin: regu mana pun); bulan harus di periode aktif dan sudah berjalan;
-     * tanggal tidak di masa depan dan tidak sebelum awal bulan siklus.
+     * Anggota harus aktif dan berada di regu pencatat (Superadmin: regu mana pun); bulan harus di periode aktif, sudah berjalan, dan
+     * belum ditutup; tanggal tidak di masa depan dan tidak sebelum awal jendela bulan siklus (MonthClose::assertWindow).
      *
-     * @param array<string,mixed> $data member_id, period_month_id, trx_date
+     * @param array<string,mixed> $data member_id, period_month_id, trx_date; opsional _existing = ['period_month_id', 'trx_date'] tersimpan (perubahan atas transaksi yang sudah diajukan)
      * @param array{id:int,roles:array<int,string>,team_id?:?int} $actor
+     * @param bool $lookup hanya melihat data (mis. tagihan di formulir): jendela tanggal tidak diperiksa
      * @return array{team_id:int,member_id:int,member_no:string,member_name:string,month:string,month_id:int,period_id:int}
      */
-    public static function assertRecordable(\PDO $pdo, array $actor, array $data): array
+    public static function assertRecordable(\PDO $pdo, array $actor, array $data, bool $lookup = false): array
     {
         if (!Gate::allows($actor, 'transaction.create')) {
             throw RuleViolation::field('_form', 'Akun Anda tidak berhak mencatat transaksi.');
@@ -85,19 +86,16 @@ final class TransactionFlow
         if ($month === false) {
             throw RuleViolation::field('period_month_id', 'Bulan tidak ditemukan atau periodenya sudah ditutup.');
         }
-        if ((string) $month['month_date'] > date('Y-m-01')) {
-            throw RuleViolation::field('period_month_id', 'Belum bisa mencatat transaksi untuk bulan yang belum berjalan.');
-        }
+        // Bulan berjalan, belum ditutup, dan tanggal di dalam jendelanya (lihat MonthClose). Perubahan atas transaksi yang sudah diajukan
+        // menyertakan _existing (bulan dan tanggal tersimpan) agar bulan yang kini sudah ditutup tidak menghalangi perbaikannya.
+        $existing = isset($data['_existing']) && is_array($data['_existing']) ? $data['_existing'] : null;
+        $date     = (string) $data['trx_date'];
+        MonthClose::assertWindow($month, $date, $existing, $lookup);
         if ((string) $month['month_date'] < (string) $member['active_from']) {
             throw RuleViolation::field('period_month_id', 'Anggota ini baru aktif sejak ' . month_label((string) $member['active_from']) . '; tidak bisa dicatat untuk bulan sebelumnya.');
         }
-
-        $date = (string) $data['trx_date'];
         if ($date > date('Y-m-d')) {
             throw RuleViolation::field('trx_date', 'Tanggal tidak boleh di masa depan.');
-        }
-        if ($date < (string) $month['month_date']) {
-            throw RuleViolation::field('trx_date', 'Tanggal tidak boleh sebelum awal bulan ' . month_label((string) $month['month_date']) . '.');
         }
 
         return [
