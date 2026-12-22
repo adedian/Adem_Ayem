@@ -1,14 +1,15 @@
+<?php $canPurge = can('transaction.delete'); ?>
 <section class="card">
     <div class="card__head">
         <h2 class="card__title">Riwayat penghapusan transaksi <span class="muted">· <?= (int) $pager['total'] ?></span></h2>
     </div>
-    <p class="muted">Setiap transaksi yang dihapus Superadmin tercatat di sini selamanya (siapa, kapan, alasan, isi lama). Daftar ini tidak bisa diubah atau dihapus.</p>
+    <p class="muted">Setiap transaksi yang dihapus Superadmin tercatat di sini selamanya (siapa, kapan, alasan, isi lama). Isi catatan tidak bisa diubah<?= can('transaction.delete') ? '; hanya Superadmin yang bisa menghapus satu catatan, dan isinya tetap terekam di Audit' : '' ?>.</p>
     <?php if ($rows === []): ?>
         <p class="empty">Belum ada transaksi yang dihapus.</p>
     <?php else: ?>
     <div class="table-wrap">
         <table class="table table--stack">
-            <thead><tr><th>Dihapus</th><th>No. dokumen</th><th>Jenis</th><th>Anggota</th><th class="num">Nominal</th><th>Status saat dihapus</th><th>Alasan</th><th>Oleh</th></tr></thead>
+            <thead><tr><th>Dihapus</th><th>No. dokumen</th><th>Jenis</th><th>Anggota</th><th class="num">Nominal</th><th>Status saat dihapus</th><th>Alasan</th><th>Oleh</th><?php if ($canPurge): ?><th></th><?php endif; ?></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
@@ -21,6 +22,14 @@
                     <td data-label="Status"><?= status_badge((string) $r['status_before']) ?></td>
                     <td data-label="Alasan"><?= e($r['reason']) ?></td>
                     <td data-label="Oleh"><?= e($r['deleted_by_name']) ?></td>
+                    <?php if ($canPurge): ?>
+                    <td class="nowrap">
+                        <form class="inline" method="post" action="<?= e(url('/transaksi/dihapus/' . (int) $r['id'] . '/hapus')) ?>">
+                            <?= csrf_field() ?><input type="hidden" name="page" value="<?= (int) $pager['page'] ?>">
+                            <button type="submit" class="btn btn--danger btn--sm" data-confirm="Hapus catatan penghapusan <?= e($r['doc_no']) ?> dari riwayat? Catatan ini hilang dari daftar dan tidak bisa dikembalikan (isinya tetap terekam di Audit). Transaksinya sendiri tetap terhapus.">Hapus</button>
+                        </form>
+                    </td>
+                    <?php endif; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>

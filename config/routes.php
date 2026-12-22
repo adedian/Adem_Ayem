@@ -111,6 +111,8 @@ return static function (Router $r): void {
     $r->post('/transaksi/{id:\d+}/koreksi', [TransactionController::class, 'reverse'], ['auth', 'can:transaction.create']);
     // Hapus transaksi: hanya Superadmin (izin dicek di rute DAN di DeletionService).
     $r->post('/transaksi/{id:\d+}/hapus', [TransactionController::class, 'destroy'], ['auth', 'can:transaction.delete']);
+    // Hapus satu baris Riwayat Penghapusan: hanya Superadmin (izin dicek di rute DAN di DeletionService::purgeLog).
+    $r->post('/transaksi/dihapus/{id:\d+}/hapus', [TransactionController::class, 'purgeDeletion'], ['auth', 'can:transaction.delete']);
     // Ubah transaksi yang SUDAH disetujui: hanya Superadmin (izin dicek di rute DAN di ApprovedRevisionService). Status tetap Disetujui.
     $r->get('/transaksi/{id:\d+}/ubah-tervalidasi', [TransactionController::class, 'editApproved'], ['auth', 'can:transaction.revise_approved']);
     $r->post('/transaksi/{id:\d+}/ubah-tervalidasi', [TransactionController::class, 'updateApproved'], ['auth', 'can:transaction.revise_approved']);

@@ -2306,6 +2306,24 @@ check('revisi/hapus: Superadmin tanpa token CSRF = 419 dan tanpa alasan ditolak;
     && in_array($roleBrowsers['HEAD']->post('/transaksi/' . $newId . '/hapus', ['reason' => ''])['status'], [302, 422], true)
     && $delRow() === $delBefore);
 $roleBrowsers['HEAD']->get('/profil');
+// hapus satu baris Riwayat Penghapusan: hanya Superadmin; baris contoh disisipkan langsung (tanpa menyentuh transaksi asli)
+$pdo->exec("INSERT INTO transaction_deletions (transaction_id, trx_no, doc_no, type, amount, trx_date, status_before, root_id, reason, deleted_by_name)
+            VALUES (990001, 'T-UJI-LOG', 'UJI-LOG-1', 'SIMPANAN', 1000, CURDATE(), 'DIBATALKAN', 990001, 'Uji hapus riwayat', 'Uji')");
+$logId = (int) $pdo->lastInsertId();
+$logCount = fn (): int => $count('SELECT COUNT(*) FROM transaction_deletions WHERE id = ?', [$logId]);
+$roleBrowsers['HEAD']->get('/profil');
+$logPage = $roleBrowsers['HEAD']->get('/transaksi/dihapus');
+$roleBrowsers['KETUA_REGU']->get('/profil');
+check('revisi/hapus-riwayat: Superadmin melihat tombol Hapus di Riwayat Penghapusan; Ketua Regu dan tamu tidak bisa menghapus (403/302), baris utuh',
+    $has($logPage, '/transaksi/dihapus/' . $logId . '/hapus')
+    && $roleBrowsers['KETUA_REGU']->post('/transaksi/dihapus/' . $logId . '/hapus', [])['status'] === 403
+    && $roleBrowsers['TAMU']->post('/transaksi/dihapus/' . $logId . '/hapus', [])['status'] === 302
+    && $logCount() === 1);
+$roleBrowsers['HEAD']->get('/profil');
+check('revisi/hapus-riwayat: tanpa token CSRF = 419 dan baris utuh; dengan token baris terhapus dan jejaknya masuk audit',
+    $roleBrowsers['HEAD']->post('/transaksi/dihapus/' . $logId . '/hapus', [], false)['status'] === 419 && $logCount() === 1
+    && $roleBrowsers['HEAD']->post('/transaksi/dihapus/' . $logId . '/hapus', [])['status'] === 302 && $logCount() === 0
+    && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'DELETION_LOG_PURGED' AND reference_no = 'UJI-LOG-1'") === 1);
 check('revisi/cetak: Superadmin mendapat PDF asli (berkas %PDF, unduhan); jenis laporan ngawur 404',
     ($pdfR = $roleBrowsers['HEAD']->get('/cetak/transaksi/pdf?unduh=1'))['status'] === 200 && str_starts_with($pdfR['body'], '%PDF-')
     && str_contains((string) ($pdfR['headers']['content-type'] ?? ''), 'application/pdf') && $roleBrowsers['HEAD']->get('/cetak/ngawur/pdf')['status'] === 404);

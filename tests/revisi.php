@@ -375,6 +375,39 @@ check('hapus: jejak penghapusan append-only (tidak bisa diubah atau dihapus)', (
     return $n === 2;
 })());
 
+// hapus satu baris riwayat penghapusan: hanya lewat layanan (Superadmin), jejaknya masuk audit, transaksi tetap terhapus
+check('hapus riwayat: DELETE langsung lewat SQL tetap ditolak trigger (penanda sesi tidak menyala)', (function () use ($pdo): bool {
+    try {
+        $pdo->exec('DELETE FROM transaction_deletions');
+        return false;
+    } catch (PDOException) {
+        return true;
+    }
+})());
+$purgeBefore = delRows();
+$purgeDoc = DeletionService::purgeLog(req(), $head, (int) $dr['id']);
+check('hapus riwayat: Superadmin menghapus satu baris; baris hilang, transaksi tetap terhapus, penanda sesi dimatikan lagi',
+    $purgeDoc === $dr['doc_no'] && delRows() === $purgeBefore - 1 && (int) one('SELECT COUNT(*) FROM transaction_deletions WHERE id = ?', [$dr['id']]) === 0
+    && trx($d1)['deleted_at'] !== null && one('SELECT @purge_deletion_log') === null);
+$purgeAudit = lastAudit('DELETION_LOG_PURGED');
+check('hapus riwayat: isi baris yang dihapus tersalin ke audit (nomor, alasan, pelaku asal, nominal)',
+    $purgeAudit['reference_no'] === $dr['doc_no'] && $purgeAudit['before']['reason'] === 'Draft salah buat' && (int) $purgeAudit['before']['amount'] === 350000
+    && (int) $purgeAudit['before']['log_id'] === (int) $dr['id']);
+check('hapus riwayat: kirim ulang (baris sudah tidak ada) ditolak dengan pesan', isset(violation(fn () => DeletionService::purgeLog(req(), $head, (int) $dr['id']))['_form']));
+check('hapus riwayat: setelah satu baris dihapus, DELETE langsung tetap ditolak lagi', (function () use ($pdo): bool {
+    try {
+        $pdo->exec('DELETE FROM transaction_deletions');
+        return false;
+    } catch (PDOException) {
+        return true;
+    }
+})());
+check('hapus riwayat: pengguna non-Superadmin ditolak layanan, baris utuh', (function () use ($purgeBefore): bool {
+    $row = (int) one('SELECT MIN(id) FROM transaction_deletions');
+    $other = ['id' => 0, 'username' => 'bukan-superadmin', 'roles' => ['BENDAHARA']];
+    return isset(violation(fn () => DeletionService::purgeLog(req(), $other, $row))['_form']) && delRows() === $purgeBefore - 1;
+})());
+
 // hapus ditolak bila membuat saldo tabungan negatif / kas negatif
 $sA = approved($head, saving($beta, 5, '1.000.000'));
 $wd = (int) one('SELECT 1');   // placeholder agar variabel terpakai
@@ -421,7 +454,7 @@ $v = violation(fn () => DeletionService::delete(req(), $head, $closedTrx, 'Coba 
 check('hapus: transaksi DISETUJUI di periode yang sudah ditutup ditolak', $v !== null && str_contains((string) $v['_form'], 'periode') && trx($closedTrx)['deleted_at'] === null);
 $pdo->exec("UPDATE periods SET status = 'AKTIF' WHERE id = 1");
 
-check('akhir bagian 1: selisih global 0 dan integritas bersih; semua penghapusan punya audit', (int) global_()['selisih'] === 0 && issues() === 0 && audits('TRX_DELETED') === delRows());
+check('akhir bagian 1: selisih global 0 dan integritas bersih; semua penghapusan punya audit', (int) global_()['selisih'] === 0 && issues() === 0 && audits('TRX_DELETED') === delRows() + audits('DELETION_LOG_PURGED'));
 
 
 // ======================================================================================================================

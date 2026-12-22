@@ -769,6 +769,22 @@ final class TransactionController extends BaseController
     }
 
     /**
+     * Hapus satu baris Riwayat Penghapusan (Superadmin). Rute menolak selain Superadmin; DeletionService::purgeLog memeriksanya lagi
+     * dan menyalin isi baris ke audit log sebelum menghapus.
+     * @param array<string,string> $params
+     */
+    public function purgeDeletion(Request $request, array $params = []): Response
+    {
+        try {
+            $doc = DeletionService::purgeLog($request, Auth::user(), (int) $params['id']);
+            Session::flash('success', 'Catatan penghapusan ' . $doc . ' dihapus dari riwayat. Isinya tetap terekam di Audit.');
+        } catch (RuleViolation $e) {
+            Session::flash('danger', implode(' ', $e->errors));
+        }
+        return $this->redirect('/transaksi/dihapus' . (($p = (int) $request->str('page')) > 1 ? '?page=' . $p : ''));
+    }
+
+    /**
      * Hapus transaksi (Superadmin). Rute sudah menolak selain Superadmin; DeletionService memeriksanya lagi dan menjalankan
      * semua aturan keselamatan dalam satu transaksi database. Transaksi yang tidak ada/sudah dihapus = 404.
      * @param array<string,string> $params

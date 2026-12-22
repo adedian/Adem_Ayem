@@ -55,6 +55,7 @@ final class Audit
         'TRX_BULK_APPROVE'    => ['Validasi massal', 'validasi'],
         'TRX_REJECTED'        => ['Transaksi ditolak', 'validasi'],
         'TRX_DELETED'         => ['Transaksi dihapus', 'transaksi', 'keamanan'],
+        'DELETION_LOG_PURGED' => ['Riwayat penghapusan dihapus', 'transaksi', 'keamanan'],
         'ANNOUNCEMENT_CREATED' => ['Pengumuman dibuat', 'informasi'],
         'ANNOUNCEMENT_UPDATED' => ['Pengumuman diubah', 'informasi'],
         'ANNOUNCEMENT_DELETED' => ['Pengumuman dihapus', 'informasi'],

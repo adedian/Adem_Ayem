@@ -111,6 +111,52 @@ final class DeletionService
         });
     }
 
+    /**
+     * Hapus SATU baris Riwayat Penghapusan (HANYA Superadmin). Yang dihapus hanya catatannya; transaksi yang dulu dihapus tetap
+     * tersembunyi dari saldo dan laporan. Trigger database menolak DELETE pada tabel ini kecuali koneksi menyalakan penanda sesi
+     * @purge_deletion_log, yang hanya dilakukan di sini setelah izin diperiksa. Isi baris yang dihapus disalin ke audit log.
+     *
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     * @return string nomor dokumen transaksi yang catatan penghapusannya dihapus
+     */
+    public static function purgeLog(Request $request, array $actor, int $logId): string
+    {
+        return Database::transaction(static function (\PDO $pdo) use ($request, $actor, $logId): string {
+            if (!Gate::allows($actor, 'transaction.delete')) {
+                throw RuleViolation::field('_form', 'Hanya Superadmin yang boleh menghapus riwayat penghapusan.');
+            }
+            $stmt = $pdo->prepare('SELECT * FROM transaction_deletions WHERE id = ? FOR UPDATE');
+            $stmt->execute([$logId]);
+            $row = $stmt->fetch();
+            if ($row === false) {
+                throw RuleViolation::field('_form', 'Catatan riwayat penghapusan tidak ditemukan atau sudah dihapus.');
+            }
+
+            // AuditLog lebih dulu: bila gagal, baris riwayat tidak ikut hilang.
+            AuditLog::record($request, $actor, 'DELETION_LOG_PURGED', 'transaction', (int) $row['transaction_id'], (string) $row['doc_no'],
+                [
+                    'log_id' => (int) $row['id'], 'type' => $row['type'], 'amount' => (int) $row['amount'], 'trx_date' => $row['trx_date'],
+                    'status_before' => $row['status_before'], 'member_name' => $row['member_name'], 'team_name' => $row['team_name'],
+                    'reason' => $row['reason'], 'deleted_by_name' => $row['deleted_by_name'], 'deleted_at' => $row['created_at'],
+                    'root_id' => (int) $row['root_id'],
+                ],
+                ['purged' => true],
+                $pdo);
+
+            $pdo->exec('SET @purge_deletion_log = 1');
+            try {
+                $del = $pdo->prepare('DELETE FROM transaction_deletions WHERE id = ?');
+                $del->execute([$logId]);
+            } finally {
+                $pdo->exec('SET @purge_deletion_log = NULL');
+            }
+            if ($del->rowCount() !== 1) {
+                throw RuleViolation::field('_form', 'Catatan riwayat penghapusan gagal dihapus. Muat ulang halaman lalu ulangi.');
+            }
+            return (string) $row['doc_no'];
+        });
+    }
+
     /** @param array<string,mixed> $trx */
     private static function assertDeletable(\PDO $pdo, array $trx): void
     {

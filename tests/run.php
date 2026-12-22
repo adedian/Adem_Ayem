@@ -415,7 +415,7 @@ check('struktur: hapus transaksi HANYA POST can:transaction.delete; riwayat peng
             if ($can !== ['can:transaction.revise_approved'] || !in_array('auth', $route['middleware'], true)) { return false; }
         }
     }
-    return $seen === 5;
+    return $seen === 6;   // hapus transaksi, hapus baris riwayat, riwayat, catatan, dan 2 route ubah-tervalidasi
 })() && Gate::allows(['roles' => ['HEAD']], 'transaction.revise_approved') && !Gate::allows(['roles' => ['KETUA_REGU']], 'transaction.revise_approved') && !Gate::allows(['roles' => ['ANGGOTA']], 'transaction.revise_approved'));
 check('route: /transaksi/riwayat tidak tertelan oleh /transaksi/{id}', $guard->match('GET', '/transaksi/riwayat')['handler'][1] === 'history' && $guard->match('GET', '/transaksi/12')['params']['id'] === '12');
 check('route: /transaksi/pinjaman/simulasi dan /baru tidak tertelan rute lain', $guard->match('GET', '/transaksi/pinjaman/simulasi')['handler'][1] === 'loanSimulation' && $guard->match('GET', '/transaksi/pinjaman/baru')['handler'][1] === 'createLoan' && $guard->match('POST', '/transaksi/pinjaman/7')['handler'][1] === 'updateLoan');
