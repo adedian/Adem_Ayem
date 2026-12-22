@@ -14,6 +14,7 @@
 
     var PAGE_SIZE = 20;
     var DEBOUNCE_MS = 220;
+    var RETRY_DELAYS = [400, 1000];   // gangguan sesaat dari hosting dicoba ulang otomatis sebelum "Gagal memuat" tampil
     var uid = 0;
     var current = null;   // kotak yang sedang terbuka (hanya satu)
 
@@ -173,7 +174,8 @@
             loading = false;
         }
 
-        function load(reset) {
+        function load(reset, attempt) {
+            attempt = attempt || 0;
             if (!panel) { return; }
             if (reset) {
                 abort();
@@ -205,6 +207,16 @@
                 })
                 .catch(function (err) {
                     if (mine !== seq || (err && err.name === 'AbortError')) { return; }
+                    if (attempt < RETRY_DELAYS.length && !(err && (err.status === 403 || err.status === 404))) {
+                        // Coba lagi diam-diam; kolom tetap menampilkan "Memuat anggota…".
+                        window.setTimeout(function () {
+                            if (mine !== seq || !panel) { return; }
+                            loading = false;
+                            load(reset, attempt + 1);
+                        }, RETRY_DELAYS[attempt]);
+                        return;
+                    }
+                    if (window.console && console.warn) { console.warn('Daftar anggota gagal dimuat:', err && (err.message || err)); }
                     loading = false; failed = true;
                     renderFoot();
                     position();
