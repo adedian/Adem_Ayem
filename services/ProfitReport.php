@@ -13,8 +13,9 @@ use App\Core\Request;
  * Dua sumber angka:
  *   langsung : dihitung dari transaksi DISETUJUI saat laporan dibuka (perkiraan; bisa berubah saat data baru masuk)
  *   snapshot : hasil hitung yang disimpan Superadmin (tabel profit_share_snapshots/lines, hanya-tambah), tidak berubah.
- *              Dapat DIBATALKAN (profit_share_snapshot_voids, juga hanya-tambah): snapshot tetap tersimpan dan terbaca,
- *              tetapi ditandai batal dan tidak dihitung sebagai penetapan yang berlaku.
+ *              Dapat DIBATALKAN (profit_share_snapshot_voids): snapshot tetap tersimpan dan terbaca, tetapi ditandai batal
+ *              dan tidak dihitung sebagai penetapan yang berlaku. Superadmin dapat MENGEMBALIKANNYA (catatan batal dicabut,
+ *              jejaknya tetap di audit log).
  *
  * Cakupan data ditegakkan di sini (bukan di tampilan): anggota yang tampil dibatasi lewat ReportService::members; angka global
  * (pool bunga, total saldo semua anggota, total dasar peminjam) hanya dikembalikan untuk pengguna cakupan seluruh koperasi.
@@ -275,7 +276,7 @@ final class ProfitReport
         $base['rows'] = $rows;
         $base['totals'] = $rows === [] ? null : $totals;
         $base['note'] = ($fallback ? 'Snapshot yang dipilih tidak ada pada periode ini, jadi yang tampil perhitungan langsung. ' : '') . self::voidText($data) . self::ruleText($data);
-        $base['meta'] = ['source' => $data['source'], 'snapshot_id' => $data['snapshot_id'], 'as_of' => $data['as_of'], 'mode' => $data['mode'], 'status' => $data['status'], 'when' => $when, 'global' => $global, 'voided' => $data['voided'], 'components' => $global ? $data['components'] : array_map(static fn (array $c): array => ['amount' => 0] + $c, array_map(static fn (array $c): array => array_diff_key($c, ['amount' => 1]), $data['components'])),
+        $base['meta'] = ['source' => $data['source'], 'snapshot_id' => $data['snapshot_id'], 'as_of' => $data['as_of'], 'mode' => $data['mode'], 'status' => $data['status'], 'when' => $when, 'global' => $global, 'voided' => $data['voided'], 'december_skipped' => self::decemberSkipped($data), 'components' => $global ? $data['components'] : array_map(static fn (array $c): array => ['amount' => 0] + $c, array_map(static fn (array $c): array => array_diff_key($c, ['amount' => 1]), $data['components'])),
             'total_interest' => $global ? $data['total_interest'] : 0, 'window' => $data['window'] ?? null];
 
         // Ringkasan. Angka GLOBAL (pool seluruh koperasi) hanya untuk cakupan seluruh koperasi; yang lain melihat jumlah barisnya saja.
@@ -346,13 +347,25 @@ final class ProfitReport
         $txt = 'Dasar: bunga yang diterima bulan berikutnya dibagi menurut keadaan akhir bulan sebelumnya, dengan komponen: ' . implode('; ', $parts) . '. Cadangan '
             . rtrim(rtrim(number_format((float) $data['reserve_pct'], 2, ',', '.'), '0'), ',') . '% dipotong dari bagi hasil anggota kecuali yang dikecualikan; setiap baris dibulatkan ke rupiah. ';
         if ($data['mode'] === 'EXCEL') {
-            $txt .= 'Mengikuti perhitungan Excel koperasi: cicilan dianggap dibayar sesuai jadwal (bukan pembayaran nyata), dasar peminjam = sisa pokok sampai Mei lalu sisa bunga sejak Juni, '
-                . 'dan bagi hasil penabung bulan Desember tidak dibagikan. ';
+            $txt .= 'Mengikuti perhitungan Excel koperasi: cicilan dianggap dibayar sesuai jadwal (bukan pembayaran nyata), dasar peminjam = sisa pokok sampai Mei lalu sisa bunga sejak Juni. ';
+            $txt .= self::decemberSkipped($data)
+                ? 'Snapshot ini dibuat dengan aturan lama: bagi hasil penabung bulan Desember tidak dibagikan. '
+                : 'Berbeda dari Excel, bagi hasil penabung bulan Desember ikut dibagikan. ';
         }
         if ($data['source'] === self::SOURCE_LIVE) {
             return $txt . 'Angka ini perkiraan yang dihitung ulang tiap dibuka; simpan snapshot untuk menetapkannya.';
         }
         return $txt . ($data['voided'] === null ? 'Angka ini snapshot yang sudah ditetapkan dan tidak berubah.' : 'Angka ini dari snapshot yang sudah dibatalkan dan hanya disimpan sebagai riwayat.');
+    }
+
+    /**
+     * Snapshot lama (aturan sebelum 26 Des 2026): penabung siklus ke-10 (Desember) tidak dibagikan walau ada saldo tabungan.
+     * @param array<string,mixed> $data
+     */
+    private static function decemberSkipped(array $data): bool
+    {
+        $c = $data['cycles'][10] ?? null;
+        return $data['mode'] === 'EXCEL' && $c !== null && !$c['saver_paid'] && ($c['sum_savings'] ?? 0) > 0;
     }
 
     /** Peringatan di awal catatan laporan bila snapshot yang tampil sudah dibatalkan. @param array<string,mixed> $data */
@@ -527,6 +540,48 @@ final class ProfitReport
             AuditLog::record($request, $actor, 'PROFIT_SNAPSHOT_VOIDED', 'profit_snapshot', $snapshotId, month_label((string) $s['as_of_month']), null, [
                 'period_id' => $periodId, 'as_of' => (string) $s['as_of_month'], 'alasan' => $reason,
             ], $pdo);
+        });
+    }
+
+    /**
+     * Kembalikan snapshot yang dibatalkan: catatan batalnya dicabut sehingga ia berlaku lagi, angkanya persis seperti saat disimpan.
+     * Alasan, pelaku, dan waktu pembatalan disalin ke audit log. Ditolak bila sudah ada snapshot lain yang berlaku untuk bulan data itu.
+     * @param array{id:int,username:string,roles:array<int,string>} $actor
+     */
+    public static function restoreSnapshot(Request $request, array $actor, int $periodId, int $snapshotId): void
+    {
+        Database::transaction(static function (\PDO $pdo) use ($request, $actor, $periodId, $snapshotId): void {
+            // Urutan kunci sama dengan penetapan: periode lalu snapshot.
+            $pdo->prepare('SELECT id FROM periods WHERE id = ? FOR UPDATE')->execute([$periodId]);
+            $q = $pdo->prepare('SELECT id, as_of_month FROM profit_share_snapshots WHERE id = ? AND period_id = ? FOR UPDATE');
+            $q->execute([$snapshotId, $periodId]);
+            $s = $q->fetch(\PDO::FETCH_ASSOC);
+            if ($s === false) {
+                throw RuleViolation::field('_form', 'Snapshot tidak ditemukan pada periode ini.');
+            }
+            $v = $pdo->prepare('SELECT reason, voided_by, voided_at FROM profit_share_snapshot_voids WHERE snapshot_id = ?');
+            $v->execute([$snapshotId]);
+            $void = $v->fetch(\PDO::FETCH_ASSOC);
+            if ($void === false) {
+                throw RuleViolation::field('_form', 'Snapshot ini tidak sedang dibatalkan.');
+            }
+            $dup = $pdo->prepare(
+                'SELECT s.id FROM profit_share_snapshots s LEFT JOIN profit_share_snapshot_voids x ON x.snapshot_id = s.id
+                 WHERE s.period_id = ? AND s.as_of_month = ? AND x.id IS NULL'
+            );
+            $dup->execute([$periodId, $s['as_of_month']]);
+            if ($dup->fetchColumn() !== false) {
+                throw RuleViolation::field('_form', 'Sudah ada snapshot lain yang berlaku untuk data per ' . month_label((string) $s['as_of_month']) . '. Batalkan yang itu dulu bila snapshot ini yang mau dipakai.');
+            }
+            $pdo->exec('SET @restore_snapshot = 1');
+            try {
+                $pdo->prepare('DELETE FROM profit_share_snapshot_voids WHERE snapshot_id = ?')->execute([$snapshotId]);
+            } finally {
+                $pdo->exec('SET @restore_snapshot = 0');
+            }
+            AuditLog::record($request, $actor, 'PROFIT_SNAPSHOT_RESTORED', 'profit_snapshot', $snapshotId, month_label((string) $s['as_of_month']),
+                ['alasan_batal' => (string) $void['reason'], 'dibatalkan_oleh' => $void['voided_by'], 'dibatalkan_pada' => (string) $void['voided_at']],
+                ['period_id' => $periodId, 'as_of' => (string) $s['as_of_month']], $pdo);
         });
     }
 }

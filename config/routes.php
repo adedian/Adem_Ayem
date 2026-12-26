@@ -186,6 +186,7 @@ return static function (Router $r): void {
     $r->get('/laporan/bagihasil/{id:\d+}', [ReportController::class, 'bagihasilMember'], ['auth', $viewReportStaff]);
     $r->post('/laporan/bagihasil/snapshot', [ReportController::class, 'bagihasilSnapshot'], ['auth', 'can:profit.snapshot']);
     $r->post('/laporan/bagihasil/snapshot/batal', [ReportController::class, 'bagihasilSnapshotVoid'], ['auth', 'can:profit.snapshot']);
+    $r->post('/laporan/bagihasil/snapshot/kembalikan', [ReportController::class, 'bagihasilSnapshotRestore'], ['auth', 'can:profit.snapshot']);
     $r->get('/laporan/regu', [ReportController::class, 'regu'], ['auth', 'can:report.view.global']);
     $r->get('/laporan/shu', [ReportController::class, 'shu'], ['auth', 'can:report.view.shu']);
     $r->get('/laporan/anggota', [ReportController::class, 'members'], ['auth', 'can:report.view.global|report.view.team']);

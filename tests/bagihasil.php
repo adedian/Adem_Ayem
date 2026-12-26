@@ -142,8 +142,8 @@ foreach ($det['cycles'] as $k => $c) {
     }
     $traceOk = $traceOk && abs($sg - ($c['saver_paid'] ? $c['saver_pool'] : 0.0)) < 0.001 && abs($bg - ($c['borrower_paid'] ? $c['borrower_pool'] : 0.0)) < 0.001;
 }
-check('detail: tiap siklus, jumlah bagian semua anggota = pool siklus itu (kecuali yang tidak dibagikan): dapat ditelusuri', $traceOk);
-check('detail: siklus 10 pool penabung tidak dibagikan (mode Excel), peminjam tetap dibagikan; dasar sisa bunga sejak siklus 4', $det['cycles'][10]['saver_paid'] === false && $det['cycles'][10]['borrower_paid'] === true && $det['cycles'][7]['basis'] === 'bunga');
+check('detail: tiap siklus, jumlah bagian semua anggota = pool siklus itu (termasuk penabung Desember): dapat ditelusuri', $traceOk);
+check('detail: siklus 10 (Desember) penabung dan peminjam sama-sama dibagikan; dasar sisa bunga sejak siklus 4', $det['cycles'][10]['saver_paid'] === true && $det['cycles'][10]['borrower_paid'] === true && $det['cycles'][7]['basis'] === 'bunga');
 $rowsSum = 0.0;
 foreach ($det['members'] as $m) {
     foreach ($m['rows'] as $r) {
@@ -157,19 +157,19 @@ check('posisi akhir bulan data terakhir (bulan 7): X saldo 100.000 sisa 1.020.00
 $rep = ReportService::build('bagihasil', $head, $f($head));
 $byNo = array_column($rep['rows'], null, 'no');
 check('laporan: Superadmin melihat semua anggota (3), kunci laporan terdaftar', count($rep['rows']) === 3 && $rep['key'] === 'bagihasil' && in_array('bagihasil', ReportService::KEYS, true));
-check('laporan: angka X = penabung 9.500 + peminjam 2.533 = 12.033; Y = 28.500 + 43.067 = 71.567; Z = 0', $byNo['AGT-001']['saver'] === 9500 && $byNo['AGT-001']['borrower'] === 2533 && $byNo['AGT-001']['total'] === 12033
-    && $byNo['AGT-002']['saver'] === 28500 && $byNo['AGT-002']['borrower'] === 43067 && $byNo['AGT-002']['total'] === 71567 && $byNo['AGT-003']['total'] === 0);
+check('laporan: angka X = penabung 11.400 + peminjam 2.533 = 13.933; Y = 34.200 + 43.067 = 77.267; Z = 0', $byNo['AGT-001']['saver'] === 11400 && $byNo['AGT-001']['borrower'] === 2533 && $byNo['AGT-001']['total'] === 13933
+    && $byNo['AGT-002']['saver'] === 34200 && $byNo['AGT-002']['borrower'] === 43067 && $byNo['AGT-002']['total'] === 77267 && $byNo['AGT-003']['total'] === 0);
 check('laporan: kolom regu, Ketua Regu, saldo tabungan, dan sisa pinjaman', $byNo['AGT-001']['team'] === 'Regu X' && $byNo['AGT-001']['leader'] === 'Anggota X' && $byNo['AGT-002']['leader'] === 'Anggota Y' && $byNo['AGT-001']['savings'] === 100000 && $byNo['AGT-002']['outstanding'] === 1100000);
-check('laporan: bruto - cadangan = bagi hasil (selisih pembulatan <= 1), cadangan Y sekitar 5%', abs($byNo['AGT-002']['gross'] - $byNo['AGT-002']['reserve'] - $byNo['AGT-002']['total']) <= 1 && $byNo['AGT-002']['reserve'] > 3500 && $byNo['AGT-002']['reserve'] < 3800);
-check('laporan: jumlah baris = jumlah per kolom (total 83.600 = 12.033 + 71.567)', $rep['totals']['total'] === 83600 && $rep['totals']['saver'] === 38000 && $rep['totals']['borrower'] === 45600);
-check('laporan: kontrol pool: dibagikan bruto + tak terbagi (8.000) = pool 96.000, seimbang', $rep['control']['pool'] === 96000 && $rep['control']['undistributed'] === 8000 && $rep['control']['ok'] === true && abs($rep['control']['gross'] + 8000 - 96000) <= 1);
+check('laporan: bruto - cadangan = bagi hasil (selisih pembulatan <= 1), cadangan Y sekitar 5%', abs($byNo['AGT-002']['gross'] - $byNo['AGT-002']['reserve'] - $byNo['AGT-002']['total']) <= 1 && $byNo['AGT-002']['reserve'] > 3900 && $byNo['AGT-002']['reserve'] < 4200);
+check('laporan: jumlah baris = jumlah per kolom (total 91.200 = 13.933 + 77.267)', $rep['totals']['total'] === 91200 && $rep['totals']['saver'] === 45600 && $rep['totals']['borrower'] === 45600);
+check('laporan: kontrol pool: seluruh pool 96.000 dibagikan, tak terbagi 0, seimbang', $rep['control']['pool'] === 96000 && $rep['control']['undistributed'] === 0 && $rep['control']['ok'] === true && abs($rep['control']['gross'] - 96000) <= 1);
 check('laporan: status, tanggal hitung, dan data sampai tercantum (perkiraan, mode Excel)', $rep['meta']['source'] === 'langsung' && $rep['meta']['mode'] === 'EXCEL' && $rep['meta']['as_of'] === '2027-07-01' && str_contains($rep['subtitle'], 'Perkiraan') && str_contains($rep['subtitle'], 'Juli 2027') && str_contains($rep['note'], 'Excel'));
 check('laporan: tautan nama ke rincian anggota', $byNo['AGT-001']['_links']['name'] === '/laporan/bagihasil/1?periode=' . $period);
 $teamIds = Database::select('SELECT id FROM team_leaders ORDER BY id');
 $rx = ReportService::build('bagihasil', $head, $f($head, ['regu' => (string) $teamIds[0]['id']]));
 check('filter: regu dan pencarian nama bekerja (Regu X = X dan Z; cari "Anggota Y" = Y saja)', array_column($rx['rows'], 'no') === ['AGT-001', 'AGT-003'] && array_column(ReportService::build('bagihasil', $head, $f($head, ['q' => 'Anggota Y']))['rows'], 'no') === ['AGT-002']);
 $kx = ReportService::build('bagihasil', $ketuaX, $f($ketuaX));
-check('cakupan: Ketua Regu X hanya melihat anggota regunya (X dan Z), tidak Y; tanpa kontrol global', array_column($kx['rows'], 'no') === ['AGT-001', 'AGT-003'] && !isset($kx['control']) && $kx['totals']['total'] === 12033);
+check('cakupan: Ketua Regu X hanya melihat anggota regunya (X dan Z), tidak Y; tanpa kontrol global', array_column($kx['rows'], 'no') === ['AGT-001', 'AGT-003'] && !isset($kx['control']) && $kx['totals']['total'] === 13933);
 $ky = ReportService::build('bagihasil', $ketuaY, $f($ketuaY, ['regu' => (string) $teamIds[0]['id']]));
 check('cakupan: Ketua Regu Y tidak bisa memaksa regu lain lewat parameter regu; hanya Y', array_column($ky['rows'], 'no') === ['AGT-002']);
 $az = ReportService::build('bagihasil', $angZ, $f($angZ));
@@ -185,7 +185,7 @@ foreach ($dh['cycles'] as $c) {
     $sumS += $c['saver'];
     $sumB += $c['borrower'];
 }
-check('rincian: jumlah bagian per siklus = bruto anggota; bruto - cadangan = bagi hasil di laporan (28.500 dan 43.067)', abs($sumS - $dh['sum']['saver_gross']) < 0.001 && abs($sumB - $dh['sum']['borrower_gross']) < 0.001 && $dh['sum']['saver'] === 28500 && $dh['sum']['borrower'] === 43067 && $dh['sum']['total'] === 71567);
+check('rincian: jumlah bagian per siklus = bruto anggota; bruto - cadangan = bagi hasil di laporan (34.200 dan 43.067)', abs($sumS - $dh['sum']['saver_gross']) < 0.001 && abs($sumB - $dh['sum']['borrower_gross']) < 0.001 && $dh['sum']['saver'] === 34200 && $dh['sum']['borrower'] === 43067 && $dh['sum']['total'] === 77267);
 check('rincian: porsi penabung Y = 75% (300.000 / 400.000) pada siklus 7', abs($dh['cycles'][0]['saver_share'] - 0.75) < 1e-9);
 check('rincian: Ketua Regu X membuka anggota regunya (Z) tetapi TIDAK anggota regu lain (Y); Anggota tidak membuka orang lain', ProfitReport::memberDetail($ketuaX, 3, $f($ketuaX)) !== null && ProfitReport::memberDetail($ketuaX, 2, $f($ketuaX)) === null && ProfitReport::memberDetail($angZ, 1, $f($angZ)) === null);
 $dz = ProfitReport::memberDetail($ketuaX, 1, $f($ketuaX));
@@ -201,7 +201,7 @@ $snap = ProfitReport::snapshots($period)[0];
 check('snapshot: tersimpan dengan bulan data, penetap, dan catatan', $snap['as_of'] === '2027-07-01' && $snap['created_by'] === 'Kepala' && $snap['note'] === 'Dasar THR 2027');
 $sn = ReportService::build('bagihasil', $head, $f($head, ['snapshot' => (string) $snap['id']]));
 check('snapshot: angkanya sama dengan perhitungan langsung saat dibuat, berstatus ditetapkan', $sn['meta']['source'] === 'snapshot' && array_column($sn['rows'], 'total', 'no') === array_column($rep['rows'], 'total', 'no') && str_contains($sn['subtitle'], 'Snapshot ditetapkan'));
-check('snapshot: kontrol total snapshot seimbang (bruto + tak terbagi = pool)', $sn['control']['ok'] === true && $sn['control']['pool'] === 96000 && $sn['control']['undistributed'] === 8000);
+check('snapshot: kontrol total snapshot seimbang (bruto + tak terbagi = pool)', $sn['control']['ok'] === true && $sn['control']['pool'] === 96000 && $sn['control']['undistributed'] === 0);
 check('snapshot: penetapan kedua untuk keadaan data yang sama ditolak (tidak ada pembagian ganda)', str_contains(violation(fn () => ProfitReport::createSnapshot(req(), $head, $period, null))['_form'] ?? '', 'sudah ada') && (int) one('SELECT COUNT(*) FROM profit_share_snapshots') === 1);
 check('snapshot: tidak bisa diubah atau dihapus (trigger): UPDATE dan DELETE pada snapshot maupun barisnya ditolak', (function () use ($pdo): bool {
     $blocked = 0;
@@ -225,9 +225,9 @@ check('histori: setelah simpanan baru, perhitungan langsung berubah (bulan data 
     && array_column($repSnap['rows'], 'total', 'no') === array_column($rep['rows'], 'total', 'no') && array_column($repSnap['rows'], 'savings', 'no')['AGT-001'] === 100000);
 check('histori: snapshot kedua untuk bulan data baru diperbolehkan; yang lama tidak tertimpa', ProfitReport::createSnapshot(req(), $head, $period, null) > 0 && count(ProfitReport::snapshots($period)) === 2);
 check('snapshot: id snapshot tak dikenal jatuh ke perhitungan langsung (bukan galat)', ReportService::build('bagihasil', $head, $f($head, ['snapshot' => '99999']))['meta']['source'] === 'langsung');
-check('snapshot: rincian anggota dari snapshot sama dengan yang disimpan (Y 28.500 + 43.067)', (function () use ($head, $f, $snap): bool {
+check('snapshot: rincian anggota dari snapshot sama dengan yang disimpan (Y 34.200 + 43.067)', (function () use ($head, $f, $snap): bool {
     $d = ProfitReport::memberDetail($head, 2, $f($head, ['snapshot' => (string) $snap['id']]));
-    return $d !== null && $d['sum']['total'] === 71567 && count($d['cycles']) === 5 && $d['data']['source'] === 'snapshot';
+    return $d !== null && $d['sum']['total'] === 77267 && count($d['cycles']) === 5 && $d['data']['source'] === 'snapshot';
 })());
 
 // ======================= pembatalan snapshot =======================
@@ -268,6 +268,26 @@ check('batal: bulan data yang sama boleh ditetapkan ulang; yang dibatalkan tetap
     ProfitReport::createSnapshot(req(), $head, $period, 'Ulang setelah batal') > 0 && count(ProfitReport::snapshots($period)) === 3
     && str_contains(violation(fn () => ProfitReport::createSnapshot(req(), $head, $period, null))['_form'] ?? '', 'sudah ada') && count(ProfitReport::snapshots($period)) === 3);
 check('batal: snapshot bulan lain tidak terpengaruh', array_values(array_filter(ProfitReport::snapshots($period), static fn (array $s): bool => $s['id'] === $snap['id']))[0]['voided'] === null);
+
+// ======================= mengembalikan snapshot yang dibatalkan =======================
+check('kembalikan: ditolak selama ada snapshot lain yang berlaku untuk bulan data yang sama', str_contains(violation(fn () => ProfitReport::restoreSnapshot(req(), $head, $period, $second['id']))['_form'] ?? '', 'Sudah ada snapshot lain') && (int) one('SELECT COUNT(*) FROM profit_share_snapshot_voids') === 1);
+$newest = ProfitReport::snapshots($period)[0]['id'];
+ProfitReport::voidSnapshot(req(), $head, $period, $newest, 'Pakai yang lama saja');
+ProfitReport::restoreSnapshot(req(), $head, $period, $second['id']);
+$byId = array_column(ProfitReport::snapshots($period), null, 'id');
+check('kembalikan: snapshot berlaku lagi, angkanya tidak berubah, tercatat di audit beserta alasan batalnya',
+    $byId[$second['id']]['voided'] === null && $byId[$newest]['voided'] !== null
+    && (int) one('SELECT COUNT(*) FROM profit_share_lines WHERE snapshot_id = ?', [$second['id']]) > 0
+    && str_contains((string) one("SELECT before_data FROM audit_logs WHERE action = 'PROFIT_SNAPSHOT_RESTORED' AND entity_id = ?", [$second['id']]), 'Ada simpanan yang terlewat'));
+check('kembalikan: yang tidak sedang dibatalkan ditolak; snapshot tak dikenal ditolak', str_contains(violation(fn () => ProfitReport::restoreSnapshot(req(), $head, $period, $second['id']))['_form'] ?? '', 'tidak sedang dibatalkan') && isset(violation(fn () => ProfitReport::restoreSnapshot(req(), $head, $period, 99999))['_form']));
+check('kembalikan: penanda sesi dimatikan lagi, hapus langsung catatan batal tetap ditolak', (function () use ($pdo): bool {
+    try {
+        $pdo->exec('DELETE FROM profit_share_snapshot_voids');
+    } catch (PDOException $e) {
+        return true;
+    }
+    return false;
+})());
 
 echo "\n" . ($failed === [] ? "Semua {$passed} pemeriksaan lulus.\n" : count($failed) . " GAGAL dari " . ($passed + count($failed)) . ".\n");
 exit($failed === [] ? 0 : 1);

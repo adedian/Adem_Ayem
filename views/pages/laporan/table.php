@@ -59,7 +59,7 @@ $exportQuery = http_build_query($query);
     <?php endif; ?>
 
     <?php if ($report['key'] === 'bagihasil'): ?>
-        <?= View::include('partials/profit-extra', ['report' => $report, 'snapshotForm' => $snapshotForm ?? null, 'voidForm' => $voidForm ?? null, 'filters' => $filters]) ?>
+        <?= View::include('partials/profit-extra', ['report' => $report, 'snapshotForm' => $snapshotForm ?? null, 'voidForm' => $voidForm ?? null, 'restoreForm' => $restoreForm ?? null, 'filters' => $filters]) ?>
     <?php endif; ?>
 
     <?php if ($report['key'] === 'shu' && !empty($report['summary'])): ?>

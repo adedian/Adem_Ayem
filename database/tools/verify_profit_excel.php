@@ -10,6 +10,8 @@ declare(strict_types=1);
  * "7-BAGI HASIL PINJAMAN" (DO bruto, DP cadangan, DQ bagi hasil peminjam setelah cadangan), lalu membandingkannya dengan
  * ProfitShare::compute() (mode Excel) menurut NAMA anggota. Angka aplikasi dibulatkan per baris; Excel tidak, jadi selisih
  * yang diperbolehkan hanya pembulatan (< 1 rupiah per baris pada angka bersih).
+ * Bagi hasil penabung Desember dibagikan di aplikasi tetapi 0 di Excel (keputusan koperasi, 26 Des 2026), jadi bagian
+ * siklus itu dikeluarkan dulu sebelum dibandingkan.
  * Kode keluar 0 bila semua anggota cocok.
  */
 
@@ -94,7 +96,14 @@ $saver    = $read($c3, 'B', 'BO', 'BP', 'BQ');
 $borrower = $read($c7, 'C', 'DO', 'DP', 'DQ');
 
 $period = (int) Database::select('SELECT id FROM periods ORDER BY id LIMIT 1')[0]['id'];
-$calc   = ProfitShare::compute($period, true);
+$calc   = ProfitShare::compute($period, true, true);
+// Samakan dengan Excel: keluarkan bagian penabung Desember (siklus ke-10) dari angka aplikasi.
+$keep = 1.0 - (float) App\Services\SettingsService::get('reserve_pct') / 100;
+foreach ($calc['members'] as &$cm) {
+    $cm['saver_gross'] -= $cm['rows'][10]['sg'] ?? 0.0;
+    $cm['saver'] = (int) round($cm['saver_gross'] * ($cm['reserve_exempt'] ? 1.0 : $keep));
+}
+unset($cm);
 $names  = [];
 foreach (Database::select('SELECT id, name FROM members WHERE deleted_at IS NULL') as $m) {
     $names[trim((string) preg_replace('/\s+/', ' ', (string) $m['name']))] = (int) $m['id'];

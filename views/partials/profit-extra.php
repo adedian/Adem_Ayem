@@ -1,7 +1,7 @@
 <?php
 /**
  * Bagian tambahan Report Pembagian Bunga di atas tabel: ringkasan, kontrol (hanya cakupan seluruh koperasi), dan tombol snapshot.
- * Parameter: $report (struktur ProfitReport::build), $snapshotForm (?array), $voidForm (?array), $filters.
+ * Parameter: $report (struktur ProfitReport::build), $snapshotForm (?array), $voidForm (?array), $restoreForm (?array), $filters.
  */
 $meta = $report['meta'] ?? null;
 ?>
@@ -60,7 +60,23 @@ $meta = $report['meta'] ?? null;
     <strong>Kontrol pembagian:</strong>
     pool penabung + peminjam <?= e(money($c['pool'])) ?> = dibagikan (bruto) <?= e(money($c['gross'])) ?> + tidak terbagi <?= e(money($c['undistributed'])) ?>.
     <?= $c['ok'] ? 'Seimbang: tidak ada rupiah hilang atau dibagi dua kali.' : 'TIDAK seimbang: periksa data sebelum menetapkan.' ?>
-    <?php if ($c['undistributed'] > 0 && ($meta['mode'] ?? '') === 'EXCEL'): ?>Bagian yang tidak terbagi mengikuti Excel (bagi hasil penabung Desember dibiarkan 0).<?php endif; ?>
+    <?php if ($c['undistributed'] > 0): ?><?= !empty($meta['december_skipped']) ? 'Snapshot ini dibuat dengan aturan lama: bagi hasil penabung Desember tidak dibagikan.' : 'Bagian yang tidak terbagi berasal dari bulan yang belum punya saldo tabungan atau pinjaman sebagai dasar pembagian.' ?><?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($restoreForm)): ?>
+<div class="card card--inline no-print">
+    <?php if ($restoreForm['exists']): ?>
+        <p class="muted">Snapshot ini belum bisa dikembalikan karena sudah ada snapshot lain yang berlaku untuk data per <?= e(month_label((string) $restoreForm['as_of'])) ?>. Batalkan yang itu dulu.</p>
+    <?php else: ?>
+        <form method="post" action="<?= e(url('/laporan/bagihasil/snapshot/kembalikan')) ?>" class="toolbar">
+            <?= csrf_field() ?>
+            <input type="hidden" name="periode" value="<?= (int) $restoreForm['period'] ?>">
+            <input type="hidden" name="snapshot" value="<?= (int) $restoreForm['snapshot'] ?>">
+            <button type="submit" class="btn btn--primary" data-confirm="Kembalikan snapshot data per <?= e(month_label((string) $restoreForm['as_of'])) ?>? Ia berlaku lagi dengan angka persis seperti saat disimpan.">Kembalikan snapshot ini</button>
+        </form>
+        <p class="muted">Angkanya tidak dihitung ulang. Riwayat pembatalan tetap tercatat di Audit Log.</p>
+    <?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -74,7 +90,7 @@ $meta = $report['meta'] ?? null;
             <label class="sr-only" for="void_reason">Alasan pembatalan</label>
             <input id="void_reason" class="input" type="text" name="reason" minlength="5" maxlength="255" required placeholder="Alasan pembatalan (wajib), mis. ada transaksi yang terlewat">
         </div>
-        <button type="submit" class="btn btn--danger" data-confirm="Batalkan snapshot data per <?= e(month_label((string) $voidForm['as_of'])) ?>? Snapshot tidak dihapus: ia ditandai DIBATALKAN beserta alasan Anda, dan tidak bisa dibatalkan lagi atau dikembalikan.">Batalkan snapshot ini</button>
+        <button type="submit" class="btn btn--danger" data-confirm="Batalkan snapshot data per <?= e(month_label((string) $voidForm['as_of'])) ?>? Snapshot tidak dihapus: ia ditandai DIBATALKAN beserta alasan Anda, dan bisa dikembalikan lagi oleh Superadmin.">Batalkan snapshot ini</button>
     </form>
     <p class="muted">Pembatalan tidak menghapus apa pun dan tidak mengubah saldo, kas, atau transaksi. Setelahnya, data bulan yang sama boleh ditetapkan ulang sebagai snapshot baru.</p>
 </div>

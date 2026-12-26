@@ -98,6 +98,8 @@ final class ReportController extends BaseController
             'basePath'  => '/laporan/bagihasil',
             'snapshotForm' => Gate::allows($user, 'profit.snapshot') && ($report['meta']['source'] ?? '') === \App\Services\ProfitReport::SOURCE_LIVE && $asOf !== null && ($report['meta']['window'] ?? null) === null
                 ? ['period' => $f['period'], 'as_of' => $asOf, 'exists' => $exists] : null,
+            'restoreForm' => Gate::allows($user, 'profit.snapshot') && ($report['meta']['source'] ?? '') === \App\Services\ProfitReport::SOURCE_SNAPSHOT && ($report['meta']['voided'] ?? null) !== null
+                ? ['period' => $f['period'], 'snapshot' => (int) $report['meta']['snapshot_id'], 'as_of' => $asOf, 'exists' => $exists] : null,
             'voidForm' => Gate::allows($user, 'profit.snapshot') && ($report['meta']['source'] ?? '') === \App\Services\ProfitReport::SOURCE_SNAPSHOT && ($report['meta']['voided'] ?? null) === null
                 ? ['period' => $f['period'], 'snapshot' => (int) $report['meta']['snapshot_id'], 'as_of' => $asOf] : null,
         ]);
@@ -163,6 +165,25 @@ final class ReportController extends BaseController
         }
         \App\Core\Session::flash('success', 'Snapshot dibatalkan. Datanya tetap tersimpan sebagai riwayat; bulan data yang sama kini boleh ditetapkan ulang.');
         return $this->redirect($back);
+    }
+
+    /** Kembalikan snapshot yang dibatalkan (hanya Superadmin). @param array<string,string> $params */
+    public function bagihasilSnapshotRestore(Request $request, array $params = []): Response
+    {
+        $user     = Auth::user();
+        $period   = (int) ($request->post['periode'] ?? 0);
+        $snapshot = (int) ($request->post['snapshot'] ?? 0);
+        $valid    = array_column(ReportService::periods(), 'id');
+        if (!in_array($period, $valid, true) || $snapshot <= 0) {
+            $this->abort(404);
+        }
+        try {
+            \App\Services\ProfitReport::restoreSnapshot($request, $user, $period, $snapshot);
+            \App\Core\Session::flash('success', 'Snapshot dikembalikan dan berlaku lagi.');
+        } catch (\App\Services\RuleViolation $e) {
+            \App\Core\Session::flash('danger', implode(' ', $e->errors));
+        }
+        return $this->redirect('/laporan/bagihasil?periode=' . $period . '&snapshot=' . $snapshot);
     }
 
     /** Pilih anggota untuk kartu anggota. @param array<string,string> $params */

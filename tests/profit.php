@@ -107,10 +107,10 @@ $instB = loan(2, 1000000, 5, 100000, $mo[7], '2027-07-05', [$mo[8], $mo[9], $mo[
 /*
  * Hitungan tangan. Rencana: A bayar bulan 8 (bunga 20.000); B bayar bulan 8..12 (bunga 20.000 tiap bulan).
  *   bunga diterima: bln8 = 40.000, bln9..12 = 20.000. Pool bulan k memakai bunga bulan k+1 (40% penabung, 40% peminjam):
- *   k=7: 40.000 -> 16.000 + 16.000 | k=8..11: 20.000 -> 8.000 + 8.000 (k=10 pool penabung tidak dibagikan di mode Excel)
+ *   k=7: 40.000 -> 16.000 + 16.000 | k=8..11: 20.000 -> 8.000 + 8.000 (termasuk k=10 = Desember)
  * MODE EXCEL:
- *   penabung: pool dibagikan 16.000+8.000+8.000+8.000 = 40.000 (k=10 hilang 8.000): X 25% = 10.000, Y 75% = 30.000
- *             setelah cadangan 5%: X 9.500, Y 28.500
+ *   penabung: pool dibagikan 16.000+8.000+8.000+8.000+8.000 = 48.000: X 25% = 12.000, Y 75% = 36.000
+ *             setelah cadangan 5%: X 11.400, Y 34.200
  *   peminjam (k>=4 dasar SISA BUNGA): akhir bulan 7: A 20.000, B 100.000 -> A 1/6, B 5/6 dari 16.000 = 2.666,67 / 13.333,33
  *             k=8: A lunas, B 100%: 8.000; k=9..11: B 8.000 -> A 2.666,67; B 13.333,33 + 32.000 = 45.333,33
  *             setelah cadangan: A 2.533 (2.533,33), B 43.067 (43.066,67)
@@ -123,8 +123,8 @@ $ex = ProfitShare::compute($period, true);
 $core = static fn (array $ms): array => array_map(static fn (array $m): array => array_intersect_key($m, array_flip(['saver', 'borrower', 'saver_gross', 'borrower_gross', 'reserve_exempt'])), $ms);
 $no = ProfitShare::compute($period, false);
 check('mode Excel: bendera mode, pool total = 80% x bunga (96.000)', $ex['excel'] === true && $no['excel'] === false && abs($ex['interest_pool'] - 96000.0) < 0.001 && abs($no['interest_pool'] - 96000.0) < 0.001);
-check('mode Excel: pool penabung siklus ke-10 (Desember) tidak dibagikan (8.000 tersisa); mode normal membagi semuanya', abs($ex['undistributed'] - 8000.0) < 0.001 && abs($no['undistributed']) < 0.001);
-check('mode Excel: bagi hasil penabung X 9.500 dan Y 28.500', $ex['members'][1]['saver'] === 9500 && $ex['members'][2]['saver'] === 28500);
+check('mode Excel: pool penabung siklus ke-10 (Desember) ikut dibagikan; tidak ada sisa di kedua mode', abs($ex['undistributed']) < 0.001 && abs($no['undistributed']) < 0.001);
+check('mode Excel: bagi hasil penabung X 11.400 dan Y 34.200', $ex['members'][1]['saver'] === 11400 && $ex['members'][2]['saver'] === 34200);
 check('mode Excel: dasar peminjam sisa BUNGA mulai Juni (A 2.533, B 43.067); BUKAN sisa pokok (8.000/40.000)', $ex['members'][1]['borrower'] === 2533 && $ex['members'][2]['borrower'] === 43067);
 check('mode normal (aturan Q8): penabung X 11.400 Y 34.200; peminjam A 7.600 B 38.000', $no['members'][1]['saver'] === 11400 && $no['members'][2]['saver'] === 34200 && $no['members'][1]['borrower'] === 7600 && $no['members'][2]['borrower'] === 38000);
 check('mode Excel: jumlah dibagikan + tak terbagi = pool (tidak ada rupiah hilang)', abs(array_sum(array_map(static fn (array $m): float => $m['saver_gross'] + $m['borrower_gross'], $ex['members'])) + $ex['undistributed'] - 96000.0) < 0.001);
@@ -158,13 +158,13 @@ check('alat: --list menampilkan penyesuaian dengan nama, pokok, bulan, dan jumla
 
 /*
  * Rencana B digeser: bulan 8 -220.000, bulan 9 +220.000 -> bunga bln8 = 20.000, bln9 = 40.000; bunga bulan 10..12 = 20.000
- *   pool: k=7: 20.000 (8.000+8.000) | k=8: 40.000 (16.000+16.000) | k=9: 8.000+8.000 | k=10: penabung hilang 8.000, peminjam 8.000 | k=11: 8.000+8.000
- *   penabung terbagi 8.000+16.000+8.000+8.000 = 40.000 -> X 9.500, Y 28.500 (tetap)
+ *   pool: k=7: 20.000 (8.000+8.000) | k=8: 40.000 (16.000+16.000) | k=9: 8.000+8.000 | k=10: 8.000+8.000 | k=11: 8.000+8.000
+ *   penabung terbagi 8.000+16.000+8.000+8.000+8.000 = 48.000 -> X 11.400, Y 34.200 (tetap)
  *   peminjam: akhir bln7 A 20.000 vs B 100.000: A 1/6 x 8.000 = 1.333,33; B 6.666,67; k=8: B 100% (A lunas) 16.000; k=9..11: 8.000 x 3
  *   A 1.333,33 -> 1.267; B 6.666,67 + 16.000 + 24.000 = 46.666,67 -> 44.333
  */
 $adj = ProfitShare::compute($period, true);
-check('penyesuaian: rencana B digeser memengaruhi mode Excel (A 1.267, B 44.333; penabung tetap 9.500 / 28.500)', $adj['members'][1]['borrower'] === 1267 && $adj['members'][2]['borrower'] === 44333 && $adj['members'][1]['saver'] === 9500 && $adj['members'][2]['saver'] === 28500 && abs($adj['undistributed'] - 8000.0) < 0.001);
+check('penyesuaian: rencana B digeser memengaruhi mode Excel (A 1.267, B 44.333; penabung tetap 11.400 / 34.200)', $adj['members'][1]['borrower'] === 1267 && $adj['members'][2]['borrower'] === 44333 && $adj['members'][1]['saver'] === 11400 && $adj['members'][2]['saver'] === 34200 && abs($adj['undistributed']) < 0.001);
 check('penyesuaian: mode normal tidak memakai penyesuaian', ProfitShare::compute($period, false)['members'] === $noAfter['members']);
 
 $bad = static fn (array $over) => $write([array_merge($item, $over)]);

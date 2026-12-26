@@ -142,9 +142,9 @@ $v0 = ProfitConfig::versions();
 check('awal: satu versi berlaku sejak awal, tiga komponen tetap 40 / 40 / 20 (disalin dari Pengaturan)', count($v0) === 1 && $v0[0]['effective_from'] === '2000-01-01'
     && array_column($v0[0]['items'], 'pct', 'code') === ['PENABUNG' => 4000, 'PEMINJAM' => 4000, 'SHU' => 2000] && array_sum(array_column($v0[0]['items'], 'pct')) === 10000);
 $base = ProfitShare::compute($period, true, true);
-check('awal: angka bagi hasil TIDAK berubah oleh migrasi (pool 96.000, tak terbagi 8.000; X 9.500 + 2.533; Y 28.500 + 43.067)',
-    (int) round($base['interest_pool']) === 96000 && (int) round($base['undistributed']) === 8000 && $base['members'][1]['saver'] === 9500 && $base['members'][1]['borrower'] === 2533
-    && $base['members'][2]['saver'] === 28500 && $base['members'][2]['borrower'] === 43067);
+check('awal: angka bagi hasil TIDAK berubah oleh migrasi (pool 96.000, tak terbagi 0; X 11.400 + 2.533; Y 34.200 + 43.067)',
+    (int) round($base['interest_pool']) === 96000 && (int) round($base['undistributed']) === 0 && $base['members'][1]['saver'] === 11400 && $base['members'][1]['borrower'] === 2533
+    && $base['members'][2]['saver'] === 34200 && $base['members'][2]['borrower'] === 43067);
 check('awal: total sumber 120.000 dan pembagian ke komponen: penabung 48.000, peminjam 48.000, Kas SHU 24.000', (int) round($base['total_interest']) === 120000
     && (int) round($base['funds']['PENABUNG']) === 48000 && (int) round($base['funds']['PEMINJAM']) === 48000 && (int) round($base['funds']['SHU']) === 24000);
 

@@ -66,7 +66,8 @@ ditutup. Logikanya di `services/MonthClose.php`; saldo "akhir bulan lalu" di pem
 ## Formulir cetak
 Dari **Laporan Per Anggota** (kartu anggota, atau tombol "Cetak semua formulir" untuk satu regu/semua anggota):
 **Rekap Pinjaman** dan **Tabungan Hari Raya**, A4 tegak, mengikuti formulir Excel koperasi. Bagi hasil di formulir
-tabungan adalah *perkiraan* yang angkanya sama persis dengan Excel koperasi (`services/ProfitShare.php`: tiap pinjaman
+tabungan adalah *perkiraan* yang angkanya mengikuti Excel koperasi, kecuali bagi hasil penabung Desember yang di sini
+ikut dibagikan (`services/ProfitShare.php`: tiap pinjaman
 dianggap dibayar sesuai jadwal; penyesuaian bendahara dicatat lewat `php database/tools/plan_adjust.php`); belum
 dikurangi sisa pinjaman. Nyalakan "Background graphics" di kotak cetak peramban agar warna kepala tabel ikut.
 

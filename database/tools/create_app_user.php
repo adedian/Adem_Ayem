@@ -49,6 +49,10 @@ try {
         $grants[$t] = in_array($t, $insertOnly, true) ? 'SELECT, INSERT'
             : (in_array($t, $readOnly, true) ? 'SELECT' : 'SELECT, INSERT, UPDATE, DELETE');
     }
+    // Superadmin boleh mengembalikan snapshot yang dibatalkan (trigger 028 tetap menolak DELETE lain).
+    if (isset($grants['profit_share_snapshot_voids'])) {
+        $grants['profit_share_snapshot_voids'] = 'SELECT, INSERT, DELETE';
+    }
     foreach ($views as $v) {
         $grants[$v] = 'SELECT';
     }

@@ -454,9 +454,9 @@ check('izin: hanya Superadmin (HEAD) yang punya transaction.validate; Admin (ket
 // ---- Laporan (Phase 12): hanya baca; unduhan hanya report.export ----
 $repRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/laporan')));
 $canOf = static fn (array $r): array => array_values(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:')));
-check('struktur: 18 route laporan: 16 GET (auth + tepat satu can:, termasuk halaman induk) dan 2 POST (tetapkan dan batalkan snapshot bagi hasil)', count($repRoutes) === 18 && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'GET' && in_array('auth', $r['middleware'], true) && count(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === 1)) === 16
-    && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 2);
-check('struktur: satu-satunya route laporan yang mengubah data (tetapkan dan batalkan snapshot bagi hasil) HANYA can:profit.snapshot dan hanya HEAD yang punya izinnya', (function () use ($repRoutes, $canOf): bool {
+check('struktur: 19 route laporan: 16 GET (auth + tepat satu can:, termasuk halaman induk) dan 3 POST (tetapkan, batalkan, dan kembalikan snapshot bagi hasil)', count($repRoutes) === 19 && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'GET' && in_array('auth', $r['middleware'], true) && count(array_filter($r['middleware'], static fn (string $m): bool => str_starts_with($m, 'can:'))) === 1)) === 16
+    && count(array_filter($repRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 3);
+check('struktur: satu-satunya route laporan yang mengubah data (tetapkan, batalkan, dan kembalikan snapshot bagi hasil) HANYA can:profit.snapshot dan hanya HEAD yang punya izinnya', (function () use ($repRoutes, $canOf): bool {
     $posts = 0;
     foreach ($repRoutes as $r) {
         if ($r['method'] === 'POST') {
@@ -466,7 +466,7 @@ check('struktur: satu-satunya route laporan yang mengubah data (tetapkan dan bat
             }
         }
     }
-    return $posts === 2;
+    return $posts === 3;
 })() && Gate::allows(['roles' => ['HEAD']], 'profit.snapshot') && !Gate::allows(['roles' => ['KETUA_REGU']], 'profit.snapshot') && !Gate::allows(['roles' => ['ANGGOTA']], 'profit.snapshot'));
 $expRoutes = array_values(array_filter($guard->all(), static fn (array $r): bool => str_starts_with($r['regex'], '#^/biaya')));
 check('struktur: 8 route Biaya (4 GET: daftar, baru, rincian, ubah; 4 POST), SEMUA auth; 6 route hanya can:expense.manage dan 2 GET baca (daftar, rincian) can:expense.manage|expense.view; hanya Superadmin (HEAD) punya expense.manage yang punya izinnya, dan HEAD (selain mencatat transaksi) punya transaction.create', count($expRoutes) === 8 && count(array_filter($expRoutes, static fn (array $r): bool => $r['method'] === 'POST')) === 4

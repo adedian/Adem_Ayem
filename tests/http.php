@@ -2612,6 +2612,20 @@ check('batal/web: sesudah batal, penetapan ulang tersedia lagi dan daftar sumber
 $re = $post($sh, '/laporan/bagihasil/snapshot', ['periode' => '1', 'note' => 'Ulang setelah batal']);
 check('batal/web: penetapan ulang berhasil (2 snapshot, 1 batal) dan tidak bisa digandakan lagi', $re['status'] === 302 && $count('SELECT COUNT(*) FROM profit_share_snapshots') === 2 && $has($sh->get($loc($post($sh, '/laporan/bagihasil/snapshot', ['periode' => '1']))), 'sudah ada') && $count('SELECT COUNT(*) FROM profit_share_snapshots') === 2);
 
+$kUrl = '/laporan/bagihasil/snapshot/kembalikan';
+$newSnap = (int) $count('SELECT MAX(id) FROM profit_share_snapshots');
+$kData = ['periode' => '1', 'snapshot' => (string) $snapId];
+check('kembalikan/web: tombol hanya untuk Superadmin; selama ada snapshot lain yang berlaku hanya penjelasan', !$has($sh->get('/laporan/bagihasil?periode=1&snapshot=' . $snapId), 'Kembalikan snapshot ini') && $has($sh->last, 'belum bisa dikembalikan') && !$has($sa->get('/laporan/bagihasil?periode=1&snapshot=' . $snapId), 'belum bisa dikembalikan'));
+$post($sh, $voidUrl, ['periode' => '1', 'snapshot' => (string) $newSnap, 'reason' => 'Pakai snapshot lama']);
+check('kembalikan/web: Ketua Regu dan Anggota 403', $post($sa, $kUrl, $kData)['status'] === 403 && $post($sm, $kUrl, $kData)['status'] === 403 && $count('SELECT COUNT(*) FROM profit_share_snapshot_voids') === 2);
+$kBefore = $sh->get('/laporan/bagihasil?periode=1&snapshot=' . $snapId);
+$kr = $post($sh, $kUrl, $kData);
+$kAfter = $sh->get($loc($kr));
+check('kembalikan/web: Superadmin mengembalikan; berlaku lagi, tombol batal muncul lagi, tercatat di audit', $has($kBefore, 'Kembalikan snapshot ini') && $kr['status'] === 302 && $has($kAfter, 'Snapshot dikembalikan') && $has($kAfter, 'Snapshot ditetapkan') && $has($kAfter, 'Batalkan snapshot ini') && $count('SELECT COUNT(*) FROM profit_share_snapshot_voids') === 1 && $audits('PROFIT_SNAPSHOT_RESTORED') === 1);
+// kembali ke keadaan semula untuk tes pencairan: snapshot terbaru yang berlaku, yang lama batal
+$post($sh, $voidUrl, ['periode' => '1', 'snapshot' => (string) $snapId, 'reason' => 'Selesai uji kembalikan']);
+$post($sh, $kUrl, ['periode' => '1', 'snapshot' => (string) $newSnap]);
+
 // -- Pencairan Akhir (web)
 $pcPaths = ['/pencairan', '/pencairan/baru'];
 check('pencairan/izin: Ketua Regu dan Anggota 403 di semua halaman dan aksi; tamu dialihkan ke login', (function () use ($sa, $sm, $pcPaths, $post): bool {

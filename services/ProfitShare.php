@@ -21,15 +21,16 @@ use App\Core\Database;
  *
  * Dua mode (konstanta FOLLOW_EXCEL):
  *
- * 1) FOLLOW_EXCEL = true (dipakai, atas permintaan pemilik): angkanya SAMA PERSIS dengan sheet Excel koperasi
+ * 1) FOLLOW_EXCEL = true (dipakai, atas permintaan pemilik): angkanya mengikuti sheet Excel koperasi
  *    "3-REKAP TABUNGAN+bunga" dan "7-BAGI HASIL PINJAMAN" (dibuktikan untuk 57 anggota, selisih 0 rupiah):
  *      - pembayaran = RENCANA: tiap pinjaman dianggap dibayar (pokok + bunga) / tenor mulai bulan sesudah pencairan,
  *        tanpa melihat pembayaran nyata (Excel mengetik rencana itu; Bu Parmi yang belum membayar tetap dianggap membayar),
  *        ditambah penyesuaian bendahara di loan_plan_adjustments;
  *      - dasar peminjam: sisa POKOK sampai Mei, lalu sisa BUNGA mulai Juni (Excel berganti dasar tanpa alasan tertulis);
- *      - bagi hasil penabung bulan Desember tidak dibagikan (Excel membiarkannya 0; bagian itu tak diberikan ke siapa pun).
  *    Kejanggalan di atas sengaja dipertahankan agar angka sama dengan Excel; hubungannya dengan periode ini saja
- *    (siklus ke-4 = Juni, ke-10 = Desember pada Mar 2026 - Feb 2027).
+ *    (siklus ke-4 = Juni pada Mar 2026 - Feb 2027).
+ *    SATU pengecualian (keputusan koperasi, 26 Des 2026): bagi hasil penabung bulan Desember IKUT dibagikan, padahal di Excel 0.
+ *    Snapshot yang dibuat sebelum tanggal itu tetap menyimpan angka lama.
  *
  * 2) FOLLOW_EXCEL = false: aturan Q8 apa adanya (dasar sisa pokok sepanjang tahun, semua pool terbagi, pembayaran nyata
  *    ditambah proyeksi sisa jadwal untuk bulan yang belum terjadi). Perhitungan ini dipertahankan dan diuji.
@@ -38,7 +39,6 @@ final class ProfitShare
 {
     public const FOLLOW_EXCEL = true;
     private const EXCEL_BASIS_SWITCH_CYCLE = 4;    // siklus ke-4 (Juni): dasar peminjam berganti ke sisa bunga
-    private const EXCEL_SKIP_SAVER_CYCLE = 10;     // siklus ke-10 (Desember): pool penabung tidak dibagikan
 
     /**
      * $detail = true menambahkan rincian per siklus (untuk Report Pembagian Bunga): 'cycles' (bunga bulan itu, pool, jumlah dasar)
@@ -224,7 +224,7 @@ final class ProfitShare
             foreach ($out as $o) {
                 $sumB += $o[$k] ?? 0.0;
             }
-            $saverPaid = $sumS > 0 && !($excel && $k === self::EXCEL_SKIP_SAVER_CYCLE);
+            $saverPaid = $sumS > 0;
             $borrowerPaid = $sumB > 0;
             if ($detail) {
                 $cycles[$k] = [

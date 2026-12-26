@@ -87,6 +87,7 @@ final class Audit
         'REPORT_EXPORTED'     => ['Laporan diunduh', 'laporan'],
         'PROFIT_SNAPSHOT_CREATED' => ['Snapshot bagi hasil ditetapkan', 'laporan'],
         'PROFIT_SNAPSHOT_VOIDED' => ['Snapshot bagi hasil dibatalkan', 'laporan', 'keamanan'],
+        'PROFIT_SNAPSHOT_RESTORED' => ['Snapshot bagi hasil dikembalikan', 'laporan', 'keamanan'],
         'EXPENSE_CREATED'     => ['Biaya dicatat', 'transaksi'],
         'EXPENSE_UPDATED'     => ['Biaya diubah', 'transaksi'],
         'EXPENSE_SUBMITTED'   => ['Biaya diajukan', 'transaksi'],
