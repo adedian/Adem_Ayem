@@ -17,7 +17,7 @@ final class Validation
      * Transaksi yang menunggu validasi (terlama dulu), beserta penilaian kewenangan pengguna ini per baris.
      *
      * @param array{id?:int,roles?:array<int,string>,member_id?:?int} $user
-     * @param array{type?:string,member?:int,q?:string} $filters
+     * @param array{type?:string,member?:int,creator?:int,q?:string} $filters creator = pengaju (Ketua Regu yang mencatat)
      * @return array{rows:array<int,array<string,mixed>>,pager:array<string,int>,byType:array<string,array{n:int,sum:int}>}
      */
     public static function queue(array $user, array $filters, int $page): array
@@ -33,6 +33,10 @@ final class Validation
         if ((int) ($filters['member'] ?? 0) > 0) {
             $where[]  = 't.member_id = ?';
             $params[] = (int) $filters['member'];
+        }
+        if ((int) ($filters['creator'] ?? 0) > 0) {
+            $where[]  = 't.created_by = ?';
+            $params[] = (int) $filters['creator'];
         }
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
@@ -58,6 +62,21 @@ final class Validation
         }
         unset($r);
         return ['rows' => $rows, 'pager' => $pager, 'byType' => $byType];
+    }
+
+    /**
+     * Pengaju yang punya transaksi menunggu validasi, untuk saringan antrean.
+     * @return array<int,array{id:int,name:string,n:int}>
+     */
+    public static function pendingCreators(): array
+    {
+        return array_map(
+            static fn (array $r): array => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'n' => (int) $r['n']],
+            Database::select(
+                "SELECT u.id, u.name, COUNT(*) AS n FROM transactions t JOIN users u ON u.id = t.created_by
+                 WHERE t.status = 'MENUNGGU_VALIDASI' AND t.deleted_at IS NULL GROUP BY u.id, u.name ORDER BY u.name, u.id"
+            )
+        );
     }
 
     /**

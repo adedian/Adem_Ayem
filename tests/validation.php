@@ -391,6 +391,20 @@ check('antrean: Purwati melihat transaksi buatannya sendiri sebagai bisa disetuj
 })());
 check('antrean: filter jenis dan pencarian (nomor dokumen, nama anggota) dan wildcard harfiah', Validation::queue($head, ['type' => 'PENCAIRAN_PINJAMAN'], 1)['pager']['total'] === 0 && Validation::queue($head, ['type' => 'SIMPANAN'], 1)['pager']['total'] >= 2
     && Validation::queue($head, ['q' => trx($pwPending)['doc_no']], 1)['pager']['total'] === 1 && Validation::queue($head, ['q' => 'Anggota Alfa'], 1)['pager']['total'] >= 1 && Validation::queue($head, ['q' => '%'], 1)['pager']['total'] === 0 && Validation::queue($head, ['q' => "' OR '1'='1"], 1)['pager']['total'] === 0);
+check('antrean: filter pengaju (ketua regu) hanya baris buatannya; daftar pengaju dan jumlahnya cocok dengan antrean', (function () use ($head): bool {
+    $creators = Validation::pendingCreators();
+    if ($creators === []) {
+        return false;
+    }
+    foreach ($creators as $c) {
+        $r = Validation::queue($head, ['creator' => $c['id']], 1);
+        if ($r['pager']['total'] !== $c['n'] || array_unique(array_map(static fn (array $x): int => (int) $x['created_by'], $r['rows'])) !== [$c['id']]) {
+            return false;
+        }
+    }
+    return array_sum(array_column($creators, 'n')) === (int) one("SELECT COUNT(*) FROM transactions WHERE status = 'MENUNGGU_VALIDASI' AND deleted_at IS NULL")
+        && Validation::queue($head, ['creator' => 999999], 1)['pager']['total'] === 0;
+})());
 check('antrean: ringkasan per jenis memuat jumlah dan nilai', Validation::summary()['SIMPANAN']['n'] === (int) one("SELECT COUNT(*) FROM transactions WHERE type = 'SIMPANAN' AND status = 'MENUNGGU_VALIDASI'") && Validation::summary()['SIMPANAN']['sum'] === (int) one("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE type = 'SIMPANAN' AND status = 'MENUNGGU_VALIDASI'"));
 $pdo->exec("INSERT INTO transaction_validations (transaction_id, from_status, to_status, actor_user_id, note) VALUES ({$sv1}, 'MENUNGGU_VALIDASI', 'DISETUJUI', NULL, 'impor historis')");
 $dec = Validation::decisions([], 1);

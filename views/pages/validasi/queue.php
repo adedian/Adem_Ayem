@@ -14,6 +14,15 @@
 
     <form class="toolbar" method="get" action="<?= e(url('/validasi')) ?>">
         <?= \App\Core\View::include('partials/member-filter', ['p' => ['value' => (int) $filters['member']]]) ?>
+        <div>
+            <label class="sr-only" for="pengaju">Ketua Regu yang mengajukan</label>
+            <select id="pengaju" class="input" name="pengaju">
+                <option value="">Semua ketua regu / pengaju</option>
+                <?php foreach ($creators as $c): ?>
+                    <option value="<?= (int) $c['id'] ?>"<?= $filters['creator'] === $c['id'] ? ' selected' : '' ?>><?= e($c['name']) ?> (<?= (int) $c['n'] ?> transaksi)</option>
+                <?php endforeach; ?>
+            </select>
+        </div>
         <div class="toolbar__search">
             <label class="sr-only" for="q">Nomor dokumen</label>
             <input id="q" class="input" type="search" name="q" value="<?= e($filters['q']) ?>" placeholder="Cari nomor dokumen" maxlength="60">
@@ -28,7 +37,7 @@
             </select>
         </div>
         <button type="submit" class="btn btn--secondary">Cari</button>
-        <?php if ($filters['q'] !== '' || $filters['type'] !== ''): ?><a class="btn btn--link" href="<?= e(url('/validasi')) ?>">Atur ulang</a><?php endif; ?>
+        <?php if ($filters['q'] !== '' || $filters['type'] !== '' || $filters['member'] > 0 || $filters['creator'] > 0): ?><a class="btn btn--link" href="<?= e(url('/validasi')) ?>">Atur ulang</a><?php endif; ?>
     </form>
 
     <?php if (!empty($bulkResult)): ?>
@@ -75,6 +84,6 @@
         </table>
     </div>
     </form>
-    <?= \App\Core\View::include('partials/pagination', ['pager' => $pager, 'basePath' => '/validasi', 'query' => ['q' => $filters['q'], 'jenis' => $filters['type']]]) ?>
+    <?= \App\Core\View::include('partials/pagination', ['pager' => $pager, 'basePath' => '/validasi', 'query' => ['q' => $filters['q'], 'jenis' => $filters['type'], 'anggota' => $filters['member'] ?: '', 'pengaju' => $filters['creator'] ?: '']]) ?>
     <?php endif; ?>
 </section>

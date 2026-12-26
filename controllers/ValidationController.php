@@ -23,7 +23,7 @@ final class ValidationController extends BaseController
     public function queue(Request $request, array $params = []): Response
     {
         $user    = Auth::user();
-        $filters = ['type' => $request->queryStr('jenis'), 'member' => max(0, (int) $request->queryStr('anggota')), 'q' => clean_text($request->query['q'] ?? '')];
+        $filters = ['type' => $request->queryStr('jenis'), 'member' => max(0, (int) $request->queryStr('anggota')), 'creator' => max(0, (int) $request->queryStr('pengaju')), 'q' => clean_text($request->query['q'] ?? '')];
         $result  = Validation::queue($user, $filters, (int) ($request->query['page'] ?? 1));
 
         return $this->view($request, 'validasi/queue', [
@@ -32,6 +32,7 @@ final class ValidationController extends BaseController
             'pager'      => $result['pager'],
             'byType'     => $result['byType'],
             'filters'    => $filters,
+            'creators'   => Validation::pendingCreators(),
             'types'      => Transaction::TYPE_LABELS,
             'cash'       => ValidationService::cash(),
             'bulkResult' => Session::pull('bulk_result'),
