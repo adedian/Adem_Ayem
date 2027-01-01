@@ -33,9 +33,11 @@ foreach ($report['columns'] as $c) {
     $fit[$c['key']] = $max <= 18;
 }
 $cls = static fn (array $c, bool $isNum, array $fit): string => $isNum ? ' class="num"' : (!empty($fit[$c['key']]) ? ' class="fit"' : '');
+// Rekap per anggota: di ponsel yang menempel saat digeser adalah NAMA, bukan nomor anggota.
+$person = ($report['columns'][0]['label'] ?? '') === 'No. Anggota' && ($report['columns'][1]['label'] ?? '') === 'Nama';
 ?>
 <div class="table-wrap table-wrap--report">
-    <table class="table table--report<?= $band ? ' table--band' : '' ?><?= $wide ? ' table--wide' : '' ?>">
+    <table class="table table--report<?= $band ? ' table--band' : '' ?><?= $wide ? ' table--wide' : '' ?><?= $person ? ' table--person' : '' ?>">
         <thead>
             <tr><?php foreach ($report['columns'] as $c): ?><th<?= $cls($c, $numeric($c), $fit) ?>><?= e($c['label']) ?></th><?php endforeach; ?></tr>
         </thead>

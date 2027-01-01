@@ -13,6 +13,81 @@
         });
     }
 
+    // ---- Pembaruan otomatis (aplikasi terpasang bisa hidup berhari-hari tanpa memuat halaman baru) ----
+    // Versi server diperiksa saat aplikasi dibuka lagi dan tiap 5 menit. Bila berbeda, halaman dimuat ulang sendiri
+    // selama tidak ada isian yang sedang dikerjakan; bila ada, muncul tombol "Perbarui" dan isian tidak disentuh.
+    var versionUrl = script ? script.getAttribute('data-version') : null;
+    var build = script ? script.getAttribute('data-build') : null;
+    var TRIED = 'aa-build-tried';
+    var dirty = false;
+    var pending = null;
+    var lastCheck = Date.now();
+
+    function markDirty(event) {
+        var form = event.target instanceof Element ? event.target.closest('form') : null;
+        if (form && form.method === 'post') { dirty = true; }
+    }
+    document.addEventListener('input', markDirty, true);
+    document.addEventListener('change', markDirty, true);
+
+    /** Sedang mengisi, membaca pesan galat formulir, atau membuka jendela: jangan dimuat ulang tanpa diminta. */
+    function busy() {
+        var focused = document.activeElement;
+        return dirty
+            || !!(focused && focused.matches('input, textarea, select'))
+            || !!document.querySelector('.pvmodal, dialog[open], .field--error, .alert--danger, body.drawer-open');
+    }
+
+    // replace() alih-alih reload(): selalu permintaan GET, tidak pernah mengirim ulang formulir.
+    function refresh() {
+        try { window.sessionStorage.setItem(TRIED, pending); } catch (e) { /* mode privat */ }
+        window.location.replace(window.location.href.split('#')[0]);
+    }
+
+    function offer() {
+        if (document.querySelector('.app-update')) { return; }
+        var bar = document.createElement('div');
+        bar.className = 'app-update';
+        bar.setAttribute('role', 'status');
+        var text = document.createElement('span');
+        text.textContent = 'Versi baru aplikasi tersedia.';
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--sm';
+        button.textContent = 'Perbarui';
+        button.addEventListener('click', refresh);
+        bar.appendChild(text);
+        bar.appendChild(button);
+        document.body.appendChild(bar);
+    }
+
+    function apply() {
+        var tried = null;
+        try { tried = window.sessionStorage.getItem(TRIED); } catch (e) { /* mode privat */ }
+        // Sudah dimuat ulang untuk versi ini tetapi server masih berbeda: cukup tawarkan, jangan berputar terus.
+        if (!busy() && tried !== pending) { refresh(); } else { offer(); }
+    }
+
+    function checkVersion() {
+        if (!versionUrl || !build || !window.fetch || navigator.onLine === false || Date.now() - lastCheck < 30000) { return; }
+        lastCheck = Date.now();
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) { reg.update().catch(function () {}); } });
+        }
+        fetch(versionUrl, { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (data) {
+                if (data && data.build && data.build !== build) { pending = data.build; apply(); }
+            })
+            .catch(function () { /* offline atau hosting membalas halaman lain: dicoba lagi nanti */ });
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { checkVersion(); } else if (pending && !busy()) { refresh(); }
+    });
+    window.addEventListener('pageshow', function (event) { if (event.persisted) { lastCheck = 0; checkVersion(); } });
+    window.setInterval(function () { if (document.visibilityState === 'visible') { checkVersion(); } }, 5 * 60 * 1000);
+
     // ---- Tombol "Coba lagi" di halaman offline ----
     document.addEventListener('click', function (event) {
         var target = event.target;

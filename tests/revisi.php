@@ -449,7 +449,7 @@ check('hapus: transaksi asal yang hidup lagi bisa dikoreksi ulang (pembalik hidu
 
 // periode tertutup
 $closedTrx = approved($head, saving($beta, 4, '111.000'));
-$pdo->exec("UPDATE periods SET status = 'DITUTUP' WHERE id = 1");
+$pdo->exec("UPDATE periods SET status = 'TUTUP' WHERE id = 1");
 $v = violation(fn () => DeletionService::delete(req(), $head, $closedTrx, 'Coba di periode tutup'));
 check('hapus: transaksi DISETUJUI di periode yang sudah ditutup ditolak', $v !== null && str_contains((string) $v['_form'], 'periode') && trx($closedTrx)['deleted_at'] === null);
 $pdo->exec("UPDATE periods SET status = 'AKTIF' WHERE id = 1");

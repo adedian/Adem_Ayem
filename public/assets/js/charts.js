@@ -78,7 +78,7 @@
             options.cutout = '62%';
         } else {
             var valueAxis = { beginAtZero: true, grid: { color: grid }, border: { display: false }, ticks: { color: ink, callback: function (v) { return compact(v); } } };
-            var catAxis = { grid: { display: false }, border: { color: grid }, ticks: { color: ink, autoSkip: false, maxRotation: 0 } };
+            var catAxis = { grid: { display: false }, border: { color: grid }, ticks: { color: ink, autoSkip: false, maxRotation: spec.horizontal ? 0 : 70 } };   // layar sempit: label bulan dimiringkan, tidak ditumpuk
             options.interaction = { mode: 'index', intersect: false, axis: spec.horizontal ? 'y' : 'x' };
             if (spec.horizontal) {
                 options.indexAxis = 'y';

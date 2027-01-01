@@ -8,27 +8,23 @@
     <div class="table-wrap">
         <table class="table table--stack">
             <thead>
-                <tr><th>Kode regu</th><th>Regu</th><th>Kode ketua</th><th>Ketua</th><th>No. Telp</th><th>No. Rekening</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th>Status</th><th></th></tr>
+                <tr><th>Regu</th><th>Ketua</th><th class="num">Anggota</th><th class="num">Saldo tabungan</th><th class="num">Sisa pinjaman</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
             <?php foreach ($teams as $t): ?>
                 <tr>
-                    <td data-label="Kode regu"><code><?= e((string) ($t['team_code'] ?? '')) ?></code></td>
-                    <td data-label="Regu"><strong><?= e($t['name']) ?></strong></td>
-                    <td data-label="Kode ketua"><code><?= e((string) ($t['leader_code'] ?? '')) ?></code></td>
+                    <td data-label="Regu"><div class="leader-cell"><strong><?= e($t['name']) ?></strong><?php if ((string) ($t['team_code'] ?? '') !== ''): ?><span class="leader-cell__row"><span class="leader-cell__label">Kode regu</span> <code><?= e((string) $t['team_code']) ?></code></span><?php endif; ?></div></td>
                     <td data-label="Ketua">
                         <?php if ($t['leader_member_id'] === null): ?>
                             <span class="muted">Belum ada ketua</span>
                         <?php else: ?>
-                            <a href="<?= e(url('/anggota/' . (int) $t['leader_member_id'])) ?>"><?= e($t['leader_name']) ?></a> <span class="muted"><?= e($t['leader_no']) ?></span>
-                        <?php endif; ?>
-                    </td>
-                    <td data-label="No. Telp"><?= ($t['leader_phone'] ?? '') !== '' && $t['leader_phone'] !== null ? e((string) $t['leader_phone']) : '<span class="muted">-</span>' ?></td>
-                    <td data-label="No. Rekening">
-                        <?php if (($t['leader_bank_account_no'] ?? '') !== '' && $t['leader_bank_account_no'] !== null): ?>
-                            <?= e(trim((string) ($t['leader_bank_name'] ?? '') . ' ' . (string) $t['leader_bank_account_no'])) ?>
-                        <?php else: ?>
-                            <span class="muted">-</span>
+                            <div class="leader-cell">
+                                <span><a href="<?= e(url('/anggota/' . (int) $t['leader_member_id'])) ?>"><?= e($t['leader_name']) ?></a> <span class="muted"><?= e($t['leader_no']) ?></span></span>
+                                <?php $tel = trim((string) ($t['leader_phone'] ?? '')); $no = trim((string) ($t['leader_bank_account_no'] ?? '')); $rek = $no === '' ? '' : trim((string) ($t['leader_bank_name'] ?? '') . ' ' . $no); ?>
+                                <span class="leader-cell__row"><span class="leader-cell__label">No. Telp</span> <?= $tel !== '' ? e($tel) : '<span class="muted">-</span>' ?></span>
+                                <span class="leader-cell__row"><span class="leader-cell__label">No. Rekening</span> <?= $rek !== '' ? e($rek) : '<span class="muted">-</span>' ?></span>
+                                <?php if ((string) ($t['leader_code'] ?? '') !== ''): ?><span class="leader-cell__row"><span class="leader-cell__label">Kode ketua</span> <code><?= e((string) $t['leader_code']) ?></code></span><?php endif; ?>
+                            </div>
                         <?php endif; ?>
                     </td>
                     <td data-label="Anggota" class="num"><?= (int) $t['member_count'] ?></td>

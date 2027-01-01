@@ -18,12 +18,6 @@ use App\Services\ReportService;
  */
 final class ReportController extends BaseController
 {
-    /**
-     * Kartu (Rekap Pinjaman, Tabungan Hari Raya, kartu anggota) ditata selebar tablet. Di ponsel peramban menampilkan tata letak
-     * 820 px itu diperkecil proporsional agar muat layar, jadi kartu tidak terpotong dan tampilannya sama dengan di tablet.
-     */
-    private const CARD_VIEWPORT = 'width=820';
-
     /** Halaman induk Laporan: kartu menuju semua laporan yang boleh dibuka akun ini. @param array<string,string> $params */
     public function index(Request $request, array $params = []): Response
     {
@@ -219,7 +213,6 @@ final class ReportController extends BaseController
         }
         return $this->view($request, 'laporan/member', [
             'title'     => 'Laporan · ' . $card['member']['name'],
-            'viewport'  => self::CARD_VIEWPORT,
             'card'      => $card,
             'types'     => Transaction::TYPE_LABELS,
             'kinds'     => \App\Services\SavingService::KIND_LABELS,

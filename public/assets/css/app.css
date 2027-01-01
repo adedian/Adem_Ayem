@@ -166,7 +166,7 @@ code { font-size: .9em; background: var(--brand-50); padding: 1px 5px; border-ra
 .card {
     background: var(--surface); border: 1px solid #d9e5f1;
     border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px;
-    display: grid; gap: 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
 }
 .card__title { font-size: 17px; font-weight: 700; letter-spacing: -.005em; }
 
@@ -481,9 +481,8 @@ textarea.input { resize: vertical; min-height: 84px; }
 @media (max-width: 480px) {
     .topbar .live-dot, .topbar .userchip { display: none; }
 }
-
-/* Tabel bertumpuk (label: nilai) sampai tablet potret: di 641-860px kolom-kolomnya terlalu sempit dan teks terpotong-potong */
-@media (max-width: 860px) {
+/* Tabel bertumpuk (label: nilai) sampai 1240px: dengan menu samping terbuka (tablet mendatar / laptop kecil) kolom-kolomnya terlalu sempit dan tabel harus digeser ke samping (aksi di kanan tersembunyi) */
+@media (max-width: 1240px) {
     .table--stack thead { position: absolute; left: -9999px; }
     .table--stack, .table--stack tbody, .table--stack tr, .table--stack td { display: block; width: 100%; }
     .table--stack tr { padding: 10px 14px; border-bottom: 1px solid var(--line); }
@@ -493,7 +492,7 @@ textarea.input { resize: vertical; min-height: 84px; }
     .table--stack tbody tr:hover td { background: none; }
 }
 /* Tablet potret: kartu baris dua kolom agar label dan nilainya tidak terpisah jauh */
-@media (min-width: 641px) and (max-width: 860px) {
+@media (min-width: 641px) and (max-width: 1240px) {
     .table--stack tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
     .table--stack td { min-width: 0; }
 }
@@ -619,7 +618,7 @@ textarea.input { resize: vertical; min-height: 84px; }
 }
 .alert--info { background: var(--brand-50); color: var(--brand-700); border-color: var(--brand-200); }
 
-.section { display: grid; gap: 14px; }
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .section__title { font-size: 17px; font-weight: 700; letter-spacing: -.005em; }
 
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; }
@@ -1058,7 +1057,7 @@ textarea.input { resize: vertical; min-height: 84px; }
     .dl--contact > div { grid-template-columns: 1fr; gap: 2px; }
 }
 @media (max-width: 640px) {
-    .team-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .team-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .team-card { padding: 12px; }
     .team-card__value { font-size: 17px; }
     .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1069,7 +1068,7 @@ textarea.input { resize: vertical; min-height: 84px; }
     .hero__title { font-size: 19px; }
     .topbar__bell { width: 40px; height: 40px; }
 }
-@media (max-width: 340px) { .team-cards { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .team-cards { grid-template-columns: minmax(0, 1fr); } }   /* ponsel: satu kartu per baris; nominal tidak muat berdampingan */
 
 /* ---------- Jendela cetak (PDF / Excel + pratinjau) ---------- */
 .pvmodal { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; animation: fade .15s ease; }
@@ -1091,7 +1090,11 @@ textarea.input { resize: vertical; min-height: 84px; }
 .pv__head { display: grid; gap: 2px; margin-bottom: 10px; }
 .pv .table--report td:first-child, .pv .table--report th:first-child { position: static; }
 .pv .table-wrap--report { max-height: none; }
-@media (max-width: 640px) { .pvmodal { padding: 0; } .pvmodal__box { max-height: 100dvh; height: 100dvh; border-radius: 0; } .pvmodal__foot .btn { flex: 1 1 120px; } }
+@media (max-width: 640px) {   /* ponsel: lembar yang naik dari bawah dan setinggi isinya (bukan layar penuh yang separuhnya kosong) */
+    .pvmodal { padding: 0; place-items: end stretch; }
+    .pvmodal__box { width: 100%; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+    .pvmodal__foot .btn { flex: 1 1 120px; }
+}
 @media print {
     body.pv-printing .app, body.pv-printing .tabbar, body.pv-printing .toast, body.pv-printing .pvmodal__bar, body.pv-printing .pvmodal__foot, body.pv-printing .pvmodal__scrim { display: none !important; }
     body.pv-printing { padding: 0 !important; background: #fff !important; }
@@ -1372,3 +1375,86 @@ textarea.input { resize: vertical; min-height: 84px; }
 .pvmodal__box--sm { width: min(460px, 100%); }
 
 .check-inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; cursor: pointer; }
+
+/* Data Ketua Regu: nama ketua dengan nomor telepon dan rekening di bawahnya (tanpa menambah kolom tabel) */
+.leader-cell { display: grid; gap: 3px; min-width: 0; }
+.leader-cell__row { display: flex; flex-wrap: nowrap; white-space: nowrap; gap: 2px 8px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.leader-cell__label { color: var(--ink-3); }
+.leader-cell__label::after { content: ":"; }
+@media (max-width: 1240px) { .leader-cell { text-align: right; justify-items: end; } .leader-cell__row { justify-content: flex-end; } }
+
+/* Layar 1241-1400px: sela sel dirapatkan sedikit agar tabel bertumpuk muat tanpa bilah geser */
+@media (min-width: 1241px) and (max-width: 1400px) {
+    .table:not(.table--report) th, .table:not(.table--report) td { padding-left: 9px; padding-right: 9px; }
+}
+@media (min-width: 1241px) and (max-width: 1400px) {
+    .table:not(.table--report) { font-size: 13px; }
+    .table:not(.table--report) th { letter-spacing: .04em; white-space: normal; vertical-align: bottom; }
+}
+
+/* Tabel bertumpuk: warna selang-seling dan hover dipasang pada seluruh kartu baris, bukan pada tiap sel (agar tidak bertambal-tambal) */
+@media (max-width: 1240px) {
+    .table--stack tbody tr:nth-child(even) td, .table--stack tbody tr:hover td { background: transparent; }
+    .table--stack tbody tr:nth-child(even) { background: #f8fbfe; }
+    .table--stack tbody tr:hover { background: #f2f7fc; }
+}
+@media (max-width: 1240px) {
+    /* label di kiri, isi (nama + nomor, angka + satuan) merapat di kanan, bukan tersebar rata */
+    .table--stack td { justify-content: flex-start; gap: 6px; }
+    .table--stack td::before { margin-right: auto; padding-right: 10px; }
+}
+@media (min-width: 641px) and (max-width: 1240px) {
+    /* tablet / laptop kecil: kolom label tetap, isi rata kiri sejajar di bawah satu sama lain */
+    .table--stack td { text-align: left; justify-content: flex-start; gap: 6px; }
+    .table--stack td::before { flex: 0 0 98px; margin-right: 0; padding-right: 0; }
+    .table--stack td > * { min-width: 0; }
+}
+@media (min-width: 641px) and (max-width: 1240px) {
+    .table--stack td:not([data-label])::before { display: none; }
+    .leader-cell { text-align: left; justify-items: start; }
+    .leader-cell__row { justify-content: flex-start; }
+}
+
+/* ---------- Tabel bertumpuk: isi panjang turun baris, tidak boleh mendorong tabel ke samping ---------- */
+@media (max-width: 1240px) {
+    .table--stack td.num { flex-wrap: wrap; row-gap: 2px; }
+    .table--stack tfoot, .table--stack tfoot tr { display: block; width: 100%; }
+    .table--stack tfoot tr { padding: 10px 14px; }
+    .table--stack tfoot th { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 3px 0; border: 0; text-align: right; white-space: normal; }
+    .table--stack tfoot th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+    .table--stack tfoot th[data-label]::before { content: attr(data-label); font-weight: 600; text-align: left; }
+    .table--stack tfoot th:empty { display: none; }
+}
+@media (max-width: 640px) {
+    .table--stack td { flex-wrap: wrap; row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
+    .table--stack td[data-label] { justify-content: flex-end; }   /* isi yang turun baris tetap di kanan, sejajar nilainya */
+    .table--stack td:empty { display: none; }
+    /* "Lihat angka" di bawah grafik: satu kategori per blok, tiap angka satu baris */
+    .chart__table .table thead { position: absolute; left: -9999px; }
+    .chart__table .table, .chart__table .table tbody, .chart__table .table tr, .chart__table .table td { display: block; width: 100%; }
+    .chart__table .table tr { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .chart__table .table tbody tr:last-child { border-bottom: 0; }
+    .chart__table .table td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; text-align: right; }
+    .chart__table .table td:first-child { font-weight: 700; text-align: left; }
+    .chart__table .table td[data-label]::before { content: attr(data-label); color: var(--ink-3); text-align: left; }
+}
+
+/* ---------- Pemberitahuan versi baru (muncul hanya bila ada isian yang tidak boleh dimuat ulang) ---------- */
+.app-update { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 320; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; margin: 0 auto; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--brand-900); color: #fff; font-size: 14px; box-shadow: 0 16px 32px -14px rgba(0, 0, 0, .55); }
+.app-update .btn { flex: none; background: #fff; color: var(--brand-900); }
+@media (max-width: 960px) { .app-update { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+@media print { .app-update { display: none; } }
+
+/* ---------- Tabel laporan di ponsel: rapat supaya lebih banyak kolom terlihat; nama anggota tetap menempel saat digeser ---------- */
+@media screen and (max-width: 640px) {
+    .table--report { font-size: 12px; }
+    .table--report th, .table--report td { padding: 7px 6px; }
+    .table--report th { letter-spacing: 0; }
+    .table--person thead th:first-child, .table--person tbody td:first-child, .table--person tfoot th:first-child { position: static; }
+    .table--person tbody td:nth-child(2) { position: sticky; left: 0; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+    .table--person tbody tr:nth-child(even) td:nth-child(2) { background: #f8fbfe; }
+    .table--person thead th:nth-child(2) { left: 0; z-index: 2; }
+}
+
+/* Tablet potret: nama pengguna dan teks "Realtime" disembunyikan agar judul halaman tidak terpotong (nama ada di Profil) */
+@media (max-width: 860px) { .userchip__text, .live-dot__text { display: none; } .userchip { padding: 4px; } }

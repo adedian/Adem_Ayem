@@ -7,4 +7,4 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="<?= e(config('app.short')) ?>">
-    <script src="<?= e(asset('js/pwa.js')) ?>" data-sw="<?= e(url('/sw.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/pwa.js')) ?>" data-sw="<?= e(url('/sw.js')) ?>" data-version="<?= e(url('/versi')) ?>" data-build="<?= e(app_build()) ?>" defer></script>

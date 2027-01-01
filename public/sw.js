@@ -10,7 +10,7 @@
  */
 'use strict';
 
-var VERSION = 'simpan-pinjam-adem-ayem-v3';
+var VERSION = 'simpan-pinjam-adem-ayem-v4';
 var BASE = new URL(self.registration.scope).pathname;     // mis. "/simpan_pinjam/"
 var OFFLINE = BASE + 'offline';
 var ASSETS = BASE + 'assets/';

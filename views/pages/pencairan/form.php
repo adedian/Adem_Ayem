@@ -74,7 +74,7 @@ $errKeys = array_filter(array_keys($errors), static fn ($k): bool => $k !== '_fo
                 <?php endforeach; ?>
                 </tbody>
                 <tfoot>
-                    <tr><th colspan="3">Jumlah (<?= count($pv['rows']) ?> anggota)</th><th class="num"><?= e(money($sum['savings'])) ?></th><th class="num"><?= e(money($sum['saver'] + $sum['borrower'])) ?></th><th class="num"><?= e(money($sum['loan'])) ?></th><th colspan="4"></th></tr>
+                    <tr><th colspan="3">Jumlah (<?= count($pv['rows']) ?> anggota)</th><th class="num" data-label="Tabungan"><?= e(money($sum['savings'])) ?></th><th class="num" data-label="Bagi hasil"><?= e(money($sum['saver'] + $sum['borrower'])) ?></th><th class="num" data-label="Sisa pinjaman"><?= e(money($sum['loan'])) ?></th><th colspan="4"></th></tr>
                 </tfoot>
             </table>
         </div>

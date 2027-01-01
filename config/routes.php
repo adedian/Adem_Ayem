@@ -254,6 +254,7 @@ return static function (Router $r): void {
     // PWA: manifest dan halaman offline. Publik dan tanpa data (diambil browser/service worker tanpa login).
     $r->get('/manifest.webmanifest', [PwaController::class, 'manifest']);
     $r->get('/offline', [PwaController::class, 'offline']);
+    $r->get('/versi', [PwaController::class, 'version']);   // penanda versi untuk pembaruan otomatis aplikasi terpasang
 
     // Halaman acuan gaya. Hanya hidup bila APP_ENV=local (dicek di controller). Hapus sebelum produksi.
     $r->get('/styleguide', [StyleguideController::class, 'index']);

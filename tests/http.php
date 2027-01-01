@@ -1400,8 +1400,8 @@ foreach (array_diff($repPages, ['/laporan/transaksi']) as $path) {
 }
 check('laporan/akses: Anggota hanya empat laporan dasar; Laporan Transaksi, Pembagian Bunga, per regu, per anggota, dan semua unduhan 403', $okAng && $sm->get('/laporan/transaksi')['status'] === 403 && $sm->get('/laporan/bagihasil')['status'] === 403 && $sm->get('/cetak/transaksi/pdf')['status'] === 403 && $sm->get('/cetak/bagihasil/pdf')['status'] === 403 && $sm->get('/laporan/regu')['status'] === 403 && $sm->get('/laporan/anggota')['status'] === 403 && $sm->get('/laporan/anggota/' . $mid(4))['status'] === 403 && $sm->get('/laporan/simpanan/unduh')['status'] === 403);
 check('laporan/akses: laporan hanya GET (POST tidak ada)', in_array($post($sh, '/laporan/simpanan', [])['status'], [404, 405], true));
-check('laporan/menu: menu Laporan aktif (tanpa penanda "belum dibangun"); kartu per peran ada di halaman Laporan', $has($sh->get('/'), 'href="/laporan"') && !$has($sh->last, 'P12') && $has($sh->get('/laporan'), 'href="/laporan/simpanan"') && $has($sa->get('/'), 'href="/laporan"') && $has($sa->get('/laporan'), 'href="/laporan/anggota"') && !$has($sa->last, 'href="/laporan/regu"')
-    && $has($sm->get('/'), 'href="/laporan"') && $has($sm->get('/laporan'), 'href="/laporan/saldo"') && !$has($sm->last, 'href="/laporan/anggota"'));
+check('laporan/menu: menu Laporan aktif (tanpa penanda "belum dibangun"); kartu per peran ada di halaman Laporan (rekap disembunyikan dari Anggota)', $has($sh->get('/'), 'href="/laporan"') && !$has($sh->last, 'P12') && $has($sh->get('/laporan'), 'href="/laporan/simpanan"') && $has($sa->get('/'), 'href="/laporan"') && $has($sa->get('/laporan'), 'href="/laporan/anggota"') && !$has($sa->last, 'href="/laporan/regu"')
+    && $has($sm->get('/'), 'href="/laporan"') && !$has($sm->get('/laporan'), 'href="/laporan/saldo"') && !$has($sm->last, 'href="/laporan/anggota"'));
 
 // isi dan cakupan
 $simH = $sh->get('/laporan/simpanan');
@@ -1414,7 +1414,7 @@ check('laporan/simpanan: Anggota hanya dirinya, tanpa filter regu', $has($simM, 
 check('laporan/saringan: pemilihan regu hanya untuk Head; Ketua Regu tidak memaksa regu lain lewat URL', $has($simH, 'name="regu"') && !$has($simA, 'name="regu"') && !$has($sa->get('/laporan/simpanan?regu=' . $count("SELECT id FROM team_leaders WHERE name = 'Regu Beta'")), 'Anggota Beta Dua'));
 check('laporan/saringan: nilai ngawur aman (periode, halaman, status, tanggal) dan pencarian tidak menjadi wildcard', $sh->get('/laporan/simpanan?periode=999&page=-5&status=zzz&dari=bukan-tanggal')['status'] === 200 && $sh->get('/laporan/transaksi?page=9999&jenis=x')['status'] === 200 && $has($sh->get('/laporan/simpanan?q=%25'), 'Tidak ada data') && $has($sh->get("/laporan/simpanan?q=%27%20OR%20%271%27%3D%271"), 'Tidak ada data'));
 check('laporan/saringan: isian pencarian dipantulkan sebagai teks (XSS)', !$has($sh->get('/laporan/transaksi?q=' . rawurlencode('<script>alert(1)</script>')), '<script>alert(1)') && $has($sh->last, '&lt;script&gt;alert(1)&lt;/script&gt;'));
-check('laporan/transaksi: default hanya Disetujui; filter jenis dan tanggal; memuat simpanan yang disetujui', $has($sh->get('/laporan/transaksi'), 'Laporan Transaksi') && $has($sh->last, 'Disetujui') && !$has($sh->last, '<td>Menunggu Validasi</td>') && $has($sh->get('/laporan/transaksi?jenis=SIMPANAN&dari=2026-01-01&sampai=2099-01-01&status='), 'Simpanan'));
+check('laporan/transaksi: default hanya Disetujui; filter jenis dan tanggal; memuat simpanan yang disetujui', $has($sh->get('/laporan/transaksi'), 'Laporan Transaksi') && $has($sh->last, 'Disetujui') && !$has($sh->last, '<td>Menunggu Validasi</td>') && $has($sh->get('/laporan/transaksi?jenis=SIMPANAN&dari=2000-01-01&sampai=2099-01-01&status='), 'Tabungan'));
 check('catat/saldo bulan lalu: formulir simpanan memuat tempat saldo di bawah kotak anggota; API konteks catat membawa teks saldo; konteks lihat tidak', $has($sh->get('/transaksi/simpanan/baru'), 'data-mp-balance')
     && $has($sh->get('/api/anggota?konteks=catat&q=a'), 'balance_text') && !$has($sh->get('/api/anggota?konteks=lihat&q=a'), 'balance_text'));
 $svSaldo = $sh->get('/api/anggota/saldo?anggota=' . $mid(2) . '&bulan=1');
@@ -1792,10 +1792,11 @@ $mq = static function (string $src, string $query): string {
 };
 $m960 = $mq($cssSrc, '(max-width: 960px)');
 $m860 = $mq($cssSrc, '(max-width: 860px)');
+$m1240 = $mq($cssSrc, '(max-width: 1240px)');
 check('responsif/css: kolom isi memakai minmax(0,1fr) (anak lebar tidak melebarkan halaman) dan grafik tidak menahan lebar', (bool) preg_match('/\.content \{[^}]*grid-template-columns: minmax\(0, 1fr\)/', $cssSrc) && (bool) preg_match('/\.chart \{[^}]*grid-template-columns: minmax\(0, 1fr\); min-width: 0/s', $cssSrc) && (bool) preg_match('/\.chart__plot \{[^}]*min-width: 0/', $cssSrc));
 check('responsif/css: sidebar menjadi drawer di <=960px dengan scrim', str_contains($m960, '.sidebar') && str_contains($m960, 'translateX(-100%)') && str_contains($m960, 'drawer-open'));
 check('responsif/css: kolom isian 16px di layar sentuh (mencegah zoom otomatis iOS) dan tombol >=44px/40px', (bool) preg_match('/\.input[^{]*\{ font-size: 16px; \}/', $m960) && str_contains($m960, '.btn { min-height: 44px; }') && str_contains($m960, '.btn--sm { min-height: 40px; }'));
-check('responsif/css: tabel bertumpuk sampai 860px (tablet potret), ringkasan pembaca layar tetap', str_contains($m860, '.table--stack td::before { content: attr(data-label)') && str_contains($m860, '.table--stack thead { position: absolute; left: -9999px; }'));
+check('responsif/css: tabel bertumpuk sampai 1240px (tablet dan laptop kecil), ringkasan pembaca layar tetap', str_contains($m1240, '.table--stack td::before { content: attr(data-label)') && str_contains($m1240, '.table--stack thead { position: absolute; left: -9999px; }'));
 check('responsif/css: .table-wrap menggulir ke samping; tombol ikon 44x44; label menu >=12px', (bool) preg_match('/\.table-wrap \{ overflow-x: auto/', $cssSrc) && (bool) preg_match('/\.icon-btn \{[^}]*width: 44px; height: 44px/s', $cssSrc) && (bool) preg_match('/\.nav__label \{[^}]*font-size: 12px/s', $cssSrc));
 $screenCss = (string) preg_replace('#/\*.*?\*/#s', '', $cssSrc);
 while (($printBlock = $mq($screenCss, 'print')) !== '') {
@@ -1848,7 +1849,7 @@ check('keamanan/csrf: token sah lewat header X-CSRF-TOKEN diterima (jalur AJAX):
 
 // -- 13b. Autentikasi: tamu tidak mendapat apa pun dari route mana pun
 $anon = new Browser();
-$publicGet = ['/login', '/health', '/styleguide', '/offline', '/manifest.webmanifest'];
+$publicGet = ['/login', '/health', '/styleguide', '/offline', '/manifest.webmanifest', '/versi'];
 $leak = [];
 foreach ($routeList['GET'] ?? [] as $p) {
     if (in_array($p, $publicGet, true)) {
@@ -2305,7 +2306,6 @@ check('revisi/hapus: Superadmin tanpa token CSRF = 419 dan tanpa alasan ditolak;
     $roleBrowsers['HEAD']->post('/transaksi/' . $newId . '/hapus', ['reason' => 'uji'], false)['status'] === 419
     && in_array($roleBrowsers['HEAD']->post('/transaksi/' . $newId . '/hapus', ['reason' => ''])['status'], [302, 422], true)
     && $delRow() === $delBefore);
-$roleBrowsers['HEAD']->get('/profil');
 // hapus satu baris Riwayat Penghapusan: hanya Superadmin; baris contoh disisipkan langsung (tanpa menyentuh transaksi asli)
 $pdo->exec("INSERT INTO transaction_deletions (transaction_id, trx_no, doc_no, type, amount, trx_date, status_before, root_id, reason, deleted_by_name)
             VALUES (990001, 'T-UJI-LOG', 'UJI-LOG-1', 'SIMPANAN', 1000, CURDATE(), 'DIBATALKAN', 990001, 'Uji hapus riwayat', 'Uji')");
@@ -2324,6 +2324,7 @@ check('revisi/hapus-riwayat: tanpa token CSRF = 419 dan baris utuh; dengan token
     $roleBrowsers['HEAD']->post('/transaksi/dihapus/' . $logId . '/hapus', [], false)['status'] === 419 && $logCount() === 1
     && $roleBrowsers['HEAD']->post('/transaksi/dihapus/' . $logId . '/hapus', [])['status'] === 302 && $logCount() === 0
     && $count("SELECT COUNT(*) FROM audit_logs WHERE action = 'DELETION_LOG_PURGED' AND reference_no = 'UJI-LOG-1'") === 1);
+$roleBrowsers['HEAD']->get('/profil');
 check('revisi/cetak: Superadmin mendapat PDF asli (berkas %PDF, unduhan); jenis laporan ngawur 404',
     ($pdfR = $roleBrowsers['HEAD']->get('/cetak/transaksi/pdf?unduh=1'))['status'] === 200 && str_starts_with($pdfR['body'], '%PDF-')
     && str_contains((string) ($pdfR['headers']['content-type'] ?? ''), 'application/pdf') && $roleBrowsers['HEAD']->get('/cetak/ngawur/pdf')['status'] === 404);
@@ -2394,6 +2395,12 @@ check('pwa/skrip: pwa.js mendaftarkan service worker dari data-sw, tanpa eval/in
 $pwaSrc = file_get_contents(BASE_PATH . '/controllers/PwaController.php');
 check('pwa/controller: tidak memakai BaseController::view (yang mengambil pesan flash sesi) dan tidak menyentuh Auth atau Session', !str_contains($pwaSrc, 'extends BaseController') && !preg_match('/Auth::|Session::|pullFlash/', $pwaSrc));
 check('pwa/header: manifest dan halaman offline membawa header keamanan penuh (CSP, nosniff, DENY)', $hdrOk(array_merge($offAnon, ['headers' => $offAnon['headers']])) && ($man['headers']['x-content-type-options'] ?? '') === 'nosniff' && str_contains($man['headers']['content-security-policy'] ?? '', "object-src 'none'"));
+
+$ver = (new Browser())->get('/versi');
+$verJson = json_decode($ver['body'], true);
+check('pwa/versi: publik, hanya penanda versi pendek, tidak disimpan cache, sama dengan yang tertanam di halaman (pembaruan otomatis)',
+    $ver['status'] === 200 && is_array($verJson) && array_keys($verJson) === ['build'] && preg_match('/^[a-f0-9]{12}$/', (string) $verJson['build']) === 1
+    && str_contains($ver['headers']['cache-control'] ?? '', 'no-store') && str_contains($dash['body'], 'data-version="/versi" data-build="' . $verJson['build'] . '"'));
 
 // ---- 14c. Revisi 2: Report Pembagian Bunga, Tunggakan Pinjaman, Ringkasan Keuangan Regu ----
 // Regu menurut keanggotaan SAAT INI (tes sebelumnya boleh mengganti nama atau ketua regu).
@@ -2790,14 +2797,14 @@ check('catatan: Superadmin tetap melihat teks keterangan', $has($sh->get('/trans
 check('catatan: dashboard Superadmin memuat keterangan pembukuan; Admin tidak (dan tidak ada di HTML-nya sama sekali)', $has($sh->get('/'), 'Pembukuan seimbang') && !$has($sa->get('/'), 'Pembukuan seimbang') && !$has($sa->last, 'Angka ini mencakup seluruh Ketua Regu'));
 check('catatan: Pusat Informasi tidak berubah (pengumuman tetap tampil untuk semua peran yang berhak)', $sa->get('/informasi')['status'] === 200 && $sm->get('/informasi')['status'] === 200);
 
-// -- revisi lanjutan: input nominal berpemisah ribuan, kartu selebar tablet, aturan jatuh tempo di Pengaturan
+// -- revisi lanjutan: input nominal berpemisah ribuan, kartu di ponsel, aturan jatuh tempo di Pengaturan
 check('nominal: kolom nominal memakai pemisah ribuan otomatis (data-money) di simpanan, pinjaman, angsuran, simulasi, biaya, dan pengaturan',
     $has($sh->get('/transaksi/simpanan/baru'), 'data-money') && $has($sh->get('/transaksi/pinjaman/baru'), 'data-money') && $has($sh->get('/transaksi/angsuran/baru'), 'data-money') && $has($sh->get('/transaksi/pinjaman/simulasi'), 'data-money')
     && $has($sh->get('/biaya/baru'), 'data-money') && $has($sh->get('/sistem/pengaturan'), 'data-money') && $has($sa->get('/transaksi/simpanan/baru'), 'data-money') && $has($sh->get('/'), 'money-input.js'));
 check('nominal: tenor dan angka non-uang tidak diberi pemisah ribuan', !preg_match('/name="tenor"[^>]*data-money/', $sh->get('/transaksi/pinjaman/baru')['body']));
 $vpHead = $sh->get('/laporan/anggota/' . $mid(2) . '/pinjaman');
-check('kartu/ponsel: kartu anggota memakai viewport selebar tablet; halaman formulir (Rekap Pinjaman, Tabungan, kartu Anggota sendiri) memakai lebar perangkat dengan sheet-fit.js agar menu dan tombol tidak mengecil; halaman lain tetap lebar perangkat',
-    $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=820"')
+check('kartu/ponsel: kartu anggota memakai lebar perangkat (tidak diperkecil); halaman formulir (Rekap Pinjaman, Tabungan, kartu Anggota sendiri) memakai lebar perangkat dengan sheet-fit.js agar menu dan tombol tidak mengecil; halaman lain tetap lebar perangkat',
+    $has($sh->get('/laporan/anggota/' . $mid(2)), 'content="width=device-width, initial-scale=1"') && !$has($sh->last, 'width=820')
     && $has($vpHead, 'content="width=device-width, initial-scale=1"') && $has($vpHead, 'data-sheet-fit') && $has($vpHead, 'js/sheet-fit.js') && $has($sh->get('/laporan/anggota/' . $mid(2) . '/tabungan'), 'data-sheet-fit')
     && $has($sm->get('/laporan/kartu/tabungan'), 'data-sheet-fit') && $has($sm->last, 'card__head--stack') && substr_count($sm->last['body'], 'data-print') === 1
     && $has($sh->get('/transaksi/simpanan'), 'content="width=device-width, initial-scale=1"')

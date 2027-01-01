@@ -36,7 +36,7 @@ $descr = $c['title'] . ': ' . implode(', ', array_map(static fn (string $l, int 
                 <?php foreach ($c['labels'] as $i => $label): ?>
                     <tr>
                         <td><?= e($label) ?></td>
-                        <?php foreach ($c['series'] as $s): ?><td class="num"><?= e(money((int) $s['data'][$i])) ?></td><?php endforeach; ?>
+                        <?php foreach ($c['series'] as $s): ?><td class="num" data-label="<?= e($isDoughnut ? 'Jumlah' : $s['label']) ?>"><?= e(money((int) $s['data'][$i])) ?></td><?php endforeach; ?>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

@@ -10,7 +10,7 @@ $moreSoon = max(0, count($due['soon']) - $show);
 $row = static function (array $i): string {
     $cls = $i['days'] < 0 ? 'due-item--late' : ($i['days'] === 0 ? 'due-item--today' : 'due-item--soon');
     return '<li class="due-item ' . $cls . '">'
-        . '<div class="due-item__main"><strong>' . e($i['member_name']) . '</strong> <span class="muted">· ' . e($i['member_no']) . '</span>'
+        . '<div class="due-item__main"><span><strong>' . e($i['member_name']) . '</strong> <span class="muted">· ' . e($i['member_no']) . '</span></span>'
         . '<span class="due-item__team muted">Ketua regu: ' . e($i['leader_name'] ?? $i['team_name']) . '</span></div>'
         . '<div class="due-item__amount">' . e(money($i['amount'])) . '<small class="muted">' . (int) $i['installments'] . ' cicilan · ' . e($i['loan_no']) . '</small></div>'
         . '<div class="due-item__when"><span class="badge ' . ($i['days'] < 0 ? 'badge--ditolak' : ($i['days'] === 0 ? 'badge--menunggu-validasi' : 'badge--draft')) . '">' . e(\App\Services\DueNotificationService::dueText($i)) . '</span>'

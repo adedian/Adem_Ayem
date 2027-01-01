@@ -2,14 +2,15 @@
 declare(strict_types=1);
 
 /**
- * Membuat semua ikon aplikasi dari satu gambar sumber (database/tools/logo-source.jpg 1254x1254: logo "Simpan Pinjam
- * ADEM AYEM", ubin ungu "AA" + dompet + tangan) dengan GD. Jalankan sekali bila logo berubah:
+ * Membuat semua ikon aplikasi dari satu gambar sumber (database/tools/logo-source-adem-ayem-emas.jpg 1024x1024: lambang rumah
+ * biru-emas "Adem Ayem Simpan Pinjam") dengan GD. Ikon memakai LAMBANGNYA saja: tulisan tidak terbaca pada ukuran kecil, dan
+ * nama aplikasi sudah tertulis di samping atau di bawah logo. Jalankan sekali bila logo berubah:
  *   C:\xampp\php\php.exe database\tools\make-pwa-icons.php
  *
- *   logo.png (256) / logo-64.png / favicon-32.png   tanda merek (sidebar, tab peramban): logo utuh, sudut membulat
- *   apple-touch-icon.png (180)                      layar utama iPhone: logo utuh, sudut membulat
- *   pwa-192.png / pwa-512.png                       tujuan "any": logo utuh, sudut membulat, latar luar transparan
- *   pwa-maskable-512.png                            tujuan "maskable": penuh sampai tepi, isi di zona aman (OS yang memotongnya)
+ *   logo.png (256) / logo-64.png / favicon-32.png   tanda merek (sidebar, tab peramban): ubin terang bersudut membulat
+ *   apple-touch-icon.png (180)                      layar utama iPhone: penuh tanpa transparansi (iOS membulatkan sendiri)
+ *   pwa-192.png / pwa-512.png                       tujuan "any": ubin terang bersudut membulat
+ *   pwa-maskable-512.png                            tujuan "maskable": penuh sampai tepi, lambang di zona aman (OS yang memotongnya)
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -20,49 +21,56 @@ if (!extension_loaded('gd')) {
     exit(1);
 }
 
-const TILE_X = 52;      // ubin ungu pada gambar sumber (x 58..1194, y 40..1203); diambil bujur sangkar 1150 px berpusat di ubin
-const TILE_Y = 46;
-const TILE_W = 1150;
-const BG     = [17, 1, 64];   // warna latar biru malam gambar sumber (untuk ikon maskable)
+const EMBLEM = [265, 156, 494, 522];   // [x, y, lebar, tinggi] lambang pada gambar sumber (tanpa tulisan)
+const BG     = [248, 247, 243];        // warna latar krem gambar sumber
 
 $dir = dirname(__DIR__, 2) . '/public/assets/img/';
-$src = imagecreatefromjpeg(__DIR__ . '/logo-source.jpg');
+$src = imagecreatefromjpeg(__DIR__ . '/logo-source-adem-ayem-emas.jpg');
 if ($src === false) {
-    fwrite(STDERR, "logo-source.jpg tidak terbaca.\n");
+    fwrite(STDERR, "logo-source-adem-ayem-emas.jpg tidak terbaca.\n");
     exit(1);
 }
 
-/** Ambil bujur sangkar [x, y, w] dari sumber, kecilkan ke $size, potong sudut membulat (radius = $round x sisi). */
-function crop(\GdImage $src, int $x, int $y, int $w, int $size, float $round): \GdImage
+/** Lambang di tengah ubin krem berukuran $size; $fill = bagian sisi ubin yang dipakai tinggi lambang, $round = radius sudut. */
+function tile(\GdImage $src, int $size, float $fill, float $round): \GdImage
 {
-    $ss  = 4;                                   // supersampling agar tepi sudut halus
-    $big = $size * $ss;
-    $tmp = imagecreatetruecolor($big, $big);
-    imagecopyresampled($tmp, $src, 0, 0, $x, $y, $big, $big, $w, $w);
-
-    $mask = imagecreatetruecolor($big, $big);
-    imagealphablending($mask, false);
-    imagesavealpha($mask, true);
-    imagefill($mask, 0, 0, imagecolorallocatealpha($mask, 0, 0, 0, 127));
-    $r = (int) round($big * $round);
-    for ($py = 0; $py < $big; $py++) {
-        for ($px = 0; $px < $big; $px++) {
-            if ($round > 0) {
-                $cx = $px < $r ? $r : ($px >= $big - $r ? $big - $r - 1 : $px);
-                $cy = $py < $r ? $r : ($py >= $big - $r ? $big - $r - 1 : $py);
-                if (($px - $cx) ** 2 + ($py - $cy) ** 2 > $r ** 2) {
-                    continue;
-                }
+    [$x, $y, $w, $h] = EMBLEM;
+    $side = (int) round($h / $fill);            // ubin dibuat pada resolusi sumber, lalu dikecilkan (tepi halus)
+    $big  = imagecreatetruecolor($side, $side);
+    $bg   = imagecolorallocate($big, BG[0], BG[1], BG[2]);
+    imagefill($big, 0, 0, $bg);
+    $ox = intdiv($side - $w, 2);
+    $oy = intdiv($side - $h, 2);
+    for ($py = 0; $py < $h; $py++) {
+        for ($px = 0; $px < $w; $px++) {
+            $c = imagecolorat($src, $x + $px, $y + $py);
+            $r = ($c >> 16) & 255;
+            $g = ($c >> 8) & 255;
+            $b = $c & 255;
+            if (max(abs($r - BG[0]), abs($g - BG[1]), abs($b - BG[2])) > 10) {   // selain latar (garis tekstur ikut dibuang)
+                imagesetpixel($big, $ox + $px, $oy + $py, imagecolorallocate($big, $r, $g, $b));
             }
-            $c = imagecolorat($tmp, $px, $py);
-            imagesetpixel($mask, $px, $py, imagecolorallocate($mask, ($c >> 16) & 255, ($c >> 8) & 255, $c & 255));
         }
     }
+
     $out = imagecreatetruecolor($size, $size);
     imagealphablending($out, false);
     imagesavealpha($out, true);
-    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
-    imagecopyresampled($out, $mask, 0, 0, 0, 0, $size, $size, $big, $big);
+    imagecopyresampled($out, $big, 0, 0, 0, 0, $size, $size, $side, $side);
+    if ($round > 0) {
+        $rad = $size * $round;
+        for ($py = 0; $py < $size; $py++) {
+            for ($px = 0; $px < $size; $px++) {
+                $dx = max($rad - ($px + 0.5), ($px + 0.5) - ($size - $rad), 0);
+                $dy = max($rad - ($py + 0.5), ($py + 0.5) - ($size - $rad), 0);
+                $cover = max(0.0, min(1.0, $rad - sqrt($dx * $dx + $dy * $dy) + 0.5));
+                if ($cover < 1) {
+                    $c = imagecolorat($out, $px, $py);
+                    imagesetpixel($out, $px, $py, imagecolorallocatealpha($out, ($c >> 16) & 255, ($c >> 8) & 255, $c & 255, (int) round(127 * (1 - $cover))));
+                }
+            }
+        }
+    }
     return $out;
 }
 
@@ -72,19 +80,11 @@ function save(\GdImage $im, string $path): void
     echo $path, ' (', filesize($path), " B)\n";
 }
 
-$round = 0.225;
-
-// Ubin utuh pada semua ukuran.
-foreach ([["logo.png", 256], ["logo-64.png", 64], ["favicon-32.png", 32], ["apple-touch-icon.png", 180], ["pwa-192.png", 192], ["pwa-512.png", 512]] as [$name, $size]) {
-    save(crop($src, TILE_X, TILE_Y, TILE_W, $size, $round), $dir . $name);
+// [nama, ukuran, tinggi lambang, radius sudut]
+foreach ([
+    ['logo.png', 256, 0.84, 0.225], ['logo-64.png', 64, 0.90, 0.225], ['favicon-32.png', 32, 0.94, 0.18],
+    ['apple-touch-icon.png', 180, 0.80, 0.0], ['pwa-192.png', 192, 0.82, 0.225], ['pwa-512.png', 512, 0.82, 0.225],
+    ['pwa-maskable-512.png', 512, 0.64, 0.0],
+] as [$name, $size, $fill, $round]) {
+    save(tile($src, $size, $fill, $round), $dir . $name);
 }
-
-// Ikon maskable: ubin membulat dikecilkan ke 76% di atas latar biru malam (zona aman lingkaran ±40% dari tengah).
-$size  = 512;
-$im    = imagecreatetruecolor($size, $size);
-imagefill($im, 0, 0, imagecolorallocate($im, BG[0], BG[1], BG[2]));
-$inner = (int) round($size * 0.76);
-$off   = (int) round(($size - $inner) / 2);
-imagealphablending($im, true);
-imagecopy($im, crop($src, TILE_X, TILE_Y, TILE_W, $inner, $round), $off, $off, 0, 0, $inner, $inner);
-save($im, $dir . 'pwa-maskable-512.png');

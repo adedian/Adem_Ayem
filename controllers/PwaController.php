@@ -45,6 +45,12 @@ final class PwaController
             ->withHeader('Cache-Control', 'public, max-age=3600');
     }
 
+    /** Versi tampilan yang sedang berlaku di server. Hanya penanda acak pendek, tanpa data dan tanpa sesi. */
+    public function version(Request $request, array $params = []): Response
+    {
+        return Response::json(['build' => app_build()])->withHeader('Cache-Control', 'no-store, max-age=0');
+    }
+
     /** Halaman yang ditampilkan service worker saat perangkat tidak punya koneksi. */
     public function offline(Request $request, array $params = []): Response
     {

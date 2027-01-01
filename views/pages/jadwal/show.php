@@ -46,9 +46,9 @@ $done  = count(array_filter($loan['items'], static fn (array $i): bool => $i['st
             </tbody>
             <tfoot><tr>
                 <th colspan="2">Jumlah</th>
-                <th class="num"><?= e(money((int) array_sum(array_column($loan['items'], 'amount_due')))) ?></th>
-                <th class="num"><?= e(money((int) array_sum(array_column($loan['items'], 'paid')))) ?></th>
-                <th class="num"><?= e(money((int) array_sum(array_column($loan['items'], 'remaining')))) ?></th>
+                <th class="num" data-label="Kewajiban"><?= e(money((int) array_sum(array_column($loan['items'], 'amount_due')))) ?></th>
+                <th class="num" data-label="Dibayar"><?= e(money((int) array_sum(array_column($loan['items'], 'paid')))) ?></th>
+                <th class="num" data-label="Sisa"><?= e(money((int) array_sum(array_column($loan['items'], 'remaining')))) ?></th>
                 <th colspan="3"></th>
             </tr></tfoot>
         </table>

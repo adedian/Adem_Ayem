@@ -23,6 +23,29 @@ function asset(string $path): string
     return Url::asset($path);
 }
 
+/**
+ * Penanda versi tampilan: berubah setiap ada berkas CSS, JS, gambar, atau tampilan yang berubah. Aplikasi terpasang
+ * membandingkannya dengan /versi (lihat js/pwa.js) lalu memuat ulang sendiri. Perubahan logika server tidak perlu
+ * masuk hitungan: halaman selalu dirender ulang dari server saat dibuka.
+ */
+function app_build(): string
+{
+    static $build = null;
+    if ($build !== null) {
+        return $build;
+    }
+    $files = array_merge(glob(BASE_PATH . '/public/assets/{css,js,img}/*.{css,js,png}', GLOB_BRACE) ?: [], [BASE_PATH . '/public/sw.js']);
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(BASE_PATH . '/views', FilesystemIterator::SKIP_DOTS)) as $file) {
+        $files[] = $file->getPathname();
+    }
+    sort($files);
+    $mark = '';
+    foreach ($files as $path) {
+        $mark .= basename($path) . ':' . @filemtime($path) . ':' . @filesize($path) . ';';
+    }
+    return $build = substr(hash('sha256', $mark), 0, 12);
+}
+
 function config(string $key, mixed $default = null): mixed
 {
     return Config::get($key, $default);

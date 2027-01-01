@@ -131,7 +131,7 @@ $budi = (int) one($pdo, "SELECT id FROM members WHERE member_no='AGT-002'");
 $citra = (int) one($pdo, "SELECT id FROM members WHERE member_no='AGT-003'");
 
 // ---------- data acuan ----------
-check('seed: 4 peran', (int) one($pdo, 'SELECT COUNT(*) FROM roles') === 4);
+check('seed: 5 peran (termasuk Pemeriksa dan Bendahara)', (int) one($pdo, 'SELECT COUNT(*) FROM roles') === 5);
 check('seed: bagi hasil 40+40+20 = 100', (int) one($pdo, "SELECT SUM(setting_value) FROM settings WHERE setting_key LIKE 'profit_share_%'") === 100);
 check('seed: SHU 60+40 = 100', (int) one($pdo, "SELECT SUM(setting_value) FROM settings WHERE setting_key LIKE 'shu_%_pct'") === 100);
 check('seed: penarikan default mati', one($pdo, "SELECT setting_value FROM settings WHERE setting_key='withdrawals_enabled'") === '0');
