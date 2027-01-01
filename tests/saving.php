@@ -174,8 +174,10 @@ check('buat+ajukan: audit dibuat dan diajukan; status_changed_at terisi', audits
 check('buat+ajukan: belum memengaruhi saldo', balance(2) === $before);
 
 // ======================= aturan pencatatan =======================
-$seqBefore = (int) one("SELECT last_value FROM number_sequences WHERE seq_key = ?", ['SMP-' . date('Y')]);
-$try = fn (array $over, ?array $actor = null) => violation(fn () => make($actor ?? $alfa, $over));
+// Nomor urut dihitung per tahun tanggal transaksi: pada bulan Januari, "bulan lalu" masuk urutan tahun sebelumnya.
+$seqTotal = static fn (): int => (int) one("SELECT SUM(last_value) FROM number_sequences WHERE seq_key LIKE 'SMP-%'");
+$seqBefore = $seqTotal();
+$try= fn (array $over, ?array $actor = null) => violation(fn () => make($actor ?? $alfa, $over));
 check('aturan: anggota regu lain ditolak', isset($try(['member_id' => 4])['member_id']));
 check('aturan: anggota tidak ada ditolak', isset($try(['member_id' => 999])['member_id']));
 check('aturan: pesan anggota regu lain tidak membocorkan nama', !str_contains($try(['member_id' => 4])['member_id'], 'Beta'));
@@ -191,7 +193,7 @@ check('aturan: Anggota tidak boleh mencatat', isset($try([], $anggota2)['_form']
 check('aturan: Superadmin tetap kena aturan anggota (nonaktif dan tidak ada ditolak)', isset($try(['member_id' => 6], $head)['member_id']) && isset($try(['member_id' => 999], $head)['member_id']));
 check('aturan: akun tanpa regu aktif ditolak', isset($try([], ['id' => $alfa['id'], 'username' => 'x', 'roles' => ['KETUA_REGU'], 'team_id' => null])['_form']));
 check('aturan: ketua regu Beta tidak bisa mencatat untuk anggota Alfa', isset($try(['member_id' => 2], $beta)['member_id']));
-check('aturan: pelanggaran tidak menghabiskan nomor urut (nomor terakhir = jumlah transaksi, tanpa celah)', (int) one("SELECT last_value FROM number_sequences WHERE seq_key = ?", ['SMP-' . date('Y')]) === (int) one("SELECT COUNT(*) FROM transactions WHERE type = 'SIMPANAN'") && (int) one("SELECT last_value FROM number_sequences WHERE seq_key = ?", ['SMP-' . date('Y')]) > $seqBefore);
+check('aturan: pelanggaran tidak menghabiskan nomor urut (nomor terakhir = jumlah transaksi, tanpa celah)', $seqTotal() === (int) one("SELECT COUNT(*) FROM transactions WHERE type = 'SIMPANAN'") && $seqTotal() > $seqBefore);
 
 // duplikat
 $dupErr = $try(['amount' => '50.000']);   // identik dengan $id1 (anggota 2, bulan ini, WAJIB, 50.000)
