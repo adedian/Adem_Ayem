@@ -47,8 +47,8 @@ $m = new Migrator($pdo, dirname(__DIR__) . '/database/migrations');
 $m->dropEverything();
 $m->migrate();
 
-$pdo->exec("INSERT INTO periods (name, start_date, end_date) VALUES ('Uji','2026-03-01','2027-02-28')");
-$pdo->exec("INSERT INTO period_months (period_id, month_date) VALUES (1,'2026-03-01'),(1,'2026-04-01'),(1,'2026-05-01'),(1,'2026-06-01'),(1,'2026-07-01'),(1,'2026-08-01'),(1,'2026-09-01'),(1,'2026-10-01'),(1,'2026-11-01'),(1,'2026-12-01'),(1,'2027-01-01'),(1,'2027-02-01')");
+$pdo->exec("INSERT INTO periods (name, start_date, end_date) VALUES ('Uji','2026-03-01','2027-04-30')");
+$pdo->exec("INSERT INTO period_months (period_id, month_date) VALUES (1,'2026-03-01'),(1,'2026-04-01'),(1,'2026-05-01'),(1,'2026-06-01'),(1,'2026-07-01'),(1,'2026-08-01'),(1,'2026-09-01'),(1,'2026-10-01'),(1,'2026-11-01'),(1,'2026-12-01'),(1,'2027-01-01'),(1,'2027-02-01'),(1,'2027-03-01'),(1,'2027-04-01')");
 foreach ([1 => 'Ketua Regu Alfa', 2 => 'Anggota Alfa Dua', 3 => 'Ketua Regu Beta', 4 => 'Anggota Beta Dua'] as $n => $name) {
     $pdo->prepare("INSERT INTO members (member_no, name, active_from) VALUES (?, ?, '2026-03-01')")->execute([sprintf('AGT-%03d', $n), $name]);
 }
@@ -2782,6 +2782,41 @@ check('catatan-internal/akses: Ketua Regu dan Anggota 403 di semua halaman dan a
     && $count('SELECT COUNT(*) FROM internal_notes') === 1 && $str('SELECT title FROM internal_notes WHERE id = ?', [$cnId]) === 'Rahasia diubah');
 $cnDel = $post($sh, '/catatan-internal/' . $cnId . '/hapus', []);
 check('catatan-internal/hapus: hilang dari daftar tetapi barisnya tetap di database (deleted_at); detail 404; audit', $cnDel['status'] === 302 && $sh->get('/catatan-internal/' . $cnId)['status'] === 404 && $count('SELECT COUNT(*) FROM internal_notes WHERE id = ' . $cnId) === 1 && $count('SELECT COUNT(*) FROM internal_notes WHERE deleted_at IS NOT NULL') === 1 && $audits('INTERNAL_NOTE_DELETED') === 1);
+
+// -- Saldo tunai dan rekening: diisi Superadmin, dibaca Bendahara; catatan posisi uang yang tidak mengubah pembukuan
+$kp = (new Browser())->keepAlive('bendahara');
+$bookRow = static fn (): string => json_encode(Database::pdo()->query('SELECT * FROM v_global_summary')->fetch()) ?: '';
+$rupiah = static fn (int $n): string => number_format($n, 0, ',', '.');
+$kas = $count('SELECT kas_tersedia FROM v_global_summary');
+$before = $bookRow();
+$tkHome = $sh->get('/');
+check('posisi-kas/dashboard: belum diisi tampil dengan tombol isi (Superadmin); Bendahara tombol riwayat; Admin dan Anggota tidak melihat apa pun', $has($tkHome, 'Rincian tunai dan rekening belum diisi') && $has($tkHome, 'Isi tunai &amp; rekening')
+    && $has($kp->get('/'), 'Riwayat tunai &amp; rekening') && !$has($kp->last, 'Isi tunai') && !$has($sa->get('/'), 'posisi-kas') && !$has($sm->get('/'), 'posisi-kas'));
+$tkForm = $sh->get('/posisi-kas');
+$tkView = $kp->get('/posisi-kas');
+check('posisi-kas/halaman: Superadmin mendapat formulir, Bendahara hanya riwayat tanpa formulir', $tkForm['status'] === 200 && $has($tkForm, 'data-cash-split') && $has($tkForm, 'cash-position.js') && $tkView['status'] === 200 && !$has($tkView, 'data-cash-split') && !$has($tkView, 'name="cash"'));
+check('posisi-kas/akses: Admin dan Anggota 403 (lihat dan kirim), Bendahara 403 saat kirim, tamu ke login; tidak ada yang tersimpan', $sa->get('/posisi-kas')['status'] === 403 && $sm->get('/posisi-kas')['status'] === 403
+    && $post($sa, '/posisi-kas', ['cash' => '1', 'bank' => '1'])['status'] === 403 && $post($sm, '/posisi-kas', ['cash' => '1', 'bank' => '1'])['status'] === 403 && $post($kp, '/posisi-kas', ['cash' => '1', 'bank' => '1'])['status'] === 403
+    && (new Browser())->get('/posisi-kas')['status'] === 302 && $count('SELECT COUNT(*) FROM cash_positions') === 0);
+$tkBad = $post($sh, '/posisi-kas', ['_form_id' => $tokenOf($sh->get('/posisi-kas')), 'cash' => '', 'bank' => '12,5']);
+check('posisi-kas/validasi: kosong dan desimal ditolak dengan pesan, tidak ada yang tersimpan', $tkBad['status'] === 302 && $has($sh->get('/posisi-kas'), 'Saldo tunai wajib diisi') && $has($sh->last, 'Saldo rekening harus berupa angka') && $count('SELECT COUNT(*) FROM cash_positions') === 0);
+$tkCash = intdiv($kas, 4);
+$tkBank = $kas - $tkCash;
+$tkToken = $tokenOf($sh->get('/posisi-kas'));
+$tkOk = $post($sh, '/posisi-kas', ['_form_id' => $tkToken, 'cash' => (string) $tkCash, 'bank' => $rupiah($tkBank), 'note' => 'Hitung <b>uang</b>']);
+$post($sh, '/posisi-kas', ['_form_id' => $tkToken, 'cash' => (string) $tkCash, 'bank' => (string) $tkBank]);
+check('posisi-kas/simpan: tersimpan sekali (kirim ulang diabaikan) atas nama Superadmin dengan Kas tersedia saat itu; tercatat di audit', $kas > 0 && $tkOk['status'] === 302 && $count('SELECT COUNT(*) FROM cash_positions') === 1
+    && $count('SELECT cash_amount FROM cash_positions') === $tkCash && $count('SELECT bank_amount FROM cash_positions') === $tkBank && $count('SELECT book_cash FROM cash_positions') === $kas
+    && $count('SELECT created_by FROM cash_positions') === $count("SELECT id FROM users WHERE username = 'kepala'") && $audits('CASH_POSITION_SAVED') === 1);
+check('posisi-kas/pembukuan: ringkasan koperasi sama persis sebelum dan sesudah diisi', $bookRow() === $before);
+$tkHome = $sh->get('/');
+check('posisi-kas/dashboard: tunai, rekening, dan tanda cocok tampil; Bendahara melihat angka yang sama; Admin dan Anggota tidak', $has($tkHome, '<span>Tunai</span><strong>Rp ' . $rupiah($tkCash)) && $has($tkHome, '<span>Rekening</span><strong>Rp ' . $rupiah($tkBank)) && $has($tkHome, 'Cocok dengan Kas tersedia')
+    && $has($kp->get('/'), '<span>Rekening</span><strong>Rp ' . $rupiah($tkBank)) && !$has($sa->get('/'), 'stat__split') && !$has($sm->get('/'), 'stat__split'));
+$post($sh, '/posisi-kas', ['_form_id' => $tokenOf($sh->get('/posisi-kas')), 'cash' => (string) $tkCash, 'bank' => (string) ($tkBank + 50000)]);
+check('posisi-kas/selisih: jumlah yang tidak sama tetap tersimpan dengan peringatan selisih; riwayat lama tidak ditimpa', $count('SELECT COUNT(*) FROM cash_positions') === 2 && $has($sh->get('/'), 'Selisih Rp 50.000') && $has($sh->last, 'lebih besar dari Kas tersedia')
+    && $has($sh->get('/posisi-kas'), 'Rp ' . $rupiah($tkBank + 50000)) && $has($sh->last, 'Rp ' . $rupiah($tkBank)) && $has($sh->last, 'Hitung &lt;b&gt;uang') && !$has($sh->last, '<b>uang'));
+$pdo->exec('UPDATE cash_positions SET book_cash = book_cash - 1000 ORDER BY id DESC LIMIT 1');   // seolah kas bergerak sesudah diisi
+check('posisi-kas/usang: kas yang berubah sesudah diisi ditandai perlu diperbarui', $has($sh->get('/'), 'Perlu diperbarui') && $has($sh->last, 'Kas berubah +Rp 1.000 sejak diisi'));
 
 // -- revisi lanjutan: catatan keterangan hanya untuk Superadmin (dirender di server, bukan disembunyikan CSS)
 $noteProbe = [

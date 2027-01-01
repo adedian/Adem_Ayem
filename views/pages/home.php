@@ -5,9 +5,9 @@ $isGlobal = $level === 'all';
 $hasTeam  = isset($team);
 $types    = \App\Models\Transaction::TYPE_LABELS;
 $chart    = static fn (?array $c): string => $c === null ? '' : View::include('partials/chart', ['c' => $c]);
-$stat     = static fn (string $label, int $value, string $hint = '', bool $negativeIsBad = false, bool $highlight = false): string =>
+$stat     = static fn (string $label, int $value, string $hint = '', bool $negativeIsBad = false, bool $highlight = false, string $extra = ''): string =>
     '<div class="stat' . ($highlight ? ' stat--cash' : '') . '"><span class="stat__label">' . e($label) . '</span><strong class="stat__value' . ($negativeIsBad && $value < 0 ? ' stat__value--negative' : '') . '">' . e(money($value)) . '</strong>'
-    . ($hint !== '' ? '<span class="stat__hint">' . e($hint) . '</span>' : '') . '</div>';
+    . ($hint !== '' ? '<span class="stat__hint">' . e($hint) . '</span>' : '') . $extra . '</div>';   // $extra: HTML jadi, penyusunnya wajib meng-escape
 $count    = static fn (string $label, int $value, string $hint = ''): string =>
     '<div class="stat"><span class="stat__label">' . e($label) . '</span><strong class="stat__value">' . e(number_format($value, 0, ',', '.')) . '</strong>'
     . ($hint !== '' ? '<span class="stat__hint">' . e($hint) . '</span>' : '') . '</div>';
@@ -104,13 +104,30 @@ $count    = static fn (string $label, int $value, string $hint = ''): string =>
 <?php if ($isGlobal): ?>
 <section class="section" id="ringkasan">
     <h2 class="section__title">Ringkasan koperasi</h2>
+    <?php
+    // Rincian tunai/rekening di kartu kas: hanya bagi yang berhak ($cashPos tidak dikirim ke peran lain).
+    $split = isset($cashPos) ? $cashPos['row'] : null;
+    $splitHtml = $split === null ? '' : '<span class="stat__split"><span>Tunai</span><strong>' . e(money((int) $split['cash_amount'])) . '</strong></span>'
+        . '<span class="stat__split"><span>Rekening</span><strong>' . e(money((int) $split['bank_amount'])) . '</strong></span>';
+    ?>
     <div class="stats stats--five">
-        <?= $stat('Kas tersedia', $summary['kas_tersedia'], 'Siap dipinjamkan atau dikeluarkan', true, true) ?>
+        <?= $stat('Kas tersedia', $summary['kas_tersedia'], 'Siap dipinjamkan atau dikeluarkan', true, true, $splitHtml) ?>
         <?= $stat('Saldo tabungan', $summary['saldo_tabungan'], 'Seluruh anggota') ?>
         <?= $stat('Piutang beredar', $summary['piutang_beredar'], 'Sisa tagihan pinjaman') ?>
         <?= $stat('Bunga dibukukan', $summary['bunga_dibukukan'], 'Dari pinjaman yang berlaku') ?>
         <?= $stat('Biaya', $summary['biaya'], 'Pengeluaran operasional') ?>
     </div>
+    <?php if (isset($cashPos)): $canFill = \App\Services\CashPositionService::canManage($user); ?>
+    <div class="cash-note" id="rincian-kas">
+        <?php if ($split === null): ?>
+            <span>Rincian tunai dan rekening belum diisi.</span>
+        <?php else: ?>
+            <span>Tunai dan rekening diisi <?= e(date_id(substr((string) $split['created_at'], 0, 10))) ?> oleh <?= e($split['author']) ?>.</span>
+            <?= View::include('partials/cash-position-status', ['s' => $cashPos]) ?>
+        <?php endif; ?>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/posisi-kas')) ?>"><?= $canFill ? 'Isi tunai &amp; rekening' : 'Riwayat tunai &amp; rekening' ?></a>
+    </div>
+    <?php endif; ?>
     <?php if (is_head()): ?><p class="muted">Pembukuan seimbang: kas + piutang = tabungan + bunga − biaya.
         <?php if ($summary['selisih'] === 0): ?><span class="badge badge--disetujui">Selisih Rp 0</span><?php else: ?><span class="badge badge--ditolak">Selisih <?= e(money($summary['selisih'])) ?></span><?php endif; ?></p><?php endif; ?>
     <?php if (\App\Services\TransactionFlow::canRecord($user)): ?>

@@ -17,7 +17,7 @@ declare(strict_types=1);
  * Akhiran izin menunjukkan cakupan DATA yang boleh dibaca:
  *   transaction.revise_approved = mengubah transaksi yang SUDAH divalidasi (hanya Superadmin; wajib beralasan, jejak lengkap)
  *   report.view.shu = laporan Jasa Pinjaman dan Kas SHU (angka seluruh koperasi, hanya dibaca; Superadmin dan Ketua Regu)
- *   *.view (team_leader, user, option, settings, expense, payout, validation, deletion) = melihat halaman daftar/detail master dan
+ *   *.view (team_leader, user, option, settings, expense, payout, validation, deletion, cash_position) = melihat halaman daftar/detail master dan
  *   pembukuan TANPA hak mengubah (pasangan baca-saja dari izin *.manage); dipakai Bendahara.
  *   .all  = seluruh koperasi   .team = hanya regu sendiri   .self = hanya diri sendiri
  * Cakupan ditegakkan di query model (Phase 4-5), bukan hanya di menu.
@@ -38,6 +38,7 @@ return [
             'report.view.global', 'report.view.shu', 'report.export',
             'settings.manage', 'audit.view', 'profit.snapshot', 'payout.manage', 'expense.manage', 'option.manage', 'internal_note.manage',
             'announcement.view', 'announcement.manage.all', 'due.notify',
+            'cash_position.manage',
         ],
         'KETUA_REGU' => [
             'dashboard.view', 'profile.view',
@@ -53,7 +54,7 @@ return [
             'transaction.view.all',
             'report.view.global', 'report.view.shu', 'report.export',
             'audit.view', 'expense.view', 'payout.view', 'validation.view', 'deletion.view',
-            'announcement.view',
+            'announcement.view', 'cash_position.view',
         ],
         'ANGGOTA' => [
             'dashboard.view', 'profile.view',

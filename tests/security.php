@@ -66,6 +66,7 @@ $sqlReviewed = [
     'services/AnnouncementService.php' => ['implode', '$from', '$pager', '$cond', '$limit', '$in', '$sql'],
     'services/InternalNoteService.php' => ['implode', '$from', '$pager'],   // $from = potongan tetap (kondisi berparameter "?"); LIMIT/OFFSET = bilangan bulat hasil penjepitan
     'services/NoteService.php' => ['implode', '$from', '$pager', '$limit'],
+    'services/CashPositionService.php' => ['$pager'],   // LIMIT/OFFSET = bilangan bulat dari Pagination::make
     'services/NotificationService.php' => ['$where', '$pager', '$limit'],
     'services/DueNotificationService.php' => ['self'],
     'services/InterestReserveService.php' => ['$where'],

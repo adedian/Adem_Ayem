@@ -84,6 +84,7 @@ final class Audit
         'INTERNAL_NOTE_CREATED' => ['Catatan internal dibuat', 'informasi'],
         'INTERNAL_NOTE_UPDATED' => ['Catatan internal diubah', 'informasi'],
         'INTERNAL_NOTE_DELETED' => ['Catatan internal dihapus', 'informasi', 'keamanan'],
+        'CASH_POSITION_SAVED' => ['Saldo tunai dan rekening diisi', 'pengaturan'],
         'REPORT_EXPORTED'     => ['Laporan diunduh', 'laporan'],
         'PROFIT_SNAPSHOT_CREATED' => ['Snapshot bagi hasil ditetapkan', 'laporan'],
         'PROFIT_SNAPSHOT_VOIDED' => ['Snapshot bagi hasil dibatalkan', 'laporan', 'keamanan'],
@@ -111,6 +112,7 @@ final class Audit
     /** @var array<string,string> */
     public const ENTITIES = [
         'transaction' => 'Transaksi', 'member' => 'Anggota', 'user' => 'Pengguna', 'team' => 'Regu', 'option' => 'Pilihan master', 'period' => 'Periode', 'setting' => 'Pengaturan', 'report' => 'Laporan', 'route' => 'Halaman', 'import' => 'Impor', 'payout' => 'Pencairan akhir',
+        'cash_position' => 'Tunai dan rekening',
     ];
 
     public const PER_PAGE = 50;

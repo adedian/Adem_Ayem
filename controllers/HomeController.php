@@ -69,6 +69,9 @@ final class HomeController extends BaseController
             $d['reserveTotal'] = $reserve;
             $d['teamChart'] = $this->teamChart($d['teams']);
             $d['splitChart'] = $this->splitChart($d['summary']);
+            if (\App\Services\CashPositionService::canView($user)) {
+                $d['cashPos'] = \App\Services\CashPositionService::summary($user, (int) $d['summary']['kas_tersedia']);
+            }
             if (Gate::allows($user, 'transaction.validate')) {
                 $q = Validation::summary();
                 $d['queue'] = ['n' => array_sum(array_column($q, 'n')), 'sum' => array_sum(array_column($q, 'sum'))];

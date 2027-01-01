@@ -6,6 +6,7 @@ use App\Controllers\AuditController;
 use App\Controllers\CodeController;
 use App\Controllers\AuthController;
 use App\Controllers\BiayaController;
+use App\Controllers\CashPositionController;
 use App\Controllers\HealthController;
 use App\Controllers\HomeController;
 use App\Controllers\InternalNoteController;
@@ -139,6 +140,10 @@ return static function (Router $r): void {
     $r->get('/notifikasi/{id:\d+}/buka', [NotificationController::class, 'open'], ['auth']);
     $r->post('/notifikasi/{id:\d+}/baca', [NotificationController::class, 'read'], ['auth']);
     $r->post('/notifikasi/baca-semua', [NotificationController::class, 'readAll'], ['auth']);
+    // Saldo tunai dan rekening: Superadmin mengisi; Bendahara hanya melihat.
+    $r->get('/posisi-kas', [CashPositionController::class, 'index'], ['auth', 'can:cash_position.manage|cash_position.view']);
+    $r->post('/posisi-kas', [CashPositionController::class, 'store'], ['auth', 'can:cash_position.manage']);
+
     // Pusat Informasi. Siapa melihat/mengubah apa ditegakkan di AnnouncementService (404 bila bukan penerima atau bukan pemilik).
     // Catatan Internal: HANYA Superadmin (izin internal_note.manage), terpisah dari Pusat Informasi.
     $r->get('/catatan-internal', [InternalNoteController::class, 'index'], ['auth', 'can:internal_note.manage']);

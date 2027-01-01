@@ -1458,3 +1458,10 @@ textarea.input { resize: vertical; min-height: 84px; }
 
 /* Tablet potret: nama pengguna dan teks "Realtime" disembunyikan agar judul halaman tidak terpotong (nama ada di Profil) */
 @media (max-width: 860px) { .userchip__text, .live-dot__text { display: none; } .userchip { padding: 4px; } }
+
+/* Rincian tunai/rekening di kartu Kas tersedia, dan keterangan di bawah kartu angka */
+.stat__split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 13px; color: rgba(255, 255, 255, .85); font-variant-numeric: tabular-nums; }
+.stat__hint + .stat__split { margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .28); }
+.stat__split strong { color: #fff; font-weight: 700; }
+.cash-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-2); }
+.cash-note[hidden] { display: none; }
